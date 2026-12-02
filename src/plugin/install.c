@@ -36,7 +36,8 @@ static char *plugin_name_from_url(const char *url) {
 	char *trimmed = strdup(url);
 	if (!trimmed) return NULL;
 	size_t len = strlen(trimmed);
-	while (len > 1 && trimmed[len - 1] == '/') trimmed[--len] = '\0';
+	while (len > 1 && trimmed[len - 1] == '/')
+		trimmed[--len] = '\0';
 	char *out = strdup(grabit_basename(trimmed));
 	free(trimmed);
 	if (!out) return NULL;

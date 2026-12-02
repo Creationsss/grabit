@@ -326,6 +326,28 @@ size_t grabit_utf8_next(const char *s, size_t len, size_t at) {
 	return i;
 }
 
+size_t grabit_utf8_decode(const char *s, size_t n, size_t i, uint32_t *cp) {
+	unsigned char c = (unsigned char)s[i];
+	size_t len = c < 0xC0 ? 1 : c >= 0xF0 ? 4
+							: c >= 0xE0	  ? 3
+										  : 2;
+	if (i + len > n) len = 1;
+	uint32_t v = len == 1 ? c : len == 2 ? c & 0x1F
+							: len == 3	 ? c & 0x0F
+										 : c & 0x07;
+	for (size_t k = 1; k < len; k++)
+		v = v << 6 | ((unsigned char)s[i + k] & 0x3F);
+	*cp = v;
+	return len;
+}
+
+size_t grabit_utf8_count(const char *s) {
+	size_t n = 0;
+	for (; *s; s++)
+		n += ((unsigned char)*s & 0xC0) != 0x80;
+	return n;
+}
+
 size_t grabit_text_one_line(char *s, size_t max) {
 	size_t n = 0;
 	for (size_t i = 0; s[i] && n < max; i++) {
@@ -371,6 +393,14 @@ size_t grabit_utf8_valid_prefix(const char *s, size_t n) {
 		ok = i;
 	}
 	return ok;
+}
+
+void grabit_utf8_repair(char *s) {
+	size_t n = strlen(s), i = 0;
+	while (i < n) {
+		i += grabit_utf8_valid_prefix(s + i, n - i);
+		if (i < n) s[i++] = '?';
+	}
 }
 
 void grabit_redact_url(const char *url, char *out, size_t cap) {

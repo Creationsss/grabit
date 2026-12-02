@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/types.h>
 
 #define GRABIT_MAX_PIXEL_SIDE 16384
@@ -50,8 +51,11 @@ int grabit_cmp_str(const void *a, const void *b);
 void grabit_strv_free(char **v, size_t n);
 void grabit_redact_url(const char *url, char *out, size_t cap);
 size_t grabit_utf8_valid_prefix(const char *s, size_t n);
+void grabit_utf8_repair(char *s);
 size_t grabit_utf8_prev(const char *s, size_t at);
 size_t grabit_utf8_next(const char *s, size_t len, size_t at);
+size_t grabit_utf8_count(const char *s);
+size_t grabit_utf8_decode(const char *s, size_t n, size_t i, uint32_t *cp);
 size_t grabit_text_one_line(char *s, size_t max);
 const char *grabit_join_names(const char *const *names);
 bool grabit_confirm(bool assume_yes, const char *action);
@@ -61,7 +65,6 @@ bool grabit_join_appendf(char *out, size_t cap, size_t *off, const char *sep,
 						 const char *fmt, ...)
 	__attribute__((format(printf, 5, 6)));
 
-#include <stdint.h>
 bool grabit_parse_hex_color(const char *s, uint32_t *out);
 
 struct wl_shm;

@@ -50,6 +50,14 @@ static inline struct rect rect_intersect(struct rect a, struct rect b) {
 	return (struct rect){x, y, r - x, bot - y};
 }
 
+static inline struct rect rect_union(struct rect a, struct rect b) {
+	int32_t x = i32min(a.x, b.x);
+	int32_t y = i32min(a.y, b.y);
+	int32_t r = i32max(a.x + a.w, b.x + b.w);
+	int32_t bot = i32max(a.y + a.h, b.y + b.h);
+	return (struct rect){x, y, r - x, bot - y};
+}
+
 static inline struct rect rect_inflate(struct rect r, int32_t d) {
 	r.x -= d;
 	r.y -= d;

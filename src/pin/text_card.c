@@ -7,6 +7,7 @@
 #include "cairo_util.h"
 #include "capture/save.h"
 #include "log.h"
+#include "ui/widgets.h"
 #include "ui_colors.h"
 #include "ui_theme.h"
 
@@ -55,22 +56,10 @@ static void lb_free(struct line_buf *b) {
 	free(b->items);
 }
 
-static double measure(cairo_t *cr, const char *s, size_t n) {
-	if (!n) return 0.0;
-	char *tmp = malloc(n + 1);
-	if (!tmp) return 0.0;
-	memcpy(tmp, s, n);
-	tmp[n] = '\0';
-	cairo_text_extents_t ext;
-	cairo_text_extents(cr, tmp, &ext);
-	free(tmp);
-	return ext.x_advance;
-}
-
 static int push_with_break(cairo_t *cr, const char *src, size_t start, size_t end,
 						   struct line_buf *out, double max_w) {
 	if (end <= start) return 0;
-	double w = measure(cr, src + start, end - start);
+	double w = ui_text_advance_n(cr, src + start, end - start);
 	if (w <= max_w) {
 		return lb_push(out, src + start, end - start, w);
 	}
@@ -82,7 +71,7 @@ static int push_with_break(cairo_t *cr, const char *src, size_t start, size_t en
 			size_t cut = mid;
 			while (cut > s + 1 && cut < end && ((unsigned char)src[cut] & 0xC0) == 0x80)
 				cut--;
-			if (measure(cr, src + s, cut - s) <= max_w) {
+			if (ui_text_advance_n(cr, src + s, cut - s) <= max_w) {
 				best = cut;
 				lo = mid + 1;
 			} else {
@@ -97,7 +86,7 @@ static int push_with_break(cairo_t *cr, const char *src, size_t start, size_t en
 		}
 		if (best <= s) best = s + 1;
 		if (lb_push(out, src + s, best - s,
-					measure(cr, src + s, best - s)) != 0)
+					ui_text_advance_n(cr, src + s, best - s)) != 0)
 			return -1;
 		s = best;
 	}
@@ -109,8 +98,8 @@ static int wrap_hard_line(cairo_t *cr, const char *src, size_t srclen,
 	if (srclen == 0) {
 		return lb_push(out, "", 0, 0.0);
 	}
-	if (measure(cr, src, srclen) <= max_w) {
-		return lb_push(out, src, srclen, measure(cr, src, srclen));
+	if (ui_text_advance_n(cr, src, srclen) <= max_w) {
+		return lb_push(out, src, srclen, ui_text_advance_n(cr, src, srclen));
 	}
 
 	size_t cur_start = 0;
@@ -126,7 +115,7 @@ static int wrap_hard_line(cairo_t *cr, const char *src, size_t srclen,
 		if (word_start == word_end) continue;
 
 		size_t candidate_end = word_end;
-		double cand_w = measure(cr, src + cur_start, candidate_end - cur_start);
+		double cand_w = ui_text_advance_n(cr, src + cur_start, candidate_end - cur_start);
 		if (cand_w <= max_w || cur_end == cur_start) {
 			cur_end = candidate_end;
 			continue;
@@ -201,7 +190,7 @@ int pin_text_card_render_png(const char *text, const char *out_path) {
 	double baseline = PAD + fe.ascent;
 	for (size_t i = 0; i < lb.n; i++) {
 		cairo_move_to(cr, PAD, baseline + (double)i * LINE_HEIGHT);
-		cairo_show_text(cr, lb.items[i].text);
+		ui_show_text(cr, lb.items[i].text);
 	}
 
 	grabit_cairo_punch_corners(cr, (double)w, (double)h, grabit_ui_radius(GUI_R_PANEL));

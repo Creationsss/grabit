@@ -33,10 +33,17 @@ static int run_shell(const char *cwd, const char *cmd) {
 }
 
 static char *plugin_name_from_url(const char *url) {
-	const char *base = grabit_basename(url);
-	if (!base[0]) return NULL;
-	char *out = strdup(base);
+	char *trimmed = strdup(url);
+	if (!trimmed) return NULL;
+	size_t len = strlen(trimmed);
+	while (len > 1 && trimmed[len - 1] == '/') trimmed[--len] = '\0';
+	char *out = strdup(grabit_basename(trimmed));
+	free(trimmed);
 	if (!out) return NULL;
+	if (!out[0] || strcmp(out, "/") == 0) {
+		free(out);
+		return strdup("plugin");
+	}
 	size_t n = strlen(out);
 	if (n >= 4 && strcmp(out + n - 4, ".git") == 0) out[n - 4] = '\0';
 	if (strncmp(out, "grabit-", 7) == 0) memmove(out, out + 7, strlen(out + 7) + 1);
@@ -162,6 +169,11 @@ int plugin_install_git(const char *url) {
 
 	char *manifest_path = NULL;
 	if (grabit_xasprintf(&manifest_path, "%s/manifest.toml", plugin_dir) != 0) goto fail_clone;
+	if (access(manifest_path, F_OK) != 0) {
+		log_error("plugin: %s has no manifest.toml in its last commit (empty repo, or not committed yet?)", url);
+		free(manifest_path);
+		goto fail_clone;
+	}
 	struct plugin_manifest m;
 	if (plugin_manifest_parse_file(manifest_path, &m) != 0) {
 		free(manifest_path);

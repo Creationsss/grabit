@@ -19,9 +19,9 @@ each release ships four x86_64 binaries:
 | file | adds | also needs |
 |---|---|---|
 | `grabit-x86_64-linux` | | glibc 2.36 |
-| `grabit-full-x86_64-linux` | jpeg/webp output, kde/gnome recording | glibc 2.36, `libjpeg`, `libwebp`, `libpipewire-0.3` |
+| `grabit-full-x86_64-linux` | jpeg/webp output, kde/gnome recording, right-to-left ocr text | glibc 2.36, `libjpeg`, `libwebp`, `libpipewire-0.3`, `libfribidi` |
 | `grabit-hdr-x86_64-linux` | hdr capture | glibc 2.41, `libpng` 1.6.45 |
-| `grabit-hdr-full-x86_64-linux` | both of the above | glibc 2.41, `libpng` 1.6.45, `libjpeg`, `libwebp`, `libpipewire-0.3` |
+| `grabit-hdr-full-x86_64-linux` | both of the above | glibc 2.41, `libpng` 1.6.45, `libjpeg`, `libwebp`, `libpipewire-0.3`, `libfribidi` |
 
 all of them need the base libraries below.
 
@@ -32,9 +32,9 @@ make
 sudo make install
 ```
 
-build deps: `json-c` `libcurl` `libmagic` `wayland-client` `wayland-cursor` `cairo` `libpng` `libxkbcommon` `libdbus-1`
+build deps: `json-c` `libcurl` `libmagic` `wayland-client` `wayland-cursor` `cairo` `fontconfig` `libpng` `libxkbcommon` `libdbus-1`
 
-optional: `libjpeg` `libwebp` for jpeg/webp output, `libpipewire-0.3` for recording on kde/gnome.
+optional: `libjpeg` `libwebp` for jpeg/webp output, `libpipewire-0.3` for recording on kde/gnome, `fribidi` for right-to-left text (arabic, hebrew) in ocr text.
 runtime: `ffmpeg` for `--record`, `tesseract` for `--tesseract`; see [OPTIONS.md](OPTIONS.md) for the rest (`trans`, `git`, `xdg-open`, a sound player).
 
 ## demo

@@ -27,7 +27,7 @@ CFLAGS  += -std=c17 $(WARN) $(HARDEN) \
 LDFLAGS ?=
 LDLIBS  ?=
 
-PKGS_CORE := json-c libcurl wayland-client wayland-cursor cairo libpng xkbcommon dbus-1
+PKGS_CORE := json-c libcurl wayland-client wayland-cursor cairo fontconfig libpng xkbcommon dbus-1
 
 CFLAGS    += $(shell $(PKG_CONFIG) --cflags $(PKGS_CORE)) -pthread
 LDLIBS    += $(shell $(PKG_CONFIG) --libs   $(PKGS_CORE)) -lmagic -lrt -lm -pthread
@@ -43,6 +43,12 @@ HAVE_PNG_HDR := $(shell $(CC) tools/png_hdr_probe.c \
 	-o /dev/null >/dev/null 2>&1 && echo 1)
 ifeq ($(HAVE_PNG_HDR),1)
   CFLAGS += -DHAVE_PNG_HDR
+endif
+
+HAVE_FRIBIDI := $(shell $(PKG_CONFIG) --exists fribidi && echo 1)
+ifeq ($(HAVE_FRIBIDI),1)
+  CFLAGS += -DHAVE_FRIBIDI $(shell $(PKG_CONFIG) --cflags fribidi)
+  LDLIBS += $(shell $(PKG_CONFIG) --libs fribidi)
 endif
 
 HAVE_JPEG := $(shell $(PKG_CONFIG) --exists libjpeg && echo 1)
@@ -140,6 +146,7 @@ GRABIT_SRCS := \
 	src/ui/scroll.c \
 	src/ui/input.c \
 	src/ui/dnd.c \
+	src/ui/glyphs.c \
 	src/ui/text.c \
 	src/ui/widgets.c \
 	src/ui/icons.c \

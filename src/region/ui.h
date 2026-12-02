@@ -41,6 +41,7 @@ enum tb_action {
 	TB_WIDTH_SLIDER,
 	TB_UNDO,
 	TB_REDO,
+	TB_POPOUT,
 	TB_SAVE,
 	TB_CANCEL,
 	TB_BTN_COUNT,
@@ -60,6 +61,7 @@ enum tb_placement {
 #define TB_PAD 6
 #define TB_GAP 12
 
+void region_toolbar_size(int32_t *w, int32_t *h);
 void region_toolbar_rect(const struct ro_state *st,
 						 const struct grabit_output **out_o,
 						 int32_t *x, int32_t *y, int32_t *w, int32_t *h);

@@ -73,6 +73,7 @@ static const struct set_def REGION[] = {
 static const struct set_def EDITOR[] = {
 	{"save_state", "Remember editor state", "keep the last color, width, tool, swatches, region, and the settings window size and page between runs"},
 	{"edit.always", "Always open the editor", "same as passing -e on every capture"},
+	{"edit.mode", "Editor mode", "window opens the editor in a normal window you can move, resize and leave open"},
 	{"edit.instant_capture", "Capture on select", "selecting a region captures it right away"},
 	{"edit.start_with_tool", "Start with the last tool", "open in drawing mode instead of region-select"},
 	{"edit.tool", "Tool", "the editor reopens with this tool"},
@@ -378,6 +379,7 @@ static const struct action_def ACTIONS[] = {
 	{KA_CONFIRM, "Confirm", "General"},
 	{KA_CANCEL, "Cancel", "General"},
 	{KA_MAGNIFIER, "Magnifier", "General"},
+	{KA_POP_OUT, "Edit in a window", "General"},
 	{KA_SELECT_ALL, "Select all", "Selection"},
 	{KA_REGION_MODE, "Select region", "Selection"},
 	{KA_EDIT_MODE, "Move/resize annotations", "Selection"},
@@ -388,6 +390,10 @@ static const struct action_def ACTIONS[] = {
 	{KA_NUDGE_RIGHT, "Nudge right", "Nudge"},
 	{KA_NUDGE_UP, "Nudge up", "Nudge"},
 	{KA_NUDGE_DOWN, "Nudge down", "Nudge"},
+	{KA_ZOOM_IN, "Zoom in", "Window"},
+	{KA_ZOOM_OUT, "Zoom out", "Window"},
+	{KA_ZOOM_FIT, "Fit to window", "Window"},
+	{KA_ZOOM_ACTUAL, "Actual size", "Window"},
 };
 
 static int push_bind(struct settings_state *st, struct set_page *p, const char *key,

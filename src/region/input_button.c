@@ -17,6 +17,7 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include "region/input_internal.h"
+#include "region/window_internal.h"
 
 bool ginp_toolbar_button_event(struct ro_state *st, uint32_t state) {
 	if (state != WL_POINTER_BUTTON_STATE_PRESSED && st->undo_held)
@@ -25,17 +26,16 @@ bool ginp_toolbar_button_event(struct ro_state *st, uint32_t state) {
 	int32_t tx, ty, tw, th;
 	const struct grabit_output *to;
 	region_toolbar_rect(st, &to, &tx, &ty, &tw, &th);
-	if (!to || !rect_contains((struct rect){tx, ty, tw, th},
-							  st->cursor_x, st->cursor_y))
+	if (!to || !rect_contains((struct rect){tx, ty, tw, th}, st->ui_x, st->ui_y))
 		return false;
 
-	enum tb_action act = region_toolbar_hit(st, st->cursor_x, st->cursor_y);
+	enum tb_action act = region_toolbar_hit(st, st->ui_x, st->ui_y);
 	st->pressed_button = state == WL_POINTER_BUTTON_STATE_PRESSED ? (int)act : -1;
 	if (act == TB_NONE) {
 		if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
 			st->tb_dragging = true;
-			st->tb_grab_dx = st->cursor_x - tx;
-			st->tb_grab_dy = st->cursor_y - ty;
+			st->tb_grab_dx = st->ui_x - tx;
+			st->tb_grab_dy = st->ui_y - ty;
 			region_drag_start(st);
 			ginp_refresh_cursor(st);
 		}
@@ -92,11 +92,12 @@ bool ginp_toolbar_button_event(struct ro_state *st, uint32_t state) {
 		region_undo_arm(st);
 	} else if (act == TB_REDO) {
 		region_redo_pop(st);
+	} else if (act == TB_POPOUT) {
+		ginp_popout(st);
 	} else if (act == TB_SAVE) {
 		if (st->has_selection) st->finished = true;
 	} else if (act == TB_CANCEL) {
-		st->cancelled = true;
-		st->finished = true;
+		ginp_request_cancel(st);
 	}
 	region_render_request_redraw_all(st);
 	return true;
@@ -127,6 +128,37 @@ void ginp_region_do_confirm(struct ro_state *st) {
 		st->cancelled = true;
 		st->finished = true;
 	}
+}
+
+void ginp_request_cancel(struct ro_state *st) {
+	bool has_edits = st->out_annos && st->out_annos->n > 0;
+	if (st->win && has_edits && !st->discard_armed) {
+		st->discard_armed = true;
+		return;
+	}
+	st->cancelled = true;
+	st->finished = true;
+}
+
+void ginp_popout(struct ro_state *st) {
+	if (st->win) {
+		region_window_fit(st);
+		return;
+	}
+	if (!region_editing(st) || st->dragging) return;
+	if (st->text_input_active) region_commit_text(st);
+	region_clear_selection(st);
+	st->anno_edit_mode = false;
+	if (!st->has_selection && st->bounds.w > 0 && st->bounds.h > 0) {
+		st->sel_x = st->bounds.x;
+		st->sel_y = st->bounds.y;
+		st->sel_w = st->bounds.w;
+		st->sel_h = st->bounds.h;
+		st->has_selection = true;
+	}
+	if (!st->has_selection) return;
+	st->popout = true;
+	st->finished = true;
 }
 
 uint32_t ginp_region_nudge_for_key(struct ro_state *st, xkb_keysym_t sym,

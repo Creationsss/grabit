@@ -19,14 +19,22 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include "region/input_internal.h"
+#include "region/render_internal.h"
+#include "region/window_internal.h"
+
+#include <math.h>
 
 static bool enter_output(struct ro_state *st, struct wl_surface *surface,
 						 wl_fixed_t sx, wl_fixed_t sy) {
 	struct ro_output *o = region_render_find_by_surface(st, surface);
 	if (!o) return false;
 	st->cursor_on = o;
-	st->cursor_x = o->go->x + wl_fixed_to_int(sx);
-	st->cursor_y = o->go->y + wl_fixed_to_int(sy);
+	if (!st->win) gren_overlay_view(o);
+	st->ui_x = st->cursor_x = o->go->x + wl_fixed_to_int(sx);
+	st->ui_y = st->cursor_y = o->go->y + wl_fixed_to_int(sy);
+	st->ui_fx = o->go->x + wl_fixed_to_double(sx);
+	st->ui_fy = o->go->y + wl_fixed_to_double(sy);
+	region_window_cursor_from_ui(st);
 	st->cursor_seen = true;
 	return true;
 }
@@ -38,7 +46,7 @@ static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial,
 	if (st->cleanup) return;
 	if (!enter_output(st, surface, sx, sy)) return;
 	st->last_cursor_serial = serial;
-	st->current_cursor_kind = ginp_pick_cursor(st, st->cursor_x, st->cursor_y);
+	st->current_cursor_kind = ginp_pick_cursor(st);
 	ginp_apply_cursor(st, serial, st->current_cursor_kind);
 }
 
@@ -49,11 +57,19 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 	(void)surface;
 	struct ro_state *st = data;
 	if (st->cleanup) return;
+	if (st->win && st->win->panning) {
+		st->win->panning = false;
+		st->current_cursor_kind = -1;
+	}
 	if (st->dragging || st->tb_dragging || st->slider_dragging ||
 		st->color_picker_dragging || st->moving_region ||
 		st->handle_dragging != HANDLE_NONE || region_anno_dragging(st) ||
 		st->drawing)
 		return;
+	if (st->win) {
+		st->win->frame.hover = UI_HIT_NONE;
+		st->win->frame.close_armed = false;
+	}
 	st->cursor_on = NULL;
 	st->pressed_button = -1;
 	region_set_hover(st, -1);
@@ -63,20 +79,29 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 static void motion_event(struct ro_state *st, wl_fixed_t sx, wl_fixed_t sy) {
 	if (st->cleanup) return;
 	if (!st->cursor_on) return;
-	st->cursor_x = st->cursor_on->go->x + wl_fixed_to_int(sx);
-	st->cursor_y = st->cursor_on->go->y + wl_fixed_to_int(sy);
+	st->ui_x = st->cursor_x = st->cursor_on->go->x + wl_fixed_to_int(sx);
+	st->ui_y = st->cursor_y = st->cursor_on->go->y + wl_fixed_to_int(sy);
+	st->ui_fx = st->cursor_on->go->x + wl_fixed_to_double(sx);
+	st->ui_fy = st->cursor_on->go->y + wl_fixed_to_double(sy);
+	region_window_cursor_from_ui(st);
 	st->cursor_seen = true;
+
+	if (region_window_motion(st)) {
+		ginp_refresh_cursor(st);
+		region_render_request_redraw_all(st);
+		return;
+	}
 
 	if (st->tb_dragging) {
 		if (!st->tb_lock) st->tb_out = st->cursor_on->go;
-		st->tb_x = st->cursor_x - st->tb_grab_dx;
-		st->tb_y = st->cursor_y - st->tb_grab_dy;
+		st->tb_x = st->ui_x - st->tb_grab_dx;
+		st->tb_y = st->ui_y - st->tb_grab_dy;
 		st->tb_moved = true;
 	} else if (st->slider_dragging) {
 		ginp_slider_set_width_from_cursor(st, false);
 	} else if (st->color_picker_dragging) {
 		uint32_t picked = 0;
-		if (region_color_picker_pick(st, st->cursor_x, st->cursor_y, &picked))
+		if (region_color_picker_pick(st, st->ui_x, st->ui_y, &picked))
 			region_apply_color(st, picked, false);
 	} else if (st->region_locked) {
 		if (st->moving_region) {
@@ -120,7 +145,7 @@ static void motion_event(struct ro_state *st, wl_fixed_t sx, wl_fixed_t sy) {
 
 	int hover = -1;
 	if (ginp_toolbar_reachable(st)) {
-		enum tb_action a = region_toolbar_hit(st, st->cursor_x, st->cursor_y);
+		enum tb_action a = region_toolbar_hit(st, st->ui_x, st->ui_y);
 		if (a != TB_NONE) hover = (int)a;
 	}
 	if (st->pressed_button >= 0 && hover != st->pressed_button) st->pressed_button = -1;
@@ -142,6 +167,12 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 	int32_t n = (int32_t)(st->scroll_accum / 10.0);
 	if (n == 0) return;
 	st->scroll_accum -= n * 10.0;
+
+	if (st->win && st->ctrl_held) {
+		region_window_zoom_at(st, pow(RWIN_ZOOM_STEP, -n), st->ui_x, st->ui_y);
+		ginp_refresh_cursor(st);
+		return;
+	}
 
 	if (st->anno_edit_mode && region_has_selection(st) && st->out_annos) {
 		if (!st->resizing_anno) {
@@ -186,19 +217,29 @@ static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time,
 static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 						   uint32_t time, uint32_t button, uint32_t state) {
 	(void)p;
-	(void)serial;
-	ginp_button_event(data, time, button, state);
+	struct ro_state *st = data;
+	if (st->cleanup) return;
+	if (region_window_button(st, serial, time, button, state)) {
+		region_render_request_redraw_all(st);
+		return;
+	}
+	ginp_button_event(st, time, button, state);
 }
 
 static void touch_down(void *data, struct wl_touch *t, uint32_t serial, uint32_t time,
 					   struct wl_surface *surface, int32_t id, wl_fixed_t sx,
 					   wl_fixed_t sy) {
 	(void)t;
-	(void)serial;
 	struct ro_state *st = data;
 	if (st->cleanup || !gtouch_claim(&st->touch_slot, id)) return;
 	if (!enter_output(st, surface, sx, sy)) {
 		gtouch_clear(&st->touch_slot);
+		return;
+	}
+	if (st->win) st->win->grabbed = false;
+	if (region_window_button(st, serial, time, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED)) {
+		if (st->win->grabbed) gtouch_clear(&st->touch_slot);
+		region_render_request_redraw_all(st);
 		return;
 	}
 	ginp_button_event(st, time, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
@@ -207,9 +248,12 @@ static void touch_down(void *data, struct wl_touch *t, uint32_t serial, uint32_t
 static void touch_up(void *data, struct wl_touch *t, uint32_t serial, uint32_t time,
 					 int32_t id) {
 	(void)t;
-	(void)serial;
 	struct ro_state *st = data;
 	if (st->cleanup || !gtouch_release(&st->touch_slot, id)) return;
+	if (region_window_button(st, serial, time, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED)) {
+		region_render_request_redraw_all(st);
+		return;
+	}
 	ginp_button_event(st, time, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED);
 }
 

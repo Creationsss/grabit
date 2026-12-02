@@ -292,6 +292,28 @@ and region changes alike. Redo is
 or
 .BR Ctrl+Shift+z .
 Last-used color, width, tool and swatch row persist across runs.
+.TP
+.B \-\-edit\-window
+Like
+.BR \-e ,
+but after the region is picked the editor opens in a normal window instead of
+on the frozen screen, so other windows stay usable while you annotate. Set
+.B edit.mode
+to
+.B window
+to make this the default, and use
+.B \-\-edit\-overlay
+to force the overlay for one run. The overlay toolbar's pop-out button
+.RB ( keys.pop_out ,
+default
+.BR w )
+moves an edit in progress into a window. The image starts fitted to the
+window; Ctrl+wheel zooms at the pointer, a middle-button drag pans, and
+.BR Ctrl+plus ", " Ctrl+minus ", " Ctrl+0 " and " Ctrl+1
+zoom in, zoom out, fit and show actual size
+.RB ( keys.zoom_in ", " keys.zoom_out ", " keys.zoom_fit ", " keys.zoom_actual ).
+The selection handles crop. With annotations present, cancel must be pressed
+twice before they are discarded.
 .SH NOTES
 .SS Touchscreen
 The region selector, the recording control bar and pinned captures all accept

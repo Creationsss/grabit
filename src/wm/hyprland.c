@@ -272,15 +272,8 @@ static bool layer_rect(struct json_object *s, struct rect *out) {
 	if (gwm_snap_ignored(s, "namespace")) return false;
 	if (json_object_object_get_ex(s, "alpha", &o) && json_object_get_double(o) <= 0)
 		return false;
-	int32_t v[4];
 	static const char *const keys[4] = {"x", "y", "w", "h"};
-	for (int i = 0; i < 4; i++) {
-		if (!json_object_object_get_ex(s, keys[i], &o)) return false;
-		v[i] = (int32_t)json_object_get_int64(o);
-	}
-	if (v[2] < 1 || v[3] < 1) return false;
-	*out = (struct rect){.x = v[0], .y = v[1], .w = v[2], .h = v[3]};
-	return true;
+	return gwm_json_rect(s, keys, out);
 }
 
 static int push_win(struct wm_window **arr, size_t *n, size_t *cap, struct wm_window w) {

@@ -73,15 +73,7 @@ static const char *str(struct json_object *obj, const char *key) {
 
 static bool window_rect(struct json_object *win, struct rect *out) {
 	static const char *const FIELDS[] = {"x", "y", "w", "h"};
-	int32_t v[4];
-	for (size_t i = 0; i < 4; i++) {
-		struct json_object *f = NULL;
-		if (!json_object_object_get_ex(win, FIELDS[i], &f)) return false;
-		v[i] = (int32_t)json_object_get_int64(f);
-	}
-	if (v[2] < 1 || v[3] < 1) return false;
-	*out = (struct rect){.x = v[0], .y = v[1], .w = v[2], .h = v[3]};
-	return true;
+	return gwm_json_rect(win, FIELDS, out);
 }
 
 static struct json_object *find_flagged(struct json_object *arr, const char *key) {

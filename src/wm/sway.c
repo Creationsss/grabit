@@ -34,15 +34,7 @@ static bool node_rect(struct json_object *node, struct rect *out) {
 	if (json_object_get_type(r) != json_type_object) return false;
 
 	static const char *const FIELDS[] = {"x", "y", "width", "height"};
-	int32_t v[4];
-	for (size_t i = 0; i < 4; i++) {
-		struct json_object *f = NULL;
-		if (!json_object_object_get_ex(r, FIELDS[i], &f)) return false;
-		v[i] = (int32_t)json_object_get_int64(f);
-	}
-	if (v[2] < 1 || v[3] < 1) return false;
-	*out = (struct rect){.x = v[0], .y = v[1], .w = v[2], .h = v[3]};
-	return true;
+	return gwm_json_rect(r, FIELDS, out);
 }
 
 static bool node_is_view(struct json_object *node) {

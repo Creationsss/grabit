@@ -47,7 +47,7 @@ void region_undo_disarm(struct ro_state *st) {
 
 void region_undo_begin(struct ro_state *st) {
 	if (st->undo_snap_armed) return;
-	st->undo_snap = (struct rect){st->sel_x, st->sel_y, st->sel_w, st->sel_h};
+	st->undo_snap = region_sel_rect(st);
 	st->undo_snap_has = st->has_selection;
 	st->undo_snap_armed = true;
 }
@@ -106,7 +106,7 @@ void region_undo_free(struct ro_state *st) {
 void region_undo_commit(struct ro_state *st) {
 	if (!st->undo_snap_armed) return;
 	st->undo_snap_armed = false;
-	struct rect cur = {st->sel_x, st->sel_y, st->sel_w, st->sel_h};
+	struct rect cur = region_sel_rect(st);
 	if (st->undo_snap_has == st->has_selection &&
 		memcmp(&cur, &st->undo_snap, sizeof cur) == 0)
 		return;
@@ -181,7 +181,7 @@ struct undo_item gist_undo_apply(struct ro_state *st, const struct undo_item *it
 	switch (it->kind) {
 	case UNDO_REGION:
 		inv.u.region.has = st->has_selection;
-		inv.u.region.r = (struct rect){st->sel_x, st->sel_y, st->sel_w, st->sel_h};
+		inv.u.region.r = region_sel_rect(st);
 		st->sel_x = it->u.region.r.x;
 		st->sel_y = it->u.region.r.y;
 		st->sel_w = it->u.region.r.w;

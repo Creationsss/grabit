@@ -137,7 +137,7 @@ void region_update_selection(struct ro_state *st) {
 }
 
 bool region_inside_selection(const struct ro_state *st, int32_t x, int32_t y) {
-	return rect_contains((struct rect){st->sel_x, st->sel_y, st->sel_w, st->sel_h},
+	return rect_contains(region_sel_rect(st),
 						 x, y);
 }
 

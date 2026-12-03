@@ -300,7 +300,7 @@ loop_done:;
 	if (out_choices_dirty) *out_choices_dirty = *out_choices_dirty || st.edit_choices_dirty;
 	if (out_snap) {
 		*out_snap = (struct region_snap){0};
-		struct rect sel = {st.sel_x, st.sel_y, st.sel_w, st.sel_h};
+		struct rect sel = region_sel_rect(&st);
 		const struct rect *picked = region_snap_window(&st, st.snap_picked);
 		if (picked && rect_equal(*picked, sel)) {
 			struct wm_window *w = &st.snap_windows[st.snap_picked];

@@ -338,4 +338,8 @@ static inline bool region_anno_dragging(const struct ro_state *st) {
 	return st->anno_drag >= 0;
 }
 
+static inline struct rect region_sel_rect(const struct ro_state *st) {
+	return (struct rect){st->sel_x, st->sel_y, st->sel_w, st->sel_h};
+}
+
 #endif

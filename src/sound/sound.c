@@ -56,7 +56,7 @@ void grabit_sound_play(struct config *cfg) {
 	}
 
 	if (grabit_fork_detached() != 0) return;
-	grabit_redirect_stdio_devnull();
+	grabit_quiet_stdio();
 	char *argv[] = {(char *)player, (char *)file, NULL};
 	execvp(player, argv);
 	_exit(127);

@@ -103,8 +103,6 @@ void grabit_shm_pool_finish(struct grabit_shm_pool *p);
 struct wl_surface;
 void grabit_shm_slot_attach(struct wl_surface *surface, struct grabit_shm_slot *slot);
 
-void grabit_redirect_stdio_devnull(void);
-
 bool grabit_desktop_is(const char *needle);
 
 struct grabit_buf {

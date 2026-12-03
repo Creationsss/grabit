@@ -71,15 +71,6 @@ int grabit_self_exe(char *out, size_t cap) {
 	return 0;
 }
 
-void grabit_redirect_stdio_devnull(void) {
-	int fd = open("/dev/null", O_RDWR);
-	if (fd < 0) return;
-	dup2(fd, STDIN_FILENO);
-	dup2(fd, STDOUT_FILENO);
-	dup2(fd, STDERR_FILENO);
-	if (fd > STDERR_FILENO) close(fd);
-}
-
 int grabit_waitpid_intr(pid_t pid, int *status) {
 	while (waitpid(pid, status, 0) < 0) {
 		if (errno == EINTR) continue;

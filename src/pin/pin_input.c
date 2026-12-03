@@ -212,20 +212,12 @@ static const struct wl_touch_listener touch_listener_g = {
 	.cancel = touch_cancel,
 };
 
-static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
-						 uint32_t axis, wl_fixed_t value) {
-	(void)data;
-	(void)p;
-	(void)time;
-	(void)axis;
-	(void)value;
-}
 static const struct wl_pointer_listener pointer_listener_g = {
 	.enter = pointer_enter,
 	.leave = pointer_leave,
 	.motion = pointer_motion,
 	.button = pointer_button,
-	.axis = pointer_axis,
+	.axis = gptr_axis_noop,
 };
 
 void pin_input_attach(struct pin_state *st) {

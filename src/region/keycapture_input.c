@@ -7,6 +7,7 @@
 #include "cursor.h"
 #include "log.h"
 #include "util/util.h"
+#include "wl/touch.h"
 #include "wl/wl.h"
 #include "wl/xkb.h"
 
@@ -187,19 +188,10 @@ static void ptr_button(void *data, struct wl_pointer *p, uint32_t serial,
 	gkc_add(s, &b);
 }
 
-static void ptr_axis(void *d, struct wl_pointer *p, uint32_t time, uint32_t axis,
-					 wl_fixed_t value) {
-	(void)d;
-	(void)p;
-	(void)time;
-	(void)axis;
-	(void)value;
-}
-
 const struct wl_pointer_listener gkc_ptr_listener = {
 	.enter = ptr_enter,
 	.leave = ptr_leave,
 	.motion = ptr_motion,
 	.button = ptr_button,
-	.axis = ptr_axis,
+	.axis = gptr_axis_noop,
 };

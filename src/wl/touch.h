@@ -5,9 +5,12 @@
 #define GRABIT_WL_TOUCH_H
 
 struct wl_touch;
+struct wl_pointer;
 
 #include <stdbool.h>
 #include <stdint.h>
+
+#include <wayland-util.h>
 
 struct gtouch_slot {
 	int32_t id;
@@ -44,6 +47,15 @@ static inline bool gtouch_cancel(struct gtouch_slot *s) {
 static inline void gtouch_frame_noop(void *data, struct wl_touch *t) {
 	(void)data;
 	(void)t;
+}
+
+static inline void gptr_axis_noop(void *data, struct wl_pointer *p, uint32_t time, uint32_t axis,
+								  wl_fixed_t value) {
+	(void)data;
+	(void)p;
+	(void)time;
+	(void)axis;
+	(void)value;
 }
 
 #endif

@@ -91,15 +91,11 @@ static void job_start(struct set_hist_grid *g, const struct history_entry *e) {
 	j->id = strdup(e->id);
 	j->path = local ? strdup(e->path) : NULL;
 	j->url = link ? strdup(e->url) : NULL;
-	pthread_t th;
-	grid_thread_enter();
-	if (!j->id || pthread_create(&th, NULL, view_thread, j) != 0) {
-		grid_thread_leave();
+	if (!j->id || !grid_spawn(view_thread, j)) {
 		atomic_store(&j->refs, 1);
 		job_unref(j);
 		return;
 	}
-	pthread_detach(th);
 	g->job = j;
 }
 

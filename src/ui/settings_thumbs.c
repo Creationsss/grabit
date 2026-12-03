@@ -192,6 +192,17 @@ void grid_thread_leave(void) {
 	atomic_fetch_sub(&g_live, 1);
 }
 
+bool grid_spawn(void *(*fn)(void *), void *arg) {
+	pthread_t th;
+	grid_thread_enter();
+	if (pthread_create(&th, NULL, fn, arg) != 0) {
+		grid_thread_leave();
+		return false;
+	}
+	pthread_detach(th);
+	return true;
+}
+
 void grid_threads_wait(int max_ms) {
 	for (int waited = 0; atomic_load(&g_live) > 0 && waited < max_ms; waited += 5)
 		usleep(5000);
@@ -320,16 +331,10 @@ struct grid_thumbs *thumbs_new(const struct history_list *h, struct grid_thumbs 
 }
 
 static bool spawn(struct grid_thumbs *t, void *(*fn)(void *)) {
-	pthread_t th;
 	atomic_fetch_add(&t->refs, 1);
-	grid_thread_enter();
-	if (pthread_create(&th, NULL, fn, t) != 0) {
-		atomic_fetch_sub(&t->refs, 1);
-		grid_thread_leave();
-		return false;
-	}
-	pthread_detach(th);
-	return true;
+	if (grid_spawn(fn, t)) return true;
+	atomic_fetch_sub(&t->refs, 1);
+	return false;
 }
 
 void thumbs_start(struct grid_thumbs *t) {

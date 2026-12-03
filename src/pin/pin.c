@@ -177,10 +177,7 @@ int gpin_main(cairo_surface_t *img, bool have_rect, struct rect r,
 			log_warn("pin: timerfd_create failed (%s); card will stay until replaced",
 					 strerror(errno));
 		} else {
-			struct itimerspec it = {
-				.it_value = {.tv_sec = dismiss_secs, .tv_nsec = 0},
-			};
-			timerfd_settime(st.dismiss_timer_fd, 0, &it, NULL);
+			grabit_timer_arm_ms(st.dismiss_timer_fd, dismiss_secs * 1000L, 0);
 		}
 	}
 
@@ -239,9 +236,7 @@ int gpin_main(cairo_surface_t *img, bool have_rect, struct rect r,
 			pin_ipc_handle(&st);
 		}
 		if (timer_idx >= 0 && (pfds[timer_idx].revents & POLLIN)) {
-			uint64_t expirations = 0;
-			ssize_t rn = read(st.dismiss_timer_fd, &expirations, sizeof expirations);
-			(void)rn;
+			grabit_timer_drain(st.dismiss_timer_fd);
 			st.finished = true;
 		}
 	}

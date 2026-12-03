@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/timerfd.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -148,6 +149,20 @@ int grabit_runtime_file(const char *name, char *out, size_t cap) {
 	if (grabit_runtime_dir(dir, sizeof dir) != 0) return -1;
 	int n = snprintf(out, cap, "%s/%s", dir, name);
 	return (n > 0 && (size_t)n < cap) ? 0 : -1;
+}
+
+void grabit_timer_arm_ms(int fd, long delay_ms, long interval_ms) {
+	struct itimerspec it = {
+		.it_value = {.tv_sec = delay_ms / 1000, .tv_nsec = delay_ms % 1000 * 1000000L},
+		.it_interval = {.tv_sec = interval_ms / 1000, .tv_nsec = interval_ms % 1000 * 1000000L},
+	};
+	timerfd_settime(fd, 0, &it, NULL);
+}
+
+void grabit_timer_drain(int fd) {
+	uint64_t n;
+	ssize_t r = read(fd, &n, sizeof n);
+	(void)r;
 }
 
 int grabit_write_all(int fd, const void *buf, size_t n) {

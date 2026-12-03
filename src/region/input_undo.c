@@ -10,7 +10,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/timerfd.h>
 
 #define UNDO_HOLD_DELAY_MS 600
 #define UNDO_HOLD_REPEAT_MS 80
@@ -27,21 +26,14 @@ struct annotation *region_anno_selected(const struct ro_state *st) {
 void region_undo_arm(struct ro_state *st) {
 	if (st->undo_timer_fd < 0) return;
 	st->undo_held = true;
-	struct itimerspec it = {
-		.it_value = {.tv_sec = UNDO_HOLD_DELAY_MS / 1000,
-					 .tv_nsec = (UNDO_HOLD_DELAY_MS % 1000) * 1000000L},
-		.it_interval = {.tv_sec = UNDO_HOLD_REPEAT_MS / 1000,
-						.tv_nsec = (UNDO_HOLD_REPEAT_MS % 1000) * 1000000L},
-	};
-	timerfd_settime(st->undo_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->undo_timer_fd, UNDO_HOLD_DELAY_MS, UNDO_HOLD_REPEAT_MS);
 }
 
 void region_undo_disarm(struct ro_state *st) {
 	if (st->undo_timer_fd < 0) return;
 	bool was_held = st->undo_held;
 	st->undo_held = false;
-	struct itimerspec it = {0};
-	timerfd_settime(st->undo_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->undo_timer_fd, 0, 0);
 	if (was_held) region_render_request_redraw_all(st);
 }
 

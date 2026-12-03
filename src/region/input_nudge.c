@@ -7,7 +7,6 @@
 #include "region/wlr_state.h"
 
 #include <stdint.h>
-#include <sys/timerfd.h>
 #include <unistd.h>
 
 #define NUDGE_DELAY_MS 300
@@ -51,11 +50,7 @@ void region_nudge_press(struct ro_state *st, uint32_t dir) {
 	if (st->nudge_timer_fd < 0) return;
 	if (st->nudge_held == 0) {
 		st->nudge_ticks = 0;
-		struct itimerspec it = {
-			.it_value = {.tv_nsec = NUDGE_DELAY_MS * 1000000L},
-			.it_interval = {.tv_nsec = NUDGE_REPEAT_MS * 1000000L},
-		};
-		timerfd_settime(st->nudge_timer_fd, 0, &it, NULL);
+		grabit_timer_arm_ms(st->nudge_timer_fd, NUDGE_DELAY_MS, NUDGE_REPEAT_MS);
 	}
 	st->nudge_held |= dir;
 }
@@ -70,14 +65,11 @@ void region_nudge_disarm(struct ro_state *st) {
 	if (st->nudge_timer_fd < 0) return;
 	st->nudge_held = 0;
 	st->nudge_ticks = 0;
-	struct itimerspec it = {0};
-	timerfd_settime(st->nudge_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->nudge_timer_fd, 0, 0);
 }
 
 void region_nudge_tick(struct ro_state *st) {
-	uint64_t expirations = 0;
-	ssize_t r = read(st->nudge_timer_fd, &expirations, sizeof expirations);
-	(void)r;
+	grabit_timer_drain(st->nudge_timer_fd);
 	if (!st->region_locked || st->nudge_held == 0 || st->text_input_active ||
 		region_drag_active(st)) {
 		region_nudge_disarm(st);

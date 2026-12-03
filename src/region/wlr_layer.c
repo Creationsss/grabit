@@ -273,18 +273,14 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 		}
 
 		if (undo_idx >= 0 && (pfds[undo_idx].revents & POLLIN)) {
-			uint64_t expirations = 0;
-			ssize_t r = read(st.undo_timer_fd, &expirations, sizeof expirations);
-			(void)r;
+			grabit_timer_drain(st.undo_timer_fd);
 			if (st.undo_held) {
 				region_undo_pop(&st);
 				region_render_request_redraw_all(&st);
 			}
 		}
 		if (tip_idx >= 0 && (pfds[tip_idx].revents & POLLIN)) {
-			uint64_t expirations = 0;
-			ssize_t r = read(st.tooltip_timer_fd, &expirations, sizeof expirations);
-			(void)r;
+			grabit_timer_drain(st.tooltip_timer_fd);
 			if (st.hovered_button >= 0 && !st.tooltip_visible) {
 				st.tooltip_visible = true;
 				region_render_request_redraw_all(&st);

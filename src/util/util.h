@@ -31,6 +31,8 @@ const char *grabit_basename(const char *path);
 int grabit_runtime_dir(char *out, size_t cap);
 int grabit_runtime_file(const char *name, char *out, size_t cap);
 int grabit_write_all(int fd, const void *buf, size_t n);
+void grabit_timer_arm_ms(int fd, long delay_ms, long interval_ms);
+void grabit_timer_drain(int fd);
 bool grabit_process_alive(pid_t pid);
 int grabit_self_exe(char *out, size_t cap);
 int grabit_lock_acquire(const char *path);

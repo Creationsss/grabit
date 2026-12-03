@@ -11,7 +11,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/timerfd.h>
 
 #define TOOLTIP_DELAY_MS 1000
 
@@ -19,17 +18,12 @@
 
 void region_tooltip_arm(struct ro_state *st) {
 	if (st->tooltip_timer_fd < 0) return;
-	struct itimerspec it = {
-		.it_value = {.tv_sec = TOOLTIP_DELAY_MS / 1000,
-					 .tv_nsec = (TOOLTIP_DELAY_MS % 1000) * 1000000L},
-	};
-	timerfd_settime(st->tooltip_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->tooltip_timer_fd, TOOLTIP_DELAY_MS, 0);
 }
 
 static void region_tooltip_disarm(struct ro_state *st) {
 	if (st->tooltip_timer_fd < 0) return;
-	struct itimerspec it = {0};
-	timerfd_settime(st->tooltip_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->tooltip_timer_fd, 0, 0);
 }
 
 void region_drag_start(struct ro_state *st) {

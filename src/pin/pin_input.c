@@ -10,7 +10,6 @@
 #include "wl/wl.h"
 
 #include <math.h>
-#include <sys/timerfd.h>
 #include <unistd.h>
 
 #include <linux/input-event-codes.h>
@@ -66,8 +65,7 @@ static struct pin_output *output_for_surface(struct pin_state *st,
 
 static void pin_dismiss_rearm(struct pin_state *st) {
 	if (!st->transient || st->dismiss_timer_fd < 0 || st->dismiss_secs <= 0) return;
-	struct itimerspec it = {.it_value = {.tv_sec = st->dismiss_secs}};
-	timerfd_settime(st->dismiss_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->dismiss_timer_fd, st->dismiss_secs * 1000L, 0);
 }
 
 static bool enter_output(struct pin_state *st, struct wl_surface *surface,

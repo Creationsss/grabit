@@ -128,14 +128,11 @@ void region_update_selection(struct ro_state *st) {
 		x1 = i32min(i32max(x1, b->x), b->x + b->w);
 		y1 = i32min(i32max(y1, b->y), b->y + b->h);
 	}
-	int32_t l = x0 < x1 ? x0 : x1;
-	int32_t t = y0 < y1 ? y0 : y1;
-	int32_t r = x0 > x1 ? x0 : x1;
-	int32_t b = y0 > y1 ? y0 : y1;
-	st->sel_x = l;
-	st->sel_y = t;
-	st->sel_w = r - l;
-	st->sel_h = b - t;
+	struct rect r = rect_from_corners(x0, y0, x1, y1);
+	st->sel_x = r.x;
+	st->sel_y = r.y;
+	st->sel_w = r.w;
+	st->sel_h = r.h;
 	st->has_selection = (st->sel_w > 0 && st->sel_h > 0);
 }
 

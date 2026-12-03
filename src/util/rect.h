@@ -58,6 +58,19 @@ static inline struct rect rect_union(struct rect a, struct rect b) {
 	return (struct rect){x, y, r - x, bot - y};
 }
 
+static inline struct rect rect_from_corners(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
+	int32_t x = i32min(x0, x1), y = i32min(y0, y1);
+	return (struct rect){x, y, i32max(x0, x1) - x, i32max(y0, y1) - y};
+}
+
+static inline int32_t rect_v_overlap(struct rect a, struct rect b) {
+	return i32min(a.y + a.h, b.y + b.h) - i32max(a.y, b.y);
+}
+
+static inline bool rect_same_row(struct rect a, struct rect b) {
+	return rect_v_overlap(a, b) >= i32min(a.h, b.h) / 2;
+}
+
 static inline struct rect rect_inflate(struct rect r, int32_t d) {
 	r.x -= d;
 	r.y -= d;

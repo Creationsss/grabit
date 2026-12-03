@@ -380,23 +380,13 @@ static void act_delete(struct settings_state *st, const char *id) {
 		forget(st, e->id);
 		return;
 	}
-	struct set_row *c = set_find_row(st, CONFIRM_KEY);
-	if (c && strcmp(set_effective(st, c), "false") == 0) {
-		delete_now(st, e->id);
-		return;
-	}
-	char *arg = strdup(e->id);
-	if (!arg) return;
 	char what[200], title[96], text[256];
 	history_delete_summary(e, HISTORY_DELETE_BOTH, what, sizeof what);
 	what[0] = (char)(what[0] == 'd' ? 'D' : what[0]);
 	snprintf(title, sizeof title, "Delete %s?", set_hist_name(e));
 	snprintf(text, sizeof text, "%s.%s", what,
 			 history_host_keeps(e) ? " The host has no delete, so the link stays up." : "");
-	set_dialog_open(st, title, text, arg);
-	set_dialog_button(st, "Delete", true, delete_now);
-	set_dialog_button(st, "Cancel", false, NULL);
-	set_dialog_check(st, "Don't ask again", CONFIRM_KEY);
+	set_confirm(st, CONFIRM_KEY, title, text, "Delete", delete_now, e->id);
 }
 
 const char *set_hist_name(const struct history_entry *e) {

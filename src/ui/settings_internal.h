@@ -538,6 +538,8 @@ void set_refresh_cfg(struct settings_state *st);
 void set_remove_unknown_ask(struct settings_state *st, struct set_row *r);
 void set_rename_unknown(struct settings_state *st, struct set_row *r);
 void set_dialog_open(struct settings_state *st, const char *title, const char *text, char *arg);
+void set_confirm(struct settings_state *st, const char *skip_key, const char *title, const char *text,
+				 const char *verb, set_toast_action fn, const char *arg);
 void set_dialog_button(struct settings_state *st, const char *label, bool danger,
 					   set_toast_action fn);
 void set_dialog_check(struct settings_state *st, const char *label, const char *key);

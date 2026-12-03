@@ -30,29 +30,18 @@
 #include "app/app.h"
 
 int gapp_run_ocr(struct config *cfg, const struct args *a) {
-	const char *lang = config_get(cfg, "ocr.lang");
-	if (!lang) lang = "eng";
-
-	const char *bin = config_get(cfg, "ocr.tesseract");
-	if (bin && grabit_ocr_check(bin) != 0) {
+	const char *lang = grabit_ocr_lang(cfg);
+	const char *bin = NULL;
+	if (grabit_ocr_find_bin(cfg, &bin) == GRABIT_OCR_CONFIGURED_MISSING) {
 		log_error("ocr: configured ocr.tesseract `%s` not found; "
 				  "unset with: grabit unset ocr.tesseract",
-				  bin);
+				  config_get(cfg, "ocr.tesseract"));
 		notify_send(&(struct notify_opts){
 			.summary = "Tesseract not found",
 			.body = "configured tesseract not found",
 			.log_hint = true,
 		});
 		return 1;
-	}
-	if (!bin || !bin[0]) {
-		static const char *const CANDIDATES[] = {"tesseract-ocr", "tesseract", NULL};
-		for (size_t i = 0; CANDIDATES[i]; i++) {
-			if (grabit_ocr_check(CANDIDATES[i]) == 0) {
-				bin = CANDIDATES[i];
-				break;
-			}
-		}
 	}
 	if (!bin) {
 		log_error("ocr: tesseract not found in $PATH; set one with `grabit set "

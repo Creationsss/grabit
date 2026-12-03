@@ -4,9 +4,26 @@
 #ifndef GRABIT_OCR_H
 #define GRABIT_OCR_H
 
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+struct config;
+
 int grabit_ocr_check(const char *bin);
 int grabit_ocr_has_lang(const char *bin, const char *lang);
 char *grabit_ocr_run(const char *bin, const char *path, const char *lang);
+char *grabit_ocr_run_tsv(const char *bin, const char *path, const char *lang, int psm,
+						 int thresh);
+
+enum grabit_ocr_find {
+	GRABIT_OCR_FOUND,
+	GRABIT_OCR_CONFIGURED_MISSING,
+	GRABIT_OCR_NOT_INSTALLED,
+};
+
+enum grabit_ocr_find grabit_ocr_find_bin(struct config *cfg, const char **out);
+const char *grabit_ocr_lang(struct config *cfg);
 
 struct grabit_translate_opts {
 	const char *backend;

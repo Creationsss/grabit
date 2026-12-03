@@ -4,9 +4,11 @@
 #define _XOPEN_SOURCE 700
 #include "ocr/ocr.h"
 
+#include "config/config.h"
 #include "log.h"
 #include "util/util.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -103,12 +105,27 @@ int grabit_ocr_has_lang(const char *bin, const char *lang) {
 	return found;
 }
 
-char *grabit_ocr_run(const char *bin, const char *path, const char *lang) {
+static char *run(const char *bin, const char *path, const char *lang, bool tsv, int psm,
+				 int thresh) {
 	if (!bin || !bin[0] || !path || !path[0]) return NULL;
 	if (!lang || !lang[0]) lang = "eng";
 
-	char *argv[] = {(char *)bin, (char *)path, (char *)"stdout",
-					(char *)"-l", (char *)lang, NULL};
+	char psm_s[16];
+	snprintf(psm_s, sizeof psm_s, "%d", psm);
+	char thresh_s[40];
+	snprintf(thresh_s, sizeof thresh_s, "thresholding_method=%d", thresh);
+	char *argv[12] = {(char *)bin, (char *)path, (char *)"stdout", (char *)"-l", (char *)lang};
+	int n = 5;
+	if (psm > 0) {
+		argv[n++] = (char *)"--psm";
+		argv[n++] = psm_s;
+	}
+	if (thresh > 0) {
+		argv[n++] = (char *)"-c";
+		argv[n++] = thresh_s;
+	}
+	if (tsv) argv[n++] = (char *)"tsv";
+	argv[n] = NULL;
 	struct grabit_buf buf = {0};
 	int status = 0;
 	if (grabit_spawn_capture(argv, false, 0, &buf, NULL, &status) != 0) {
@@ -133,6 +150,38 @@ char *grabit_ocr_run(const char *bin, const char *path, const char *lang) {
 		return empty;
 	}
 
-	buf.len = grabit_rstrip(buf.data, buf.len);
+	if (!tsv) buf.len = grabit_rstrip(buf.data, buf.len);
 	return buf.data;
+}
+
+char *grabit_ocr_run(const char *bin, const char *path, const char *lang) {
+	return run(bin, path, lang, false, 0, 0);
+}
+
+char *grabit_ocr_run_tsv(const char *bin, const char *path, const char *lang, int psm,
+						 int thresh) {
+	return run(bin, path, lang, true, psm, thresh);
+}
+
+const char *grabit_ocr_lang(struct config *cfg) {
+	const char *lang = cfg ? config_get(cfg, "ocr.lang") : NULL;
+	return lang && lang[0] ? lang : "eng";
+}
+
+enum grabit_ocr_find grabit_ocr_find_bin(struct config *cfg, const char **out) {
+	*out = NULL;
+	const char *bin = cfg ? config_get(cfg, "ocr.tesseract") : NULL;
+	if (bin && bin[0]) {
+		if (grabit_ocr_check(bin) != 0) return GRABIT_OCR_CONFIGURED_MISSING;
+		*out = bin;
+		return GRABIT_OCR_FOUND;
+	}
+	static const char *const CANDIDATES[] = {"tesseract-ocr", "tesseract", NULL};
+	for (size_t i = 0; CANDIDATES[i]; i++) {
+		if (grabit_ocr_check(CANDIDATES[i]) == 0) {
+			*out = CANDIDATES[i];
+			return GRABIT_OCR_FOUND;
+		}
+	}
+	return GRABIT_OCR_NOT_INSTALLED;
 }

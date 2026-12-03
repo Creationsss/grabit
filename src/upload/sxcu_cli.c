@@ -51,9 +51,7 @@ static int do_list(void) {
 		for (size_t i = 0; i < n; i++)
 			puts(names[i]);
 	}
-	for (size_t i = 0; i < n; i++)
-		free(names[i]);
-	free(names);
+	grabit_strv_free(names, n);
 	return 0;
 }
 

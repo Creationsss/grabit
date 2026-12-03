@@ -98,9 +98,7 @@ int upload_suggest_service(const char *input, char *out, size_t cap) {
 		snprintf(out, cap, "%s", best);
 		rc = 0;
 	}
-	for (size_t i = 0; i < n; i++)
-		free(names[i]);
-	free(names);
+	grabit_strv_free(names, n);
 	return rc;
 }
 

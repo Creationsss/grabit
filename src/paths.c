@@ -121,18 +121,7 @@ int paths_atomic_write(const char *path, const void *buf, size_t len) {
 		return -1;
 	}
 
-	const char *p = buf;
-	size_t left = len;
-	while (left > 0) {
-		ssize_t w = write(fd, p, left);
-		if (w < 0) {
-			if (errno == EINTR) continue;
-			goto fail;
-		}
-		p += w;
-		left -= (size_t)w;
-	}
-
+	if (grabit_write_all(fd, buf, len) != 0) goto fail;
 	if (fchmod(fd, 0600) != 0) goto fail;
 	if (fsync(fd) != 0) goto fail;
 	if (close(fd) != 0) {

@@ -207,14 +207,7 @@ int history_add(struct config *cfg, struct history_entry *e) {
 			if (end > 0 && pread(fd, &last, 1, end - 1) == 1 && last != '\n') grabit_buf_putc(&b, '\n');
 			grabit_buf_puts(&b, line);
 			grabit_buf_putc(&b, '\n');
-			size_t done = 0;
-			while (b.data && done < b.len) {
-				ssize_t w = write(fd, b.data + done, b.len - done);
-				if (w < 0 && errno == EINTR) continue;
-				if (w <= 0) break;
-				done += (size_t)w;
-			}
-			rc = b.data && done == b.len ? 0 : -1;
+			rc = b.data && grabit_write_all(fd, b.data, b.len) == 0 ? 0 : -1;
 			grabit_buf_free(&b);
 			close(fd);
 		}

@@ -294,6 +294,7 @@ GRABIT_SRCS := \
 	src/ocr/translate.c \
 	src/ocr/translate_libre.c \
 	src/ocr/translate_deepl.c \
+	src/ocr/words.c \
 	src/sound/sound.c \
 	src/pin/pin.c \
 	src/pin/pin_cursor.c \

@@ -25,6 +25,26 @@ enum grabit_ocr_find {
 enum grabit_ocr_find grabit_ocr_find_bin(struct config *cfg, const char **out);
 const char *grabit_ocr_lang(struct config *cfg);
 
+struct grabit_ocr_word {
+	int32_t x, y, w, h;
+	int block, par, line;
+	float conf;
+	int votes;
+	char *text;
+};
+
+struct grabit_ocr_words {
+	struct grabit_ocr_word *v;
+	size_t n;
+};
+
+int grabit_ocr_parse_tsv(const char *tsv, struct grabit_ocr_words *out);
+void grabit_ocr_words_free(struct grabit_ocr_words *w);
+int grabit_ocr_words_merge(struct grabit_ocr_words *base, struct grabit_ocr_words *extra);
+bool grabit_ocr_is_bar(const char *s);
+
+void grabit_ocr_words_vote(struct grabit_ocr_words *passes, size_t n);
+
 struct grabit_translate_opts {
 	const char *backend;
 	const char *url;

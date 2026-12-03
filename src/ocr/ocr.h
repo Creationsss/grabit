@@ -53,6 +53,7 @@ struct grabit_ocr_prune {
 
 void grabit_ocr_words_prune(struct grabit_ocr_words *w, const struct grabit_ocr_prune *opt);
 void grabit_ocr_words_vote(struct grabit_ocr_words *passes, size_t n);
+int grabit_ocr_flatten(unsigned char *data, int w, int h, int stride);
 
 struct grabit_translate_opts {
 	const char *backend;

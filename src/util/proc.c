@@ -276,6 +276,10 @@ int grabit_fork_detached(void) {
 	return 1;
 }
 
+static void job_kill(pid_t pid) {
+	if (kill(-pid, SIGKILL) != 0) kill(pid, SIGKILL);
+}
+
 int grabit_job_start(struct grabit_job *j, int (*fn)(int fd, void *arg), void *arg, bool own_group) {
 	int p[2];
 	if (pipe2(p, O_CLOEXEC) != 0) return -1;
@@ -289,9 +293,9 @@ int grabit_job_start(struct grabit_job *j, int (*fn)(int fd, void *arg), void *a
 	if (pid == 0) {
 		if (own_group) setpgid(0, 0);
 		close(p[0]);
-		signal(SIGINT, SIG_DFL);
-		signal(SIGTERM, SIG_DFL);
-		signal(SIGHUP, SIG_DFL);
+		grabit_install_signal_handler(SIGINT, SIG_DFL);
+		grabit_install_signal_handler(SIGTERM, SIG_DFL);
+		grabit_install_signal_handler(SIGHUP, SIG_DFL);
 #ifdef __linux__
 		prctl(PR_SET_PDEATHSIG, SIGTERM);
 #endif
@@ -311,7 +315,7 @@ bool grabit_job_feed(struct grabit_job *j, int *status) {
 		ssize_t n = read(j->fd, chunk, sizeof chunk);
 		if (n > 0) {
 			if (grabit_buf_putn(&j->out, chunk, (size_t)n) != 0) {
-				if (kill(-j->pid, SIGKILL) != 0) kill(j->pid, SIGKILL);
+				job_kill(j->pid);
 				break;
 			}
 			continue;
@@ -330,7 +334,7 @@ bool grabit_job_feed(struct grabit_job *j, int *status) {
 
 void grabit_job_stop(struct grabit_job *j) {
 	if (j->pid > 0) {
-		if (kill(-j->pid, SIGKILL) != 0) kill(j->pid, SIGKILL);
+		job_kill(j->pid);
 		(void)grabit_waitpid_intr(j->pid, NULL);
 	}
 	if (j->fd >= 0) close(j->fd);

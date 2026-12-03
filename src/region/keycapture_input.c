@@ -42,7 +42,7 @@ static void layer_configure(void *data, struct zwlr_layer_surface_v1 *ls,
 	zwlr_layer_surface_v1_ack_configure(ls, serial);
 	if (s->mapped) return;
 
-	s->scale = s->go->scale > 0 ? s->go->scale : 1;
+	s->scale = grabit_output_scale(s->go);
 	s->w = (int32_t)w;
 	s->h = (int32_t)h;
 	int32_t pw = s->w * s->scale;

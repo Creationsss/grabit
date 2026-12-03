@@ -39,7 +39,7 @@ static void layer_configure(void *data, struct zwlr_layer_surface_v1 *ls,
 	zwlr_layer_surface_v1_ack_configure(ls, serial);
 	o->width = (int32_t)w;
 	o->height = (int32_t)h;
-	o->scale = o->go->scale > 0 ? o->go->scale : 1;
+	o->scale = grabit_output_scale(o->go);
 	o->pixel_w = o->width * o->scale;
 	o->pixel_h = o->height * o->scale;
 

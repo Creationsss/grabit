@@ -34,8 +34,8 @@ static void win_relayout(struct ro_state *st, int32_t w, int32_t h) {
 	struct ro_window *win = st->win;
 	win->go.logical_width = w;
 	win->go.logical_height = h;
-	win->go.width = w * (win->go.scale > 0 ? win->go.scale : 1);
-	win->go.height = h * (win->go.scale > 0 ? win->go.scale : 1);
+	win->go.width = w * grabit_output_scale(&win->go);
+	win->go.height = h * grabit_output_scale(&win->go);
 	win->frame.width = w;
 	win->frame.height = h;
 	st->ui_bounds = (struct rect){0, UI_TITLE_H, w, h - UI_TITLE_H};
@@ -140,7 +140,7 @@ static void apply_scale(struct ro_state *st) {
 		for (size_t i = 0; i < st->wls->n_outputs; i++) {
 			struct grabit_output *go = st->wls->outputs[i];
 			if (go->wl_output != win->entered[k]) continue;
-			int32_t s = go->scale > 0 ? go->scale : 1;
+			int32_t s = grabit_output_scale(go);
 			if (s > scale) scale = s;
 		}
 	if (scale <= 0 || scale == win->go.scale) return;

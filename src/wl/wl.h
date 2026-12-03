@@ -49,6 +49,10 @@ struct grabit_output {
 	bool have_color;
 };
 
+static inline int32_t grabit_output_scale(const struct grabit_output *go) {
+	return go->scale > 0 ? go->scale : 1;
+}
+
 double grabit_output_pixel_ratio(const struct grabit_output *o);
 void grabit_output_region_pixels(const struct grabit_output *o, int32_t w, int32_t h,
 								 int32_t *out_w, int32_t *out_h);

@@ -132,7 +132,7 @@ int gpin_main(cairo_surface_t *img, bool have_rect, struct rect r,
 	}
 	if (!target) target = grabit_wl_primary_output(&wls);
 
-	int32_t tscale = target->scale > 0 ? target->scale : 1;
+	int32_t tscale = grabit_output_scale(target);
 	if (have_rect) {
 		st.width = r.w;
 		st.height = r.h;

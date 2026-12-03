@@ -126,8 +126,20 @@ static char *visual(const char *s, size_t n, size_t *out_n) {
 }
 #endif
 
-static double runs(cairo_t *cr, const char *s, size_t n, bool show) {
+static double extents_n(cairo_t *cr, const char *s, size_t n, bool show) {
 	char stackbuf[512];
+	char *buf = n < sizeof stackbuf ? stackbuf : malloc(n + 1);
+	if (!buf) return 0;
+	memcpy(buf, s, n);
+	buf[n] = '\0';
+	cairo_text_extents_t e;
+	cairo_text_extents(cr, buf, &e);
+	if (show) cairo_show_text(cr, buf);
+	if (buf != stackbuf) free(buf);
+	return e.x_advance;
+}
+
+static double runs(cairo_t *cr, const char *s, size_t n, bool show) {
 	char *vis = NULL;
 #ifdef HAVE_FRIBIDI
 	size_t vn = 0;
@@ -148,19 +160,9 @@ static double runs(cairo_t *cr, const char *s, size_t n, bool show) {
 			if (font_for(cp) != ix) break;
 			j = k;
 		}
-		size_t len = j - i;
-		char *buf = len < sizeof stackbuf ? stackbuf : malloc(len + 1);
-		if (buf) {
-			memcpy(buf, s + i, len);
-			buf[len] = '\0';
-			cairo_font_face_t *f = face_at(ix);
-			cairo_set_font_face(cr, f ? f : base);
-			cairo_text_extents_t e;
-			cairo_text_extents(cr, buf, &e);
-			w += e.x_advance;
-			if (show) cairo_show_text(cr, buf);
-			if (buf != stackbuf) free(buf);
-		}
+		cairo_font_face_t *f = face_at(ix);
+		cairo_set_font_face(cr, f ? f : base);
+		w += extents_n(cr, s + i, j - i, show);
 		i = j;
 	}
 	cairo_set_font_face(cr, base);
@@ -171,16 +173,7 @@ static double runs(cairo_t *cr, const char *s, size_t n, bool show) {
 
 double ui_text_advance_n(cairo_t *cr, const char *s, size_t n) {
 	if (n == 0) return 0;
-	if (!plain(s, n)) return runs(cr, s, n, false);
-	char stackbuf[512];
-	char *buf = n < sizeof stackbuf ? stackbuf : malloc(n + 1);
-	if (!buf) return 0;
-	memcpy(buf, s, n);
-	buf[n] = '\0';
-	cairo_text_extents_t e;
-	cairo_text_extents(cr, buf, &e);
-	if (buf != stackbuf) free(buf);
-	return e.x_advance;
+	return plain(s, n) ? extents_n(cr, s, n, false) : runs(cr, s, n, false);
 }
 
 void ui_show_text(cairo_t *cr, const char *s) {

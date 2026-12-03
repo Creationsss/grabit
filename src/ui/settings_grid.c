@@ -402,7 +402,7 @@ size_t grid_bar_at(struct settings_state *st, const struct set_row *r, double bx
 	for (size_t i = 0; i < GF_COUNT; i++) {
 		struct set_rect s = g->stops[i];
 		s.y += top;
-		if (s.w > 0 && set_rect_contains(&s, bx, by)) return i;
+		if (set_rect_contains(&s, bx, by)) return i;
 	}
 	return GF_COUNT;
 }

@@ -392,10 +392,10 @@ void set_hist_view_draw(struct settings_state *st, cairo_t *cr, double w, double
 
 static size_t view_hit(const struct set_hist_grid *g, double x, double y) {
 	for (size_t i = 0; i < g->n_acts; i++)
-		if (g->btn[i].w > 0 && set_rect_contains(&g->btn[i], x, y)) return i;
+		if (set_rect_contains(&g->btn[i], x, y)) return i;
 	if (set_rect_contains(&g->close, x, y)) return VIEW_CLOSE;
-	if (g->prev.w > 0 && set_rect_contains(&g->prev, x, y)) return VIEW_PREV;
-	if (g->next.w > 0 && set_rect_contains(&g->next, x, y)) return VIEW_NEXT;
+	if (set_rect_contains(&g->prev, x, y)) return VIEW_PREV;
+	if (set_rect_contains(&g->next, x, y)) return VIEW_NEXT;
 	if (g->player && g->frame && set_rect_contains(&g->img, x, y)) return VIEW_MEDIA;
 	if (set_rect_contains(&g->panel, x, y)) return VIEW_PANEL;
 	return SET_NONE;

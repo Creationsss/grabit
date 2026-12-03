@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "history/history.h"
 
+#include "args.h"
 #include "clipboard/clipboard.h"
 #include "config/config.h"
 #include "log.h"
@@ -280,9 +281,7 @@ static int do_clear(const struct opts *o) {
 }
 
 int cmd_history(int argc, char **argv) {
-	for (int i = 0; i < argc; i++)
-		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0)
-			return subcmd_help(SUBCMDS, N_SUBCMDS, "history");
+	if (args_wants_help(argc, argv)) return subcmd_help(SUBCMDS, N_SUBCMDS, "history");
 	const char *sub = argc > 0 && argv[0][0] != '-' ? argv[0] : "list";
 	int skip = argc > 0 && argv[0][0] != '-' ? 1 : 0;
 	struct opts o;

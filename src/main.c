@@ -123,8 +123,8 @@ int main(int argc, char **argv) {
 
 	if (argc >= 2) {
 		const char *first = argv[1];
-		if (strcmp(first, "--version") == 0 || strcmp(first, "-V") == 0) return gapp_print_version();
-		if (strcmp(first, "--help") == 0 || strcmp(first, "-h") == 0)
+		if (args_is_version_flag(first)) return gapp_print_version();
+		if (args_is_help_flag(first))
 			return argc < 3 ? gapp_print_help() : gapp_help_topic(argv[2]);
 		if (strcmp(first, "help") == 0)
 			return argc < 3 ? gapp_print_help_topics() : gapp_help_topic(argv[2]);

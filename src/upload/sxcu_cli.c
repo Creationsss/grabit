@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "upload/upload.h"
 
+#include "args.h"
 #include "config/internal.h"
 #include "exit.h"
 #include "log.h"
@@ -91,9 +92,7 @@ static int do_show(const char *name, bool reveal) {
 }
 
 int cmd_sxcu(int argc, char **argv) {
-	for (int i = 0; i < argc; i++) {
-		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) return help();
-	}
+	if (args_wants_help(argc, argv)) return help();
 	if (argc < 1) {
 		help();
 		return 2;

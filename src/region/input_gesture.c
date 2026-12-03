@@ -38,11 +38,14 @@ void region_drag_start(struct ro_state *st) {
 	region_tooltip_disarm(st);
 }
 
-bool region_drag_active(const struct ro_state *st) {
+bool region_gesture_active(const struct ro_state *st) {
 	return st->drawing || st->slider_dragging || st->moving_region ||
 		   st->tb_dragging || st->handle_dragging != HANDLE_NONE ||
-		   region_anno_dragging(st) ||
-		   st->eyedropper_mode || st->color_picker_open ||
+		   region_anno_dragging(st);
+}
+
+bool region_drag_active(const struct ro_state *st) {
+	return region_gesture_active(st) || st->eyedropper_mode || st->color_picker_open ||
 		   st->color_picker_dragging || st->color_input_active ||
 		   st->picker_group != TB_NONE;
 }

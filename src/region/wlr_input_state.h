@@ -70,6 +70,7 @@ void region_nudge_tick(struct ro_state *st);
 
 void region_tooltip_arm(struct ro_state *st);
 void region_drag_start(struct ro_state *st);
+bool region_gesture_active(const struct ro_state *st);
 bool region_drag_active(const struct ro_state *st);
 void region_drag_abort(struct ro_state *st);
 

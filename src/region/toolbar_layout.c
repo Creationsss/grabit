@@ -16,6 +16,10 @@ static int toolbar_row_of(enum tb_action act) {
 	return 0;
 }
 
+bool region_toolbar_style_slot(const struct ro_state *st, enum tb_action act) {
+	return st->ts.on && act >= TB_SWATCH_0 && act <= TB_WIDTH_SLIDER;
+}
+
 static int32_t toolbar_btn_w(enum tb_action act) {
 	if (act >= TB_SWATCH_0 && act <= TB_SWATCH_5) return 26;
 	if (act == TB_COLOR_CURRENT) return 28;
@@ -29,6 +33,7 @@ static int32_t toolbar_btn_h(enum tb_action act) {
 
 static int32_t section_gap_before(enum tb_action act) {
 	if (act == TB_TOOL_LINES) return 12;
+	if (act == TB_TEXT_SELECT) return 12;
 	if (act == TB_WIDTH_SLIDER) return 2;
 	if (act == TB_UNDO) return 10;
 	if (act == TB_POPOUT) return 10;
@@ -77,13 +82,14 @@ static int32_t tb_total_w(void) {
 	return mx + TB_PAD * 2;
 }
 
-static int32_t tb_total_h(void) {
-	return TB_PAD + TB_BTN_H + TB_ROW_GAP + TB_BTN_H_OPT + TB_PAD;
+static int32_t tb_total_h(const struct ro_state *st) {
+	int32_t h = TB_PAD + TB_BTN_H + TB_ROW_GAP + TB_BTN_H_OPT + TB_PAD;
+	return st->ts.on ? h + TB_STATUS_H : h;
 }
 
-void region_toolbar_size(int32_t *w, int32_t *h) {
+void region_toolbar_size(const struct ro_state *st, int32_t *w, int32_t *h) {
 	*w = tb_total_w();
-	*h = tb_total_h();
+	*h = tb_total_h(st);
 }
 
 void toolbar_btn_rect_local(enum tb_action act, int32_t tw,
@@ -133,7 +139,7 @@ void region_toolbar_rect(const struct ro_state *st,
 		return;
 	}
 	int32_t tw = tb_total_w();
-	int32_t th = tb_total_h();
+	int32_t th = tb_total_h(st);
 	*w = tw;
 	*h = th;
 
@@ -208,6 +214,18 @@ void region_toolbar_slider_rect(const struct ro_state *st,
 	*out_h = bh;
 }
 
+bool region_toolbar_style_rect(const struct ro_state *st, struct rect *out) {
+	int32_t tx, ty, tw, th;
+	const struct grabit_output *o;
+	region_toolbar_rect(st, &o, &tx, &ty, &tw, &th);
+	if (!o) return false;
+	int32_t x0, y0, w0, h0, x1, y1, w1, h1;
+	toolbar_btn_rect_local(TB_SWATCH_0, tw, &x0, &y0, &w0, &h0);
+	toolbar_btn_rect_local(TB_WIDTH_SLIDER, tw, &x1, &y1, &w1, &h1);
+	*out = (struct rect){tx + x0, ty + y0, x1 + w1 - x0, h0};
+	return true;
+}
+
 bool region_toolbar_contains(const struct ro_state *st, int32_t abs_x, int32_t abs_y) {
 	int32_t tx, ty, tw, th;
 	const struct grabit_output *o;
@@ -240,6 +258,7 @@ enum tb_action region_toolbar_hit(const struct ro_state *st,
 	for (int i = 0; i < TB_BTN_COUNT; i++) {
 		struct rect br = {btn_rect_cache[i][0], btn_rect_cache[i][1],
 						  btn_rect_cache[i][2], btn_rect_cache[i][3]};
+		if (region_toolbar_style_slot(st, (enum tb_action)i)) continue;
 		if (rect_contains(br, local_x, local_y)) return (enum tb_action)i;
 	}
 	return TB_NONE;

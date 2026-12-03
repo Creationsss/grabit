@@ -180,6 +180,7 @@ every selector and editor action is rebindable under `keys.*`. a value is a comm
 | `keys.delete` | `Delete, BackSpace` | delete the selected annotations |
 | `keys.magnifier` | `Alt_L, Alt_R` | hold for a pixel loupe |
 | `keys.pop_out` | `w` | move the overlay edit into a window |
+| `keys.text_select` | `g` | select and copy text in the selection |
 | `keys.zoom_in` / `keys.zoom_out` | `Ctrl+plus, Ctrl+equal` / `Ctrl+minus` | editor window zoom |
 | `keys.zoom_fit` / `keys.zoom_actual` | `Ctrl+0` / `Ctrl+1` | fit the image to the editor window, or show it at 100% |
 | `keys.edit_mode` | `s` | move/resize tool |
@@ -355,6 +356,14 @@ tools, by key: `q` region, `s` move/resize, `p` pen, `m` marker, `l` line, `r` r
 - **shapes and region**: Shift keeps shapes square and lines at 45°, Ctrl+drag moves the region, and the arrows and Shift+arrows move and resize it
 - **text**: Enter or a click elsewhere commits, Esc discards, Ctrl+V pastes
 - **undo**: undo and redo cover annotations, moves and region changes. hold Alt for a magnifier; touch works as a pointer
+
+### select text
+
+the text button in the toolbar (`g`) reads the selection with tesseract (same `ocr.*` settings as `--tesseract`, several passes merged so scattered labels and dim text are found too). found text is outlined phrase by phrase and the rest of the selection dims. drag to select text character by character, double-click picks a word, triple-click picks the phrase, `Shift`+click extends, and `Ctrl+a` selects all. `Ctrl+c` copies the selection (or all text when nothing is selected).
+
+**Translate** in the toolbar's color row sends the selected text (or all text when nothing is selected) through the `translate.*` backend and shows the result on a card next to the selection. drag or double-click to select card text (`Ctrl+a` over the card selects all of it) and `Ctrl+c` copies it. the wheel scrolls a long card.
+
+if a word is missed or misread, press **Recheck area** and drag over that part of the selection: it is read again on its own at a higher zoom and its text replaces what was found there (a drag that clips a word grows to cover it; when nothing is found the old text stays). when no text was found at all, dragging over the selection does the same without the button. **Recheck all** reads the whole selection again. resizing the selection keeps what was already read: shrinking drops the words that fall outside, growing reads only the new part, and selected text stays selected (moving it far reads it again). the status (words found, copied) shows in a status row at the bottom of the toolbar, with a progress bar while text is being read. `Esc` stops a drag, closes the card, then clears the selection, then leaves text mode. copied text goes into the history like `--tesseract`. the highlights are never part of the capture.
 
 ### editor window
 

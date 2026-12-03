@@ -54,6 +54,7 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 	}
 
 	struct ro_state st = {.wls = s, .frozen = frozen};
+	textsel_init(&st.ts);
 	st.annotate_mode = annotate_mode;
 	st.out_annos = out_annos;
 	st.current_tool = (inout_tool && *inout_tool >= 0 && *inout_tool < TOOL_COUNT)
@@ -203,17 +204,21 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 			wl_display_cancel_read(s->display);
 			break;
 		}
+		textsel_tick(&st);
 		if (wl_display_flush(s->display) < 0 && errno != EAGAIN) {
 			wl_display_cancel_read(s->display);
 			st.cancelled = true;
 			break;
 		}
 
-		struct pollfd pfds[4];
+		struct pollfd pfds[4 + TEXTSEL_JOBS];
 		pfds[0].fd = wl_display_get_fd(s->display);
 		pfds[0].events = POLLIN;
 		int nfds = 1;
 		int undo_idx = -1, tip_idx = -1, nudge_idx = -1;
+		struct grabit_job *jobs[TEXTSEL_JOBS];
+		size_t n_jobs = textsel_jobs(&st, jobs);
+		int job_idx[TEXTSEL_JOBS];
 		if (st.undo_timer_fd >= 0) {
 			pfds[nfds].fd = st.undo_timer_fd;
 			pfds[nfds].events = POLLIN;
@@ -228,6 +233,11 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 			pfds[nfds].fd = st.nudge_timer_fd;
 			pfds[nfds].events = POLLIN;
 			nudge_idx = nfds++;
+		}
+		for (size_t j = 0; j < n_jobs; j++) {
+			pfds[nfds].fd = jobs[j]->fd;
+			pfds[nfds].events = POLLIN;
+			job_idx[j] = nfds++;
 		}
 
 		if (poll(pfds, (nfds_t)nfds, -1) < 0) {
@@ -282,6 +292,9 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 		}
 		if (nudge_idx >= 0 && (pfds[nudge_idx].revents & POLLIN)) {
 			region_nudge_tick(&st);
+		}
+		for (size_t j = 0; j < n_jobs; j++) {
+			if (jobs[j]->fd >= 0 && pfds[job_idx[j]].revents) textsel_job_ready(&st, jobs[j]);
 		}
 	}
 loop_done:;

@@ -72,6 +72,7 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 	}
 	st->cursor_on = NULL;
 	st->pressed_button = -1;
+	textsel_leave(st);
 	region_set_hover(st, -1);
 	region_render_request_redraw_all(st);
 }
@@ -143,6 +144,7 @@ static void motion_event(struct ro_state *st, wl_fixed_t sx, wl_fixed_t sy) {
 		region_snap_set_hover(st, h);
 	}
 
+	textsel_motion(st);
 	int hover = -1;
 	if (ginp_toolbar_reachable(st)) {
 		enum tb_action a = region_toolbar_hit(st, st->ui_x, st->ui_y);
@@ -167,12 +169,12 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 	int32_t n = (int32_t)(st->scroll_accum / 10.0);
 	if (n == 0) return;
 	st->scroll_accum -= n * 10.0;
-
 	if (st->win && st->ctrl_held) {
 		region_window_zoom_at(st, pow(RWIN_ZOOM_STEP, -n), st->ui_x, st->ui_y);
 		ginp_refresh_cursor(st);
 		return;
 	}
+	if (textsel_scroll(st, n)) return;
 
 	if (st->anno_edit_mode && region_has_selection(st) && st->out_annos) {
 		if (!st->resizing_anno) {
@@ -270,6 +272,7 @@ static void touch_cancel(void *data, struct wl_touch *t) {
 	(void)t;
 	struct ro_state *st = data;
 	if (st->cleanup || !gtouch_cancel(&st->touch_slot)) return;
+	textsel_abort(st);
 	ginp_region_abort_active(st);
 }
 

@@ -65,39 +65,53 @@ int ginp_anno_corner_at(const struct ro_state *st, int32_t x, int32_t y) {
 }
 
 bool ginp_toolbar_reachable(const struct ro_state *st) {
-	return region_editing(st) && !st->dragging && !st->tb_dragging &&
-		   !st->drawing && !st->moving_region && !st->slider_dragging &&
-		   !region_anno_dragging(st) &&
-		   !st->text_input_active && st->handle_dragging == HANDLE_NONE;
+	return region_editing(st) && !st->dragging && !region_gesture_active(st) &&
+		   !st->text_input_active;
+}
+
+static void mode_reset(struct ro_state *st, bool locked, bool anno_edit) {
+	textsel_exit(st);
+	st->region_locked = locked;
+	st->anno_edit_mode = anno_edit;
+	region_clear_selection(st);
+	st->picker_group = TB_NONE;
+}
+
+static void enter_mode(struct ro_state *st, bool locked, bool anno_edit) {
+	mode_reset(st, locked, anno_edit);
+	st->color_picker_open = false;
+	st->eyedropper_mode = false;
 }
 
 void ginp_mode_enter_region(struct ro_state *st) {
-	st->region_locked = false;
-	st->anno_edit_mode = false;
-	region_clear_selection(st);
-	st->color_picker_open = false;
-	st->picker_group = TB_NONE;
-	st->eyedropper_mode = false;
+	enter_mode(st, false, false);
 }
 
 void ginp_mode_enter_anno_edit(struct ro_state *st) {
-	st->region_locked = true;
-	st->anno_edit_mode = true;
-	region_clear_selection(st);
-	st->color_picker_open = false;
-	st->picker_group = TB_NONE;
-	st->eyedropper_mode = false;
+	enter_mode(st, true, true);
+}
+
+void ginp_mode_enter_text_select(struct ro_state *st) {
+	enter_mode(st, true, false);
 }
 
 void ginp_mode_select_tool(struct ro_state *st, enum tool_kind t) {
+	mode_reset(st, true, false);
 	st->current_tool = t;
 	const struct tool_group *g = toolbar_group_of_tool(t);
 	if (g) st->group_tool[toolbar_group_index(g)] = t;
-	st->region_locked = true;
-	st->anno_edit_mode = false;
-	st->picker_group = TB_NONE;
-	region_clear_selection(st);
 	st->edit_choices_dirty = true;
+}
+
+bool ginp_select_bounds_if_empty(struct ro_state *st) {
+	if (!st->has_selection && st->bounds.w > 0 && st->bounds.h > 0) {
+		st->sel_x = st->bounds.x;
+		st->sel_y = st->bounds.y;
+		st->sel_w = st->bounds.w;
+		st->sel_h = st->bounds.h;
+		st->has_selection = true;
+	}
+	return st->has_selection;
 }
 
 int ginp_pick_cursor(const struct ro_state *st) {
@@ -111,6 +125,8 @@ int ginp_pick_cursor(const struct ro_state *st) {
 		if (region_tool_picker_hit(st, ux, uy, &val) != TP_NONE)
 			return RCUR_HAND;
 	}
+	int tk = textsel_cursor(st);
+	if (tk >= 0) return tk;
 	if (ginp_toolbar_reachable(st) && region_toolbar_contains(st, ux, uy)) {
 		enum tb_action a = region_toolbar_hit(st, ux, uy);
 		return a != TB_NONE ? RCUR_HAND : RCUR_MOVE;

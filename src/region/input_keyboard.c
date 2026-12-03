@@ -215,6 +215,10 @@ static void keyboard_key(void *data, struct wl_keyboard *kb, uint32_t serial,
 
 	uint8_t mods = grabit_xkb_mods(st->xkb_state);
 
+	if (!region_drag_active(st) && textsel_key(st, sym, mods)) {
+		if (!grabit_xkb_is_modifier(sym)) st->discard_armed = false;
+		return;
+	}
 	if (region_key_action(&st->keys, KA_CANCEL, sym, mods)) {
 		if (!ginp_region_abort_active(st)) ginp_request_cancel(st);
 		region_render_request_redraw_all(st);
@@ -247,6 +251,14 @@ static void keyboard_key(void *data, struct wl_keyboard *kb, uint32_t serial,
 			   region_key_action(&st->keys, KA_POP_OUT, sym, mods) &&
 			   region_key_tool(&st->keys, sym, mods) < 0) {
 		ginp_popout(st);
+		return;
+	}
+	if (region_editing(st) && !region_drag_active(st) &&
+		region_key_action(&st->keys, KA_TEXT_SELECT, sym, mods) &&
+		region_key_tool(&st->keys, sym, mods) < 0) {
+		textsel_toggle(st);
+		ginp_refresh_cursor(st);
+		region_render_request_redraw_all(st);
 		return;
 	}
 	if (region_key_action(&st->keys, KA_CONFIRM, sym, mods)) {

@@ -24,8 +24,6 @@
 #include "region/window_internal.h"
 #include "ui_colors.h"
 
-#define REGION_DIM_A 0.45
-
 static const struct grabit_output *hint_output(const struct ro_state *st) {
 	if (st->win) return st->outs[0].go;
 	if (!st->cursor_seen) return grabit_wl_primary_output(st->wls);
@@ -353,6 +351,7 @@ void gren_output_redraw(struct ro_output *o) {
 				cairo_stroke(cr);
 			}
 		}
+		textsel_render_marks(cr, o);
 		cairo_restore(cr);
 	}
 
@@ -455,6 +454,7 @@ void gren_output_redraw(struct ro_output *o) {
 	}
 
 	if (region_editing(o->st)) {
+		textsel_render_chrome(cr, o);
 		region_toolbar_render(cr, o);
 		region_color_picker_render(cr, o);
 		region_tool_picker_render(cr, o);

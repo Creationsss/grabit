@@ -214,6 +214,9 @@ GRABIT_SRCS := \
 	src/region/color_picker.c \
 	src/region/color_picker_render.c \
 	src/region/tool_picker.c \
+	src/region/textsel.c \
+	src/region/textsel_draw.c \
+	src/region/textsel_segs.c \
 	src/region/textsel_strip.c \
 	src/region/magnifier_render.c \
 	src/region/keybinds.c \

@@ -31,6 +31,7 @@ enum tb_action {
 	TB_TOOL_COUNTER,
 	TB_TOOL_CALLOUT,
 	TB_TOOL_ERASER,
+	TB_TEXT_SELECT,
 	TB_SWATCH_0,
 	TB_SWATCH_1,
 	TB_SWATCH_2,
@@ -59,9 +60,11 @@ enum tb_placement {
 #define TB_BTN_W 38
 #define TB_BTN_H 38
 #define TB_PAD 6
+#define TB_STATUS_H 32
 #define TB_GAP 12
+#define REGION_DIM_A 0.45
 
-void region_toolbar_size(int32_t *w, int32_t *h);
+void region_toolbar_size(const struct ro_state *st, int32_t *w, int32_t *h);
 void region_toolbar_rect(const struct ro_state *st,
 						 const struct grabit_output **out_o,
 						 int32_t *x, int32_t *y, int32_t *w, int32_t *h);
@@ -69,6 +72,8 @@ enum tb_action region_toolbar_hit(const struct ro_state *st,
 								  int32_t abs_x, int32_t abs_y);
 bool region_toolbar_contains(const struct ro_state *st, int32_t abs_x, int32_t abs_y);
 bool region_toolbar_visible(const struct ro_state *st);
+bool region_toolbar_style_slot(const struct ro_state *st, enum tb_action act);
+bool region_toolbar_style_rect(const struct ro_state *st, struct rect *out);
 void region_toolbar_slider_rect(const struct ro_state *st,
 								int32_t *out_x, int32_t *out_y,
 								int32_t *out_w, int32_t *out_h);

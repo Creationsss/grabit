@@ -17,8 +17,6 @@
 #include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 
-#define DOUBLE_CLICK_MS 400
-
 #include "region/edit_persist.h"
 #include "region/input_internal.h"
 
@@ -30,6 +28,7 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 	if (button != BTN_LEFT) {
 		if (state != WL_POINTER_BUTTON_STATE_PRESSED) return;
 		if (region_button_action(&st->keys, KA_CANCEL, button)) {
+			if (!region_drag_active(st) && textsel_cancel(st)) return;
 			if (!ginp_region_abort_active(st)) ginp_request_cancel(st);
 			region_render_request_redraw_all(st);
 		} else if (region_button_action(&st->keys, KA_CONFIRM, button)) {
@@ -189,6 +188,7 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 		}
 	}
 
+	if (textsel_button(st, time, state)) return;
 	if (ginp_toolbar_button_event(st, state)) return;
 
 	if (region_editing(st) && st->eyedropper_mode &&

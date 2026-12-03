@@ -292,6 +292,34 @@ and region changes alike. Redo is
 or
 .BR Ctrl+Shift+z .
 Last-used color, width, tool and swatch row persist across runs.
+.IP
+The text button
+.RB ( keys.text_select ,
+default
+.BR g )
+reads the selection with tesseract, using the same
+.B ocr.*
+settings as
+.BR \-\-tesseract ,
+outlines found text phrase by phrase and dims the rest. Drag to select text
+character by character, double-click picks a word, triple-click the phrase,
+Shift+click extends;
+.B Ctrl+c
+copies the selection, or all text when nothing is selected.
+Translate, in the toolbar, sends the selected text, or all text when nothing
+is selected, through the
+.B translate.*
+backend and shows the result on a card whose text can also be selected
+and copied.
+Recheck area, then a drag over part of the selection, reads just that part
+again at a higher zoom and replaces the text found there; Recheck all reads
+the whole selection again.
+Resizing the selection keeps what was already read: shrinking drops the
+words outside it, growing reads only the new part, and selected text stays
+selected.
+.B Esc
+stops a drag, closes the card, then clears the selection, then leaves
+text mode.
 .TP
 .B \-\-edit\-window
 Like

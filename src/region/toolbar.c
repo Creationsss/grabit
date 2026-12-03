@@ -20,8 +20,9 @@ _Static_assert(TB_SWATCH_COUNT == EDIT_SWATCH_COUNT,
 
 static bool button_active(const struct ro_state *st, enum tb_action act) {
 	if (act == TB_REGION) return !st->region_locked;
-	if (act == TB_EDIT) return st->anno_edit_mode;
-	bool tool_active = st->region_locked && !st->anno_edit_mode;
+	if (act == TB_EDIT) return st->anno_edit_mode && !st->ts.on;
+	if (act == TB_TEXT_SELECT) return st->ts.on;
+	bool tool_active = st->region_locked && !st->anno_edit_mode && !st->ts.on;
 	const struct tool_group *g = toolbar_tool_group(act);
 	if (g)
 		return st->picker_group == act ||
@@ -115,6 +116,9 @@ static void paint_tool_icon(cairo_t *cr, const struct ro_state *st, enum tb_acti
 	case TB_TOOL_ERASER:
 		toolbar_icon_eraser(cr, cxi, cyi, s_icon);
 		break;
+	case TB_TEXT_SELECT:
+		toolbar_icon_text_select(cr, cxi, cyi, s_icon);
+		break;
 	case TB_REDO:
 		toolbar_icon_redo(cr, cxi, cyi, s_icon);
 		break;
@@ -157,6 +161,7 @@ void region_toolbar_render(cairo_t *cr, const struct ro_output *o) {
 		double bwi = (double)bw_local * S;
 		double bhi = (double)bh_local * S;
 
+		if (region_toolbar_style_slot(o->st, act)) continue;
 		bool active = button_active(o->st, act);
 		bool is_color = (act >= TB_SWATCH_0 && act <= TB_SWATCH_5);
 		bool is_slider = (act == TB_WIDTH_SLIDER);
@@ -198,6 +203,7 @@ void region_toolbar_render(cairo_t *cr, const struct ro_output *o) {
 		}
 		paint_tool_icon(cr, o->st, act, cxi, cyi, s_icon);
 	}
+	textsel_render_toolbar(cr, o);
 
 	cairo_restore(cr);
 }

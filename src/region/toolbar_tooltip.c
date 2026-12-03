@@ -19,6 +19,9 @@ static const char *plain_label(const struct ro_state *st, enum tb_action act,
 	case TB_POPOUT:
 		*out_action = st->win ? KA_ZOOM_FIT : KA_POP_OUT;
 		return st->win ? "Fit to window" : "Edit in a window";
+	case TB_TEXT_SELECT:
+		*out_action = KA_TEXT_SELECT;
+		return "Select text";
 	case TB_REGION:
 		*out_action = KA_REGION_MODE;
 		return "Select region";

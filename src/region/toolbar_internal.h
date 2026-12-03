@@ -45,6 +45,7 @@ void toolbar_icon_text(cairo_t *cr, double cx, double cy, double s);
 void toolbar_icon_counter(cairo_t *cr, double cx, double cy, double s);
 void toolbar_icon_callout(cairo_t *cr, double cx, double cy, double s);
 void toolbar_icon_eraser(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_text_select(cairo_t *cr, double cx, double cy, double s);
 void toolbar_icon_line_style(cairo_t *cr, double cx, double cy, double s,
 							 enum stroke_style style);
 void toolbar_icon_for_tool(cairo_t *cr, enum tool_kind t,

@@ -70,11 +70,7 @@ static void kb_keymap(void *data, struct wl_keyboard *kb, uint32_t format,
 					  int32_t fd, uint32_t size) {
 	(void)kb;
 	struct kc_state *s = data;
-	if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) {
-		close(fd);
-		return;
-	}
-	grabit_xkb_keymap_from_fd(s->xkb_ctx, fd, size, &s->xkb_keymap, &s->xkb_state);
+	grabit_xkb_keymap_from_fd(s->xkb_ctx, format, fd, size, &s->xkb_keymap, &s->xkb_state);
 }
 
 static void kb_enter(void *d, struct wl_keyboard *kb, uint32_t serial,

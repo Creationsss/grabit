@@ -30,11 +30,7 @@ static void keyboard_keymap(void *data, struct wl_keyboard *kb,
 							uint32_t format, int32_t fd, uint32_t size) {
 	(void)kb;
 	struct ro_state *st = data;
-	if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) {
-		close(fd);
-		return;
-	}
-	grabit_xkb_keymap_from_fd(st->xkb_ctx, fd, size, &st->xkb_keymap, &st->xkb_state);
+	grabit_xkb_keymap_from_fd(st->xkb_ctx, format, fd, size, &st->xkb_keymap, &st->xkb_state);
 }
 
 static void keyboard_enter(void *data, struct wl_keyboard *kb, uint32_t serial,

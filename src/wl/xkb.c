@@ -7,9 +7,14 @@
 #include <stddef.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include <wayland-client-protocol.h>
 
-bool grabit_xkb_keymap_from_fd(struct xkb_context *ctx, int fd, uint32_t size,
+bool grabit_xkb_keymap_from_fd(struct xkb_context *ctx, uint32_t format, int fd, uint32_t size,
 							   struct xkb_keymap **km, struct xkb_state **state) {
+	if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) {
+		close(fd);
+		return false;
+	}
 	void *map = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
 	close(fd);
 	if (map == MAP_FAILED) return false;

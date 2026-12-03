@@ -81,7 +81,7 @@ static void when(int64_t t, char *out, size_t n) {
 
 static void first_line(const char *text, char *out, size_t n) {
 	size_t len = strcspn(text ? text : "", "\n");
-	if (len >= n) len = n - 1;
+	if (len >= n) len = grabit_utf8_valid_prefix(text, n - 1);
 	memcpy(out, text ? text : "", len);
 	out[len] = '\0';
 }

@@ -45,7 +45,7 @@ static void first_line(const char *text, char *out, size_t n) {
 	while (*s == ' ' || *s == '\n' || *s == '\t')
 		s++;
 	size_t len = strcspn(s, "\n");
-	if (len >= n) len = n - 1;
+	if (len >= n) len = grabit_utf8_valid_prefix(s, n - 1);
 	memcpy(out, s, len);
 	out[len] = '\0';
 }

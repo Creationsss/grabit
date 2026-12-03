@@ -57,6 +57,7 @@ size_t grabit_utf8_next(const char *s, size_t len, size_t at);
 size_t grabit_utf8_count(const char *s);
 size_t grabit_utf8_decode(const char *s, size_t n, size_t i, uint32_t *cp);
 size_t grabit_text_one_line(char *s, size_t max);
+void grabit_tilde_path(const char *path, char *out, size_t n);
 const char *grabit_join_names(const char *const *names);
 bool grabit_confirm(bool assume_yes, const char *action);
 char *grabit_url_with_path(const char *base, const char *path,

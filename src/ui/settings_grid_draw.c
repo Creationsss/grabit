@@ -233,7 +233,7 @@ void set_hist_overlay_draw(struct settings_state *st, cairo_t *cr) {
 	char when[32], where[512], size[32] = "", lines[4][600];
 	size_t nl = 0;
 	set_hist_when(e->time, when, sizeof when);
-	set_hist_tilde(e->path, where, sizeof where);
+	grabit_tilde_path(e->path, where, sizeof where);
 	if (g->hover < g->n_sizes && g->sizes[g->hover] >= 0)
 		grid_size_text(g->sizes[g->hover], size, sizeof size);
 	snprintf(lines[nl++], sizeof lines[0], "%s%s%s%s%s", when, e->service ? " \xc2\xb7 " : "",

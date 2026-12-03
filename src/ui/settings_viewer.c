@@ -276,7 +276,7 @@ void set_hist_view_draw(struct settings_state *st, cairo_t *cr, double w, double
 		count[0] = '\0';
 	double cw = ui_text_width(cr, count, 11.5, CAIRO_FONT_WEIGHT_NORMAL);
 	set_hist_when(e->time, when, sizeof when);
-	set_hist_tilde(e->path, where, sizeof where);
+	grabit_tilde_path(e->path, where, sizeof where);
 	if (g->view < g->n_sizes && g->sizes[g->view] >= 0) grid_size_text(g->sizes[g->view], size, sizeof size);
 	char len[24];
 	int secs = g->player ? player_secs(g->player) : -1;

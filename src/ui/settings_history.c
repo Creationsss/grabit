@@ -40,15 +40,6 @@ void set_hist_when(int64_t t, char *out, size_t n) {
 	if (!localtime_r(&tt, &tm) || !strftime(out, n, "%b %d %H:%M", &tm)) snprintf(out, n, "?");
 }
 
-void set_hist_tilde(const char *path, char *out, size_t n) {
-	const char *home = getenv("HOME");
-	size_t hl = home ? strlen(home) : 0;
-	if (path && hl > 1 && strncmp(path, home, hl) == 0 && path[hl] == '/')
-		snprintf(out, n, "~%s", path + hl);
-	else
-		snprintf(out, n, "%s", path ? path : "");
-}
-
 static void first_line(const char *text, char *out, size_t n) {
 	const char *s = text ? text : "";
 	while (*s == ' ' || *s == '\n' || *s == '\t')

@@ -348,6 +348,15 @@ size_t grabit_utf8_count(const char *s) {
 	return n;
 }
 
+void grabit_tilde_path(const char *path, char *out, size_t n) {
+	const char *home = getenv("HOME");
+	size_t hl = home ? strlen(home) : 0;
+	if (path && hl > 1 && strncmp(path, home, hl) == 0 && path[hl] == '/')
+		snprintf(out, n, "~%s", path + hl);
+	else
+		snprintf(out, n, "%s", path ? path : "");
+}
+
 size_t grabit_text_one_line(char *s, size_t max) {
 	size_t n = 0;
 	for (size_t i = 0; s[i] && n < max; i++) {

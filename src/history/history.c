@@ -525,10 +525,9 @@ void history_delete_summary(const struct history_entry *e, unsigned what, char *
 		parts[k++] = host;
 	}
 	if ((what & HISTORY_DELETE_FILE) && history_can_delete_file(e)) {
-		const char *home = getenv("HOME");
-		size_t hl = home ? strlen(home) : 0;
-		bool under = hl > 1 && strncmp(e->path, home, hl) == 0 && e->path[hl] == '/';
-		snprintf(file, sizeof file, "delete %s%s", under ? "~" : "", e->path + (under ? hl : 0));
+		char shown[PATH_MAX];
+		grabit_tilde_path(e->path, shown, sizeof shown);
+		snprintf(file, sizeof file, "delete %s", shown);
 		parts[k++] = file;
 	}
 	parts[k] = k ? "forget it" : "forget this entry";

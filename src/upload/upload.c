@@ -214,6 +214,26 @@ const char *upload_missing_setting(struct config *cfg, const char *service) {
 	return key;
 }
 
+CURLcode upload_post(CURL *c, const char *url, struct curl_slist *hdrs, const char *body, long timeout_s,
+					 struct grabit_buf *resp, long *http) {
+	curl_easy_setopt(c, CURLOPT_URL, url);
+	curl_easy_setopt(c, CURLOPT_HTTPHEADER, hdrs);
+	curl_easy_setopt(c, CURLOPT_POSTFIELDS, body);
+	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, upload_curl_buf_write);
+	curl_easy_setopt(c, CURLOPT_WRITEDATA, resp);
+	upload_curl_common(c);
+	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 1L);
+	curl_easy_setopt(c, CURLOPT_TIMEOUT, timeout_s);
+	char safe[512];
+	grabit_redact_url(url, safe, sizeof safe);
+	log_debug("POST %s", safe);
+	CURLcode rc = curl_easy_perform(c);
+	*http = 0;
+	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, http);
+	if (resp->data) resp->data[resp->len] = '\0';
+	return rc;
+}
+
 static int send_delete(const char *url, const char *method, struct curl_slist *headers) {
 	CURL *curl = curl_easy_init();
 	if (!curl) return -1;

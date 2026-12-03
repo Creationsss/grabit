@@ -73,9 +73,7 @@ char *grabit_translate_libre(const char *text, const char *target,
 		return NULL;
 	}
 	if (!text[0]) {
-		char *empty = malloc(1);
-		if (empty) empty[0] = '\0';
-		return empty;
+		return strdup("");
 	}
 
 	size_t tlen = strlen(text);
@@ -111,19 +109,8 @@ char *grabit_translate_libre(const char *text, const char *target,
 		goto done;
 	}
 
-	curl_easy_setopt(c, CURLOPT_URL, endpoint);
-	curl_easy_setopt(c, CURLOPT_HTTPHEADER, hdrs);
-	curl_easy_setopt(c, CURLOPT_POSTFIELDS, body);
-	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, upload_curl_buf_write);
-	curl_easy_setopt(c, CURLOPT_WRITEDATA, &resp);
-	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 1L);
-	upload_curl_common(c);
-	curl_easy_setopt(c, CURLOPT_TIMEOUT, LIBRE_TIMEOUT_S);
-
-	char safe_ep[512];
-	grabit_redact_url(endpoint, safe_ep, sizeof safe_ep);
-	log_debug("translate: POST %s", safe_ep);
-	CURLcode rc = curl_easy_perform(c);
+	long http_code = 0;
+	CURLcode rc = upload_post(c, endpoint, hdrs, body, LIBRE_TIMEOUT_S, &resp, &http_code);
 	if (rc != CURLE_OK) {
 		char safe[512];
 		grabit_redact_url(url, safe, sizeof safe);
@@ -131,13 +118,10 @@ char *grabit_translate_libre(const char *text, const char *target,
 		goto done;
 	}
 
-	long http_code = 0;
-	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &http_code);
 	if (!resp.data) {
 		log_error("translate: libretranslate returned an empty response (http %ld)", http_code);
 		goto done;
 	}
-	resp.data[resp.len] = '\0';
 
 	if (http_code != 200) {
 		log_error("translate: libretranslate returned http %ld", http_code);

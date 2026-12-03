@@ -11,6 +11,7 @@
 
 struct config;
 struct args;
+struct grabit_buf;
 
 bool upload_service_known(const char *name);
 const char *upload_missing_setting(struct config *cfg, const char *service);
@@ -47,6 +48,8 @@ struct curl_slist *upload_header_append(struct curl_slist *list, const char *nam
 										const char *value, bool *oom);
 size_t upload_curl_buf_write(char *ptr, size_t size, size_t nmemb, void *user);
 void upload_curl_common(CURL *curl);
+CURLcode upload_post(CURL *c, const char *url, struct curl_slist *hdrs, const char *body, long timeout_s,
+					 struct grabit_buf *resp, long *http);
 void upload_progress_finish(void);
 void upload_progress_span(long long base, long long total);
 void upload_log_http_failure(long code, const char *body);

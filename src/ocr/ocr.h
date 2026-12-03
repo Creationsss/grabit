@@ -43,6 +43,15 @@ void grabit_ocr_words_free(struct grabit_ocr_words *w);
 int grabit_ocr_words_merge(struct grabit_ocr_words *base, struct grabit_ocr_words *extra);
 bool grabit_ocr_is_bar(const char *s);
 
+struct grabit_ocr_prune {
+	float symbol_conf;
+	float solo_conf;
+	int passes;
+	bool lone;
+	bool sparse;
+};
+
+void grabit_ocr_words_prune(struct grabit_ocr_words *w, const struct grabit_ocr_prune *opt);
 void grabit_ocr_words_vote(struct grabit_ocr_words *passes, size_t n);
 
 struct grabit_translate_opts {

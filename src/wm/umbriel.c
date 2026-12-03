@@ -64,11 +64,6 @@ static int request(const char *cmd, struct json_object **root_out,
 	return 0;
 }
 
-static bool flag(struct json_object *obj, const char *key) {
-	struct json_object *f = NULL;
-	return json_object_object_get_ex(obj, key, &f) && json_object_get_boolean(f);
-}
-
 static const char *str(struct json_object *obj, const char *key) {
 	struct json_object *f = NULL;
 	if (!json_object_object_get_ex(obj, key, &f)) return "";
@@ -93,7 +88,7 @@ static struct json_object *find_flagged(struct json_object *arr, const char *key
 	size_t n = json_object_array_length(arr);
 	for (size_t i = 0; i < n; i++) {
 		struct json_object *o = json_object_array_get_idx(arr, i);
-		if (o && json_object_get_type(o) == json_type_object && flag(o, key)) return o;
+		if (o && json_object_get_type(o) == json_type_object && grabit_json_get_bool(o, key)) return o;
 	}
 	return NULL;
 }
@@ -138,16 +133,16 @@ static bool workspace_active(struct json_object *wss, const char *id) {
 	for (size_t i = 0; i < n; i++) {
 		struct json_object *ws = json_object_array_get_idx(wss, i);
 		if (!ws || json_object_get_type(ws) != json_type_object) continue;
-		if (strcmp(str(ws, "id"), id) == 0) return flag(ws, "active");
+		if (strcmp(str(ws, "id"), id) == 0) return grabit_json_get_bool(ws, "active");
 	}
 	return false;
 }
 
 static bool window_visible(struct json_object *win, struct json_object *wss) {
-	if (flag(win, "tab_hidden")) return false;
+	if (grabit_json_get_bool(win, "tab_hidden")) return false;
 	const char *ws = str(win, "workspace");
 	if (ws[0]) return workspace_active(wss, ws);
-	return str(win, "scratchpad")[0] && flag(win, "active");
+	return str(win, "scratchpad")[0] && grabit_json_get_bool(win, "active");
 }
 
 int grabit_umbriel_windows(struct wm_window **out, size_t *n_out) {
@@ -168,7 +163,7 @@ int grabit_umbriel_windows(struct wm_window **out, size_t *n_out) {
 		for (size_t i = 0; i < n; i++) {
 			struct json_object *win = json_object_array_get_idx(arr, i);
 			if (!win || json_object_get_type(win) != json_type_object) continue;
-			if (flag(win, "floating") != (pass == 1)) continue;
+			if (grabit_json_get_bool(win, "floating") != (pass == 1)) continue;
 			if (!window_visible(win, wss)) continue;
 			if (gwm_snap_ignored(win, "app_id")) continue;
 			if (!window_rect(win, &wins[k].r)) continue;

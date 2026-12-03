@@ -78,6 +78,11 @@ char *grabit_json_get_string(struct json_object *obj, const char *key) {
 	return s ? strdup(s) : NULL;
 }
 
+bool grabit_json_get_bool(struct json_object *obj, const char *key) {
+	struct json_object *v = NULL;
+	return json_object_object_get_ex(obj, key, &v) && json_object_get_boolean(v);
+}
+
 bool grabit_json_pair(struct json_object *obj, const char *key,
 					  double *a, double *b) {
 	struct json_object *arr = NULL;

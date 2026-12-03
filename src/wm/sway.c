@@ -45,11 +45,6 @@ static bool node_rect(struct json_object *node, struct rect *out) {
 	return true;
 }
 
-static bool node_flag(struct json_object *node, const char *key) {
-	struct json_object *f = NULL;
-	return json_object_object_get_ex(node, key, &f) && json_object_get_boolean(f);
-}
-
 static bool node_is_view(struct json_object *node) {
 	struct json_object *pid = NULL;
 	return json_object_object_get_ex(node, "pid", &pid) &&
@@ -75,7 +70,7 @@ static bool walk(struct json_object *node, node_fn fn, void *ctx) {
 }
 
 static bool take_focused(struct json_object *node, void *ctx) {
-	if (!node_is_view(node) || !node_flag(node, "focused")) return false;
+	if (!node_is_view(node) || !grabit_json_get_bool(node, "focused")) return false;
 	return node_rect(node, ctx);
 }
 
@@ -101,7 +96,7 @@ static bool count_node(struct json_object *node, void *ctx) {
 static bool take_view(struct json_object *node, void *ctx) {
 	struct collect *c = ctx;
 	struct rect r;
-	if (node_is_view(node) && node_flag(node, "visible") &&
+	if (node_is_view(node) && grabit_json_get_bool(node, "visible") &&
 		!gwm_snap_ignored(node, "app_id") &&
 		!gwm_snap_ignored(json_object_object_get(node, "window_properties"), "class") &&
 		node_rect(node, &r)) {
@@ -144,7 +139,7 @@ char *grabit_sway_focused_output(void) {
 	for (size_t i = 0; i < n && !name; i++) {
 		struct json_object *o = json_object_array_get_idx(root, i);
 		if (!o || json_object_get_type(o) != json_type_object) continue;
-		if (node_flag(o, "focused")) name = grabit_json_get_string(o, "name");
+		if (grabit_json_get_bool(o, "focused")) name = grabit_json_get_string(o, "name");
 	}
 	json_object_put(root);
 	return name;

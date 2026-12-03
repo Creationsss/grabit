@@ -249,11 +249,6 @@ int grabit_niri_active_window_rect(struct rect *out) {
 	return rc;
 }
 
-static bool json_bool_field(struct json_object *o, const char *key) {
-	struct json_object *v = NULL;
-	return json_object_object_get_ex(o, key, &v) && json_object_get_boolean(v);
-}
-
 static double focus_time(struct json_object *win) {
 	struct json_object *ts = NULL, *v = NULL;
 	if (!json_object_object_get_ex(win, "focus_timestamp", &ts) ||
@@ -314,8 +309,8 @@ int grabit_niri_windows(struct wm_window **out, size_t *n_out) {
 		if (!window_rect(win, &l, ws, &r)) continue;
 		items[k] = (struct niri_item){
 			.w = {r, grabit_json_get_string(win, "app_id"), grabit_json_get_string(win, "title")},
-			.layer = (json_bool_field(win, "is_floating") ? 2 : 0) +
-					 (json_bool_field(win, "is_focused") ? 1 : 0),
+			.layer = (grabit_json_get_bool(win, "is_floating") ? 2 : 0) +
+					 (grabit_json_get_bool(win, "is_focused") ? 1 : 0),
 			.focus = focus_time(win),
 			.idx = k,
 		};

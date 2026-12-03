@@ -8,6 +8,7 @@
 #include "log.h"
 #include "paths.h"
 #include "upload/upload.h"
+#include "util/json_path.h"
 #include "util/util.h"
 
 #include <ctype.h>
@@ -146,18 +147,6 @@ char *history_entry_json(const struct history_entry *e) {
 	return out;
 }
 
-static char *get_str(struct json_object *o, const char *key) {
-	struct json_object *v = NULL;
-	if (!json_object_object_get_ex(o, key, &v) || !json_object_is_type(v, json_type_string))
-		return NULL;
-	return strdup(json_object_get_string(v));
-}
-
-static bool get_bool(struct json_object *o, const char *key) {
-	struct json_object *v = NULL;
-	return json_object_object_get_ex(o, key, &v) && json_object_get_boolean(v);
-}
-
 static void entry_free(struct history_entry *e) {
 	free(e->id);
 	free(e->path);
@@ -174,22 +163,22 @@ static bool entry_parse(const char *line, struct history_entry *e) {
 	*e = (struct history_entry){0};
 	struct json_object *o = json_tokener_parse(line);
 	if (!o) return false;
-	char *kind = get_str(o, "kind");
+	char *kind = grabit_json_get_string(o, "kind");
 	e->kind = kind_from(kind);
 	free(kind);
-	e->id = get_str(o, "id");
+	e->id = grabit_json_get_string(o, "id");
 	struct json_object *t = NULL;
 	if (json_object_object_get_ex(o, "time", &t)) e->time = json_object_get_int64(t);
-	e->video = get_bool(o, "video");
-	e->delete_auth = get_bool(o, "delete_auth");
-	e->external = get_bool(o, "external");
-	e->path = get_str(o, "path");
-	e->url = get_str(o, "url");
-	e->service = get_str(o, "service");
-	e->delete_url = get_str(o, "delete_url");
-	e->text = get_str(o, "text");
-	e->lang = get_str(o, "lang");
-	e->target = get_str(o, "target");
+	e->video = grabit_json_get_bool(o, "video");
+	e->delete_auth = grabit_json_get_bool(o, "delete_auth");
+	e->external = grabit_json_get_bool(o, "external");
+	e->path = grabit_json_get_string(o, "path");
+	e->url = grabit_json_get_string(o, "url");
+	e->service = grabit_json_get_string(o, "service");
+	e->delete_url = grabit_json_get_string(o, "delete_url");
+	e->text = grabit_json_get_string(o, "text");
+	e->lang = grabit_json_get_string(o, "lang");
+	e->target = grabit_json_get_string(o, "target");
 	json_object_put(o);
 	if (e->kind && valid_id(e->id)) return true;
 	entry_free(e);

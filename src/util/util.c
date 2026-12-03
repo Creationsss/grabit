@@ -165,7 +165,7 @@ int grabit_write_all(int fd, const void *buf, size_t n) {
 	return 0;
 }
 
-static int hex_nybble(char c) {
+int grabit_hex_nybble(char c) {
 	if (c >= '0' && c <= '9') return c - '0';
 	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
 	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
@@ -179,7 +179,7 @@ bool grabit_parse_hex_color(const char *s, uint32_t *out) {
 	uint32_t v = 0;
 	if (len == 6) {
 		for (int i = 0; i < 6; i++) {
-			int d = hex_nybble(s[i]);
+			int d = grabit_hex_nybble(s[i]);
 			if (d < 0) return false;
 			v = (v << 4) | (uint32_t)d;
 		}
@@ -188,7 +188,7 @@ bool grabit_parse_hex_color(const char *s, uint32_t *out) {
 	}
 	if (len == 3) {
 		for (int i = 0; i < 3; i++) {
-			int d = hex_nybble(s[i]);
+			int d = grabit_hex_nybble(s[i]);
 			if (d < 0) return false;
 			uint32_t dd = ((uint32_t)d << 4) | (uint32_t)d;
 			v = (v << 8) | dd;

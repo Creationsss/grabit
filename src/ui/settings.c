@@ -71,13 +71,6 @@ static void on_watch(struct ui_window *w) {
 	on_focus_gained(w);
 }
 
-static int hex_val(char c) {
-	if (c >= '0' && c <= '9') return c - '0';
-	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-	return -1;
-}
-
 static void uri_to_path(const char *in, char *out, size_t cap) {
 	if (strncmp(in, "file://", 7) != 0) {
 		snprintf(out, cap, "%s", in);
@@ -89,7 +82,7 @@ static void uri_to_path(const char *in, char *out, size_t cap) {
 	size_t n = 0;
 	for (; *in && n + 1 < cap; in++) {
 		int hi, lo;
-		if (in[0] == '%' && (hi = hex_val(in[1])) >= 0 && (lo = hex_val(in[2])) >= 0) {
+		if (in[0] == '%' && (hi = grabit_hex_nybble(in[1])) >= 0 && (lo = grabit_hex_nybble(in[2])) >= 0) {
 			out[n++] = (char)(hi * 16 + lo);
 			in += 2;
 		} else {

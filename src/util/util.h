@@ -66,6 +66,7 @@ bool grabit_join_appendf(char *out, size_t cap, size_t *off, const char *sep,
 						 const char *fmt, ...)
 	__attribute__((format(printf, 5, 6)));
 
+int grabit_hex_nybble(char c);
 bool grabit_parse_hex_color(const char *s, uint32_t *out);
 
 struct wl_shm;

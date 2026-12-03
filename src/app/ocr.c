@@ -95,19 +95,9 @@ int gapp_run_ocr(struct config *cfg, const struct args *a) {
 	bool translated = false;
 	const char *translated_to = NULL;
 	if (a->translate) {
-		const char *target = a->translate_to;
-		if (!target || !target[0]) target = config_get(cfg, "translate.target");
-		if (!target) target = "en";
-		const char *backend = config_get(cfg, "translate.backend");
-		if (!backend) backend = "trans";
-		const char *api_key = getenv("GRABIT_TRANSLATE_KEY");
-		if (!api_key || !api_key[0]) api_key = config_get(cfg, "translate.api_key");
-		struct grabit_translate_opts topts = {
-			.backend = backend,
-			.url = config_get(cfg, "translate.url"),
-			.api_key = api_key,
-		};
-		if (strcmp(backend, "trans") == 0 && !grabit_in_path("trans")) {
+		struct grabit_translate_opts topts;
+		const char *target = grabit_translate_setup(cfg, a->translate_to, &topts);
+		if (!grabit_translate_available(&topts)) {
 			log_warn("translate: `trans` not in $PATH; copying raw OCR text "
 					 "(or set translate.backend to libretranslate/deepl)");
 			notify_send(&(struct notify_opts){

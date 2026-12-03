@@ -31,6 +31,9 @@ struct grabit_translate_opts {
 	const char *api_key;
 };
 
+const char *grabit_translate_setup(struct config *cfg, const char *target,
+								   struct grabit_translate_opts *opts);
+bool grabit_translate_available(const struct grabit_translate_opts *opts);
 char *grabit_translate(const char *text, const char *target,
 					   const struct grabit_translate_opts *opts);
 char *grabit_translate_libre(const char *text, const char *target,

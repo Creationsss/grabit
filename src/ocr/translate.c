@@ -171,9 +171,7 @@ static char *grabit_translate_trans(const char *text, const char *target) {
 	}
 
 	if (!buf.data) {
-		char *empty = malloc(1);
-		if (empty) empty[0] = '\0';
-		return empty;
+		return strdup("");
 	}
 	buf.data[buf.len] = '\0';
 	strip_ansi(buf.data);

@@ -145,9 +145,7 @@ static char *run(const char *bin, const char *path, const char *lang, bool tsv, 
 	}
 
 	if (!buf.data) {
-		char *empty = malloc(1);
-		if (empty) empty[0] = '\0';
-		return empty;
+		return strdup("");
 	}
 
 	if (!tsv) buf.len = grabit_rstrip(buf.data, buf.len);

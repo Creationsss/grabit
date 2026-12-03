@@ -128,10 +128,9 @@ static int32_t btn_w(enum ts_btn b) {
 }
 
 static int32_t card_w(struct rect b) {
-	int32_t w = b.w - TS_EDGE * 4;
-	if (w > TS_CARD_W) w = TS_CARD_W;
-	if (w < 160) w = b.w - TS_EDGE * 2 < 160 ? b.w - TS_EDGE * 2 : 160;
-	return w > 1 ? w : 1;
+	int32_t w = i32min(b.w - TS_EDGE * 4, TS_CARD_W);
+	if (w < 160) w = i32min(b.w - TS_EDGE * 2, 160);
+	return i32max(w, 1);
 }
 
 bool textsel_card_rect(const struct ro_state *st, struct rect *out) {
@@ -142,11 +141,8 @@ bool textsel_card_rect(const struct ro_state *st, struct rect *out) {
 	int32_t w = card_w(b);
 	size_t n = ts->card_n ? ts->card_n : 1;
 	int32_t h = TS_CARD_HEAD + (int32_t)(n * TS_CARD_LINE) + TS_PAD;
-	int32_t max_h = b.h * 6 / 10;
-	if (max_h < TS_CARD_MIN_H) max_h = TS_CARD_MIN_H;
-	if (max_h > b.h - TS_EDGE * 2) max_h = b.h - TS_EDGE * 2;
-	if (h > max_h) h = max_h;
-	if (h < 1) h = 1;
+	int32_t max_h = i32min(i32max(b.h * 6 / 10, TS_CARD_MIN_H), b.h - TS_EDGE * 2);
+	h = i32max(i32min(h, max_h), 1);
 	struct rect tries[] = {
 		{s.x + s.w + TS_GAP, s.y, w, h},
 		{s.x - w - TS_GAP, s.y, w, h},
@@ -196,6 +192,16 @@ void textsel_btn_rect(const struct ro_state *st, enum ts_btn b, struct rect *out
 						 TS_BTN_H};
 }
 
+static void char_advances(cairo_t *cr, const char *s, size_t len, double k, double *xs) {
+	for (size_t c = 0; c < len;) {
+		size_t next = grabit_utf8_next(s, len, c);
+		double x = ui_text_advance_n(cr, s, next) * k;
+		for (size_t m = c + 1; m <= next; m++)
+			xs[m] = x;
+		c = next;
+	}
+}
+
 int textsel_words_layout(struct ro_textsel *ts) {
 	size_t total = 0;
 	ts->cx_off = calloc(ts->words.n, sizeof *ts->cx_off);
@@ -213,12 +219,14 @@ int textsel_words_layout(struct ro_textsel *ts) {
 		size_t len = strlen(t);
 		double *xs = ts->cx + ts->cx_off[i];
 		double full = ui_text_advance_n(cr, t, len);
-		double k = full > 0 ? ts->boxes[i].w / full : 0;
+		if (full > 0) {
+			char_advances(cr, t, len, ts->boxes[i].w / full, xs);
+			continue;
+		}
 		for (size_t c = 0; c < len;) {
 			size_t next = grabit_utf8_next(t, len, c);
-			double x = full > 0 ? ui_text_advance_n(cr, t, next) * k : (double)ts->boxes[i].w * next / len;
 			for (size_t m = c + 1; m <= next; m++)
-				xs[m] = x;
+				xs[m] = (double)ts->boxes[i].w * next / len;
 			c = next;
 		}
 	}
@@ -287,13 +295,7 @@ static int index_lines(struct ro_textsel *ts, cairo_t *cr) {
 		l->text = p;
 		double *xs = ts->card_xs + (p - ts->card_buf);
 		xs[0] = 0;
-		for (size_t j = 0; j < l->len;) {
-			size_t next = grabit_utf8_next(p, l->len, j);
-			double w = ui_text_advance_n(cr, p, next);
-			for (size_t k = j + 1; k <= next; k++)
-				xs[k] = w;
-			j = next;
-		}
+		char_advances(cr, p, l->len, 1.0, xs);
 		p += l->len + 1;
 	}
 	return 0;

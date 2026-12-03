@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 struct config;
+struct grabit_buf;
 
 int grabit_ocr_check(const char *bin);
 int grabit_ocr_has_lang(const char *bin, const char *lang);
@@ -39,6 +40,7 @@ struct grabit_ocr_words {
 };
 
 int grabit_ocr_parse_tsv(const char *tsv, struct grabit_ocr_words *out);
+int grabit_ocr_word_tsv(struct grabit_buf *b, const struct grabit_ocr_word *w);
 void grabit_ocr_words_free(struct grabit_ocr_words *w);
 int grabit_ocr_words_merge(struct grabit_ocr_words *base, struct grabit_ocr_words *extra);
 bool grabit_ocr_is_bar(const char *s);

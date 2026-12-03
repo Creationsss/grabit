@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "region/textsel.h"
 
+#include "ocr/words_internal.h"
 #include "region/wlr_state.h"
 
 #include <math.h>
@@ -99,18 +100,6 @@ static size_t y_lower(const struct seg_build *b, size_t n, int32_t y) {
 
 static struct span near_rows(const struct seg_build *b, size_t n, struct rect a, int32_t reach) {
 	return (struct span){y_lower(b, n, a.y - b->max_h - reach), y_lower(b, n, a.y + a.h + reach + 1)};
-}
-
-static struct rect word_rect(const struct grabit_ocr_word *w) {
-	return (struct rect){w->x, w->y, w->w, w->h};
-}
-
-static int32_t v_overlap(struct rect a, struct rect b) {
-	return i32min(a.y + a.h, b.y + b.h) - i32max(a.y, b.y);
-}
-
-static bool same_row(struct rect a, struct rect b) {
-	return v_overlap(a, b) >= i32min(a.h, b.h) / 2;
 }
 
 static int32_t v_dist(struct rect a, struct rect b) {
@@ -235,7 +224,7 @@ static bool barred(const struct seg_build *b, struct rect l, struct rect r) {
 	for (size_t k = 0; k < b->n_bars; k++) {
 		struct rect s = b->bars[k];
 		int32_t cx = s.x + s.w / 2;
-		if (same_row(s, r) && cx >= l.x + l.w / 2 && cx <= r.x + r.w / 2) return true;
+		if (rect_same_row(s, r) && cx >= l.x + l.w / 2 && cx <= r.x + r.w / 2) return true;
 	}
 	return false;
 }
@@ -247,7 +236,7 @@ static bool between(const struct seg_build *b, size_t n, size_t li, size_t bi) {
 		size_t k = b->by_y[q];
 		struct rect o = b->geo[k];
 		int32_t cx = o.x + o.w / 2;
-		if (k != li && k != bi && cx > l.x + l.w && cx < r.x && same_row(o, r) && same_row(o, l)) return true;
+		if (k != li && k != bi && cx > l.x + l.w && cx < r.x && rect_same_row(o, r) && rect_same_row(o, l)) return true;
 	}
 	return false;
 }
@@ -270,7 +259,7 @@ static bool joinable(const struct seg_build *b, size_t li, size_t bi) {
 	int edges = ((b->thin[li] & TS_THIN_END) != 0) + ((b->thin[bi] & TS_THIN_START) != 0);
 	double gap_k = b->mono[li] || b->mono[bi] ? TS_SEG_GAP : TS_SEG_GAP_PROP;
 	double reach = pair_unit(b, li, bi, mh, xh) * (gap_k + edges * TS_THIN_GAP / TS_EM_PER_CHAR);
-	return v_overlap(l, r) >= mh / 2 && (mark || xh * 2 <= mh * 5) && gap >= -mh / 2 &&
+	return rect_same_row(l, r) && (mark || xh * 2 <= mh * 5) && gap >= -mh / 2 &&
 		   gap <= i32max((int32_t)reach, (int32_t)(mh * TS_SEG_GAP_H)) && !barred(b, l, r) &&
 		   ink_match(b->ink[li], b->ink[bi]);
 }
@@ -280,7 +269,7 @@ static bool left_content(const struct seg_build *b, size_t n, struct rect hit, i
 	for (size_t q = sp.lo; q < sp.hi; q++) {
 		struct rect o = b->geo[b->by_y[q]];
 		int32_t end = o.x + o.w;
-		if (end > from && end < hit.x && same_row(o, hit)) return true;
+		if (end > from && end < hit.x && rect_same_row(o, hit)) return true;
 	}
 	return false;
 }
@@ -308,7 +297,7 @@ static bool gutter_end(const struct seg_build *b, size_t n, struct rect p) {
 		const struct rect o = b->geo[k];
 		int32_t reach = i32max(o.h, p.h) * TS_GUTTER_REACH, dy = v_dist(o, p);
 		if (b->end[k] && b->start[k] && dy >= 0 && dy <= reach && abs(o.x + o.w - edge) <= b->slop &&
-			!same_row(o, p))
+			!rect_same_row(o, p))
 			hits++;
 	}
 	return hits >= TS_COL_HITS;
@@ -450,7 +439,7 @@ static int32_t row_unit(const struct seg_build *b, size_t n, size_t i) {
 	for (size_t q = sp.lo; q < sp.hi; q++) {
 		size_t j = b->by_y[q];
 		struct rect o = b->geo[j];
-		if (b->cps[j] < 2 || !same_row(a, o) || i32max(a.h, o.h) * 2 > i32min(a.h, o.h) * 3) continue;
+		if (b->cps[j] < 2 || !rect_same_row(a, o) || i32max(a.h, o.h) * 2 > i32min(a.h, o.h) * 3) continue;
 		w += o.w;
 		c += (int64_t)b->cps[j];
 	}
@@ -472,7 +461,7 @@ static bool row_mono(const struct seg_build *b, size_t n, size_t i) {
 	for (size_t q = 0; q < m; q++) {
 		size_t j = b->near[q];
 		struct rect o = b->geo[j];
-		if (b->cps[j] < 4 || !same_row(a, o) || i32max(a.h, o.h) * 2 > i32min(a.h, o.h) * 3) continue;
+		if (b->cps[j] < 4 || !rect_same_row(a, o) || i32max(a.h, o.h) * 2 > i32min(a.h, o.h) * 3) continue;
 		double cw = (double)o.w / (double)b->cps[j];
 		sum += cw;
 		sq += cw * cw;
@@ -519,7 +508,7 @@ static int build_segments(struct ro_state *st, const struct rect *bars, size_t n
 		b.slop = (int32_t)ceil(TS_COL_SLOP * ts->ppl);
 		for (size_t i = 0; i < n; i++) {
 			const char *t = ts->words.v[i].text;
-			b.geo[i] = word_rect(&ts->words.v[i]);
+			b.geo[i] = grabit_ocr_word_rect(&ts->words.v[i]);
 			b.cps[i] = grabit_utf8_count(t);
 			b.sym[i] = symbols_only(t);
 			b.thin[i] = thin_edges(t);
@@ -543,25 +532,25 @@ static int build_segments(struct ro_state *st, const struct rect *bars, size_t n
 }
 
 static bool separator(const struct grabit_ocr_words *w, const bool *bar, size_t i) {
-	struct rect a = word_rect(&w->v[i]);
+	struct rect a = grabit_ocr_word_rect(&w->v[i]);
 	int in_row = 0;
 	for (size_t j = 0; j < w->n; j++) {
 		if (!bar[j]) continue;
-		struct rect o = word_rect(&w->v[j]);
-		in_row += same_row(a, o);
+		struct rect o = grabit_ocr_word_rect(&w->v[j]);
+		in_row += rect_same_row(a, o);
 		int32_t dx = abs((o.x + o.w / 2) - (a.x + a.w / 2)), dy = v_dist(o, a);
-		if (j != i && !same_row(a, o) && dx * 2 <= a.h && dy >= 0 && dy <= a.h * TS_BAR_REACH)
+		if (j != i && !rect_same_row(a, o) && dx * 2 <= a.h && dy >= 0 && dy <= a.h * TS_BAR_REACH)
 			return true;
 	}
 	return in_row >= TS_BAR_ROW;
 }
 
 static bool inline_bar(const struct grabit_ocr_words *w, const bool *bar, size_t i) {
-	struct rect a = word_rect(&w->v[i]);
+	struct rect a = grabit_ocr_word_rect(&w->v[i]);
 	bool left = false, right = false;
 	for (size_t j = 0; j < w->n; j++) {
-		struct rect o = word_rect(&w->v[j]);
-		if (bar[j] || symbols_only(w->v[j].text) || !same_row(a, o)) continue;
+		struct rect o = grabit_ocr_word_rect(&w->v[j]);
+		if (bar[j] || symbols_only(w->v[j].text) || !rect_same_row(a, o)) continue;
 		int32_t reach = i32max(a.h, o.h) * 3 / 2;
 		left |= o.x + o.w <= a.x && a.x - (o.x + o.w) <= reach;
 		right |= o.x >= a.x + a.w && o.x - (a.x + a.w) <= reach;
@@ -584,7 +573,7 @@ static struct rect *take_bars(struct grabit_ocr_words *w, size_t *n_out) {
 	size_t k = 0, nb = 0;
 	for (size_t i = 0; r && i < w->n; i++) {
 		if (sep[i] || (bar[i] && !inline_bar(w, bar, i))) {
-			if (sep[i]) r[nb++] = word_rect(&w->v[i]);
+			if (sep[i]) r[nb++] = grabit_ocr_word_rect(&w->v[i]);
 			free(w->v[i].text);
 		} else {
 			w->v[k++] = w->v[i];

@@ -223,7 +223,7 @@ struct scan_run {
 	struct ocr_pass passes[TS_PASSES];
 	struct grabit_job jobs[TS_JOBS];
 	int status[TS_JOBS];
-	char *paths[TS_SCAN_FILES + 1];
+	const char *paths[TS_SCAN_FILES + 1];
 	cairo_surface_t *gray;
 	int fd;
 	bool sparse;
@@ -255,12 +255,11 @@ static int recheck_child(int fd, void *arg) {
 	const struct scan_run *r = arg;
 	const struct grabit_job *j = &r->jobs[TS_SEED_PASS];
 	struct grabit_ocr_words w;
-	char *t = strndup(j->out.data, j->out.len), *out = NULL;
-	if (t && grabit_ocr_parse_tsv(t, &w) == 0) {
+	char *out = NULL;
+	if (grabit_ocr_parse_tsv(j->out.data, &w) == 0) {
 		out = textsel_recheck(r->bin, r->lang, r->gray, &w, r->paths[TS_SCAN_FILES]);
 		grabit_ocr_words_free(&w);
 	}
-	free(t);
 	int rc = out && grabit_write_all(fd, out, strlen(out)) != 0;
 	free(out);
 	return rc;
@@ -356,11 +355,7 @@ static int start_passes(struct scan_run *r, cairo_surface_t *crop) {
 
 static int parse_pass(const struct scan_run *r, size_t k, struct grabit_ocr_words *w) {
 	*w = (struct grabit_ocr_words){0};
-	if (!pass_ok(r, k)) return 0;
-	char *t = strndup(r->jobs[k].out.data, r->jobs[k].out.len);
-	int rc = t ? grabit_ocr_parse_tsv(t, w) : -1;
-	free(t);
-	return rc;
+	return pass_ok(r, k) ? grabit_ocr_parse_tsv(r->jobs[k].out.data, w) : 0;
 }
 
 static int merge_passes(const struct scan_run *r, struct grabit_ocr_words *out) {
@@ -397,11 +392,7 @@ static int emit_words(int fd, const struct scan_run *r, const struct grabit_ocr_
 	struct grabit_buf b = {0};
 	int rc = grabit_buf_puts(&b, r->bin) | grabit_buf_putc(&b, '\n');
 	for (size_t i = 0; i < w->n && rc == 0; i++) {
-		const struct grabit_ocr_word *x = &w->v[i];
-		char head[160];
-		snprintf(head, sizeof head, "5\t1\t%d\t%d\t%d\t1\t%d\t%d\t%d\t%d\t%.3f\t", x->block, x->par, x->line, x->x,
-				 x->y, x->w, x->h, (double)x->conf);
-		rc = grabit_buf_puts(&b, head) | grabit_buf_puts(&b, x->text) | grabit_buf_putc(&b, '\n');
+		rc = grabit_ocr_word_tsv(&b, &w->v[i]);
 	}
 	if (rc == 0) rc = grabit_write_all(fd, b.data, b.len);
 	grabit_buf_free(&b);
@@ -421,9 +412,12 @@ static int run_scan(struct scan_run *r, cairo_surface_t *crop) {
 
 static int scan_paths(struct scan_run *r) {
 	for (size_t k = 0; k <= TS_SCAN_FILES; k++) {
-		r->paths[k] = scan_png(getpid(), k);
-		if (!r->paths[k] || strlen(r->paths[k]) >= PATH_MAX) return -1;
-		memcpy(scan_files[k], r->paths[k], strlen(r->paths[k]) + 1);
+		char *p = scan_png(getpid(), k);
+		size_t n = p ? strlen(p) : PATH_MAX;
+		if (n < PATH_MAX) memcpy(scan_files[k], p, n + 1);
+		free(p);
+		if (n >= PATH_MAX) return -1;
+		r->paths[k] = scan_files[k];
 	}
 	return 0;
 }
@@ -458,10 +452,8 @@ static int scan_child(int fd, void *arg) {
 	struct grabit_ocr_words w = {0};
 	if (rc == 0) rc = merge_passes(r, &w) == 0 ? emit_words(fd, r, &w) : 1;
 	grabit_ocr_words_free(&w);
-	for (size_t k = 0; k <= TS_SCAN_FILES; k++) {
+	for (size_t k = 0; k <= TS_SCAN_FILES; k++)
 		if (r->paths[k]) unlink(r->paths[k]);
-		free(r->paths[k]);
-	}
 	if (r->gray) cairo_surface_destroy(r->gray);
 	free(r);
 	return rc;
@@ -655,6 +647,10 @@ static void mark_sel(const struct ro_textsel *ts, struct sel_mark *m) {
 	pos_point(ts, hi, true, &m->bx, &m->by);
 }
 
+static int32_t axis_gap(int32_t v, int32_t lo, int32_t len) {
+	return v < lo ? lo - v : (v >= lo + len ? v - (lo + len - 1) : 0);
+}
+
 static struct ts_pos mark_pos(const struct ro_textsel *ts, const struct sel_mark *m, int32_t x, int32_t y, bool end) {
 	int32_t hit = word_at(ts, x, y, false);
 	if (hit >= 0) return char_pos(ts, hit, x, end);
@@ -662,7 +658,7 @@ static struct ts_pos mark_pos(const struct ro_textsel *ts, const struct sel_mark
 	for (size_t i = 0; i < ts->words.n; i++) {
 		struct rect b = ts->boxes[i];
 		if (y < b.y || y >= b.y + b.h || !rects_overlap(b, m->box)) continue;
-		int32_t d = x < b.x ? b.x - x : (x >= b.x + b.w ? x - (b.x + b.w - 1) : 0);
+		int32_t d = axis_gap(x, b.x, b.w);
 		if (best < 0 || d < best_d) {
 			best = (int32_t)i;
 			best_d = d;
@@ -714,6 +710,21 @@ static int relayout(struct ro_state *st) {
 	return rc;
 }
 
+struct span {
+	double x0, y0, x1, y1;
+};
+
+static struct span word_span(struct rect a, double k, const struct grabit_ocr_word *w) {
+	return (struct span){a.x + w->x / k, a.y + w->y / k, a.x + (w->x + w->w) / k, a.y + (w->y + w->h) / k};
+}
+
+static void place_word(struct grabit_ocr_word *w, struct span s, struct rect to, double k) {
+	w->x = (int32_t)lround((s.x0 - to.x) * k);
+	w->y = (int32_t)lround((s.y0 - to.y) * k);
+	w->w = i32max(1, (int32_t)lround((s.x1 - to.x) * k) - w->x);
+	w->h = i32max(1, (int32_t)lround((s.y1 - to.y) * k) - w->y);
+}
+
 static void rebase_raw(struct ro_state *st, struct rect n) {
 	struct ro_textsel *ts = &st->ts;
 	struct grabit_ocr_words *raw = &ts->raw;
@@ -721,17 +732,13 @@ static void rebase_raw(struct ro_state *st, struct rect n) {
 	size_t kept = 0;
 	for (size_t i = 0; i < raw->n; i++) {
 		struct grabit_ocr_word w = raw->v[i];
-		double x0 = ts->area.x + w.x / p, y0 = ts->area.y + w.y / p;
-		double x1 = ts->area.x + (w.x + w.w) / p, y1 = ts->area.y + (w.y + w.h) / p;
-		double iw = fmin(x1, n.x + n.w) - fmax(x0, n.x), ih = fmin(y1, n.y + n.h) - fmax(y0, n.y);
-		if (iw <= 0 || ih <= 0 || iw * ih < (x1 - x0) * (y1 - y0) * TS_KEEP_FRAC) {
+		struct span s = word_span(ts->area, p, &w);
+		double iw = fmin(s.x1, n.x + n.w) - fmax(s.x0, n.x), ih = fmin(s.y1, n.y + n.h) - fmax(s.y0, n.y);
+		if (iw <= 0 || ih <= 0 || iw * ih < (s.x1 - s.x0) * (s.y1 - s.y0) * TS_KEEP_FRAC) {
 			free(w.text);
 			continue;
 		}
-		w.x = (int32_t)lround((x0 - n.x) * k);
-		w.y = (int32_t)lround((y0 - n.y) * k);
-		w.w = i32max(1, (int32_t)lround((x1 - n.x) * k) - w.x);
-		w.h = i32max(1, (int32_t)lround((y1 - n.y) * k) - w.y);
+		place_word(&w, s, n, k);
 		raw->v[kept++] = w;
 	}
 	raw->n = kept;
@@ -825,13 +832,7 @@ static bool center_in(const struct ro_textsel *ts, const struct grabit_ocr_word 
 }
 
 static void to_area(const struct ro_textsel *ts, struct grabit_ocr_word *w) {
-	double k = ts->ppl / ts->scan_ppl;
-	double ox = (ts->scan_area.x - ts->area.x) * ts->ppl, oy = (ts->scan_area.y - ts->area.y) * ts->ppl;
-	int32_t x1 = (int32_t)lround(ox + (w->x + w->w) * k), y1 = (int32_t)lround(oy + (w->y + w->h) * k);
-	w->x = (int32_t)lround(ox + w->x * k);
-	w->y = (int32_t)lround(oy + w->y * k);
-	w->w = x1 - w->x > 1 ? x1 - w->x : 1;
-	w->h = y1 - w->y > 1 ? y1 - w->y : 1;
+	place_word(w, word_span(ts->scan_area, ts->scan_ppl, w), ts->area, ts->ppl);
 }
 
 static bool cut_by_scan(const struct ro_textsel *ts, const struct grabit_ocr_word *w) {
@@ -1137,8 +1138,7 @@ static void press_btn(struct ro_state *st, enum ts_btn b) {
 }
 
 static int64_t gap2(struct rect r, int32_t x, int32_t y) {
-	int64_t dx = x < r.x ? r.x - x : (x >= r.x + r.w ? x - (r.x + r.w - 1) : 0);
-	int64_t dy = y < r.y ? r.y - y : (y >= r.y + r.h ? y - (r.y + r.h - 1) : 0);
+	int64_t dx = axis_gap(x, r.x, r.w), dy = axis_gap(y, r.y, r.h);
 	return dx * dx + dy * dy * 9;
 }
 
@@ -1312,10 +1312,7 @@ void textsel_motion(struct ro_state *st) {
 	if (!ts->on) return;
 	update_hover(st);
 	if (ts->boxing) {
-		int32_t x0 = ts->press_x < st->cursor_x ? ts->press_x : st->cursor_x;
-		int32_t y0 = ts->press_y < st->cursor_y ? ts->press_y : st->cursor_y;
-		struct rect r = {x0, y0, abs(st->cursor_x - ts->press_x), abs(st->cursor_y - ts->press_y)};
-		ts->pick = rect_intersect(r, ts->area);
+		ts->pick = rect_intersect(rect_from_corners(ts->press_x, ts->press_y, st->cursor_x, st->cursor_y), ts->area);
 		region_render_request_redraw_all(st);
 	} else if (ts->card_selecting) {
 		ts->card_b = textsel_card_hit(st, st->ui_x, st->ui_y);

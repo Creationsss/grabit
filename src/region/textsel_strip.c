@@ -4,6 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "region/textsel.h"
 
+#include "ocr/words_internal.h"
+
 #include "capture/save.h"
 
 #include <stdio.h>
@@ -37,9 +39,8 @@ static int border_luma(const unsigned char *d, int stride, const struct strip_sl
 static bool slot_taken(const struct strip_slot *slots, size_t n, const struct grabit_ocr_word *x) {
 	for (size_t k = 0; k < n; k++) {
 		const struct strip_slot *sl = &slots[k];
-		int32_t ox = i32min(x->x + x->w, sl->sx + sl->w) - i32max(x->x, sl->sx);
-		int32_t oy = i32min(x->y + x->h, sl->sy + sl->h) - i32max(x->y, sl->sy);
-		if (ox > 0 && oy > 0 && (int64_t)ox * oy * 2 >= (int64_t)x->w * x->h) return true;
+		struct rect o = rect_intersect(grabit_ocr_word_rect(x), (struct rect){sl->sx, sl->sy, sl->w, sl->h});
+		if (o.w > 0 && (int64_t)o.w * o.h * 2 >= (int64_t)x->w * x->h) return true;
 	}
 	return false;
 }
@@ -69,9 +70,9 @@ struct strip_plan {
 
 static void plan_slot(struct strip_plan *p, const struct grabit_ocr_word *x, int iw, int ih, int32_t *y) {
 	int32_t pad = x->h / 3 > 4 ? x->h / 3 : 4;
-	int32_t x0 = i32max(x->x - pad, 0), y0 = i32max(x->y - pad, 0);
-	int32_t x1 = i32min(x->x + x->w + pad, iw), y1 = i32min(x->y + x->h + pad, ih);
-	struct rect wb = rect_intersect((struct rect){x->x, x->y, x->w, x->h}, (struct rect){x0, y0, x1 - x0, y1 - y0});
+	struct rect img = {0, 0, iw, ih}, wr = grabit_ocr_word_rect(x);
+	struct rect c = rect_intersect(rect_inflate(wr, pad), img), wb = rect_intersect(wr, img);
+	int32_t x0 = c.x, y0 = c.y, x1 = c.x + c.w, y1 = c.y + c.h;
 	int32_t gap = x->h;
 	if (wb.w <= 0 || wb.h <= 0 || *y + gap * 2 + (y1 - y0) > TS_STRIP_MAX_H) return;
 	*y += gap;
@@ -133,11 +134,12 @@ static int strip_tsv(struct grabit_buf *b, const struct grabit_ocr_words *found,
 		for (size_t k = 0; k < p->n; k++) {
 			const struct strip_slot *sl = &p->slots[k];
 			if (cy < sl->dy || cy >= sl->dy + sl->h || x->x < sl->dx || x->x + x->w > sl->dx + sl->w) continue;
-			char line[96];
-			snprintf(line, sizeof line, "5\t1\t%zu\t1\t1\t1\t%d\t%d\t%d\t%d\t%.2f\t", k + 1, sl->sx + x->x - sl->dx,
-					 sl->sy + x->y - sl->dy, x->w, x->h, x->conf);
-			if (grabit_buf_puts(b, line) != 0 || grabit_buf_puts(b, x->text) != 0 || grabit_buf_putc(b, '\n') != 0)
-				return -1;
+			struct grabit_ocr_word o = *x;
+			o.block = (int)k + 1;
+			o.par = o.line = 1;
+			o.x += sl->sx - sl->dx;
+			o.y += sl->sy - sl->dy;
+			if (grabit_ocr_word_tsv(b, &o) != 0) return -1;
 			break;
 		}
 	}

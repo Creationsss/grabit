@@ -6,6 +6,7 @@
 
 #include "util/util.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -97,6 +98,13 @@ static void trim_frame(struct grabit_ocr_word *w) {
 		w->text[--len] = '\0';
 		cps--;
 	}
+}
+
+int grabit_ocr_word_tsv(struct grabit_buf *b, const struct grabit_ocr_word *w) {
+	char head[160];
+	snprintf(head, sizeof head, "5\t1\t%d\t%d\t%d\t1\t%d\t%d\t%d\t%d\t%.3f\t", w->block, w->par, w->line, w->x, w->y,
+			 w->w, w->h, (double)w->conf);
+	return grabit_buf_puts(b, head) | grabit_buf_puts(b, w->text) | grabit_buf_putc(b, '\n') ? -1 : 0;
 }
 
 int grabit_ocr_parse_tsv(const char *tsv, struct grabit_ocr_words *out) {
@@ -193,9 +201,8 @@ static int64_t area(const struct grabit_ocr_word *a) {
 }
 
 static int64_t overlap_area(const struct grabit_ocr_word *a, const struct grabit_ocr_word *b) {
-	int64_t x0 = a->x > b->x ? a->x : b->x, x1 = a->x + a->w < b->x + b->w ? a->x + a->w : b->x + b->w;
-	int64_t y0 = a->y > b->y ? a->y : b->y, y1 = a->y + a->h < b->y + b->h ? a->y + a->h : b->y + b->h;
-	return x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0;
+	struct rect i = rect_intersect(grabit_ocr_word_rect(a), grabit_ocr_word_rect(b));
+	return (int64_t)i.w * i.h;
 }
 
 static bool covers(const struct grabit_ocr_word *a, const struct grabit_ocr_word *b) {

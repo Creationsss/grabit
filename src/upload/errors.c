@@ -70,11 +70,12 @@ static const char *curl_friendly(int code) {
 
 void upload_log_http_failure(long code, const char *body) {
 	const char *summary = http_friendly(code);
-	if (summary)
+	if (summary) {
 		log_error("upload failed (HTTP %ld): %s", code, summary);
-	else
+	} else {
 		log_error("upload failed (HTTP %ld)", code);
-	if (!summary) upload_log_response_body(body);
+		upload_log_response_body(body);
+	}
 }
 
 void upload_log_curl_failure(int code) {
@@ -86,11 +87,6 @@ void upload_log_curl_failure(int code) {
 }
 
 void upload_friendly_error(const struct upload_result *r, char *out, size_t cap) {
-	if (!out || cap == 0) return;
-	if (!r) {
-		snprintf(out, cap, "upload failed");
-		return;
-	}
 	if (r->curl_code != 0) {
 		const char *s = curl_friendly(r->curl_code);
 		snprintf(out, cap, "%s", s ? s : curl_easy_strerror((CURLcode)r->curl_code));
@@ -108,13 +104,10 @@ void upload_friendly_error(const struct upload_result *r, char *out, size_t cap)
 }
 
 void upload_result_free(struct upload_result *r) {
-	if (!r) return;
 	free(r->url);
 	free(r->del_url);
 	free(r->thumb_url);
 	free(r->body);
 	free(r->error);
-	r->url = r->del_url = r->thumb_url = r->body = r->error = NULL;
-	r->http_code = 0;
-	r->curl_code = 0;
+	*r = (struct upload_result){0};
 }

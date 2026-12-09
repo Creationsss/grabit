@@ -21,7 +21,7 @@ int upload_preflight(struct config *cfg, const struct args *a, const char **serv
 
 struct upload_result {
 	long http_code;
-	int curl_code; // CURLcode; 0 if curl succeeded
+	int curl_code;
 	char *url;
 	char *del_url;
 	char *thumb_url;
@@ -46,8 +46,8 @@ void upload_friendly_error(const struct upload_result *r, char *out, size_t cap)
 
 struct curl_slist *upload_header_append(struct curl_slist *list, const char *name,
 										const char *value, bool *oom);
-size_t upload_curl_buf_write(char *ptr, size_t size, size_t nmemb, void *user);
-void upload_curl_common(CURL *curl);
+void upload_curl_setup(CURL *c, const char *url, struct curl_slist *hdrs, struct grabit_buf *resp);
+CURLcode upload_curl_perform(CURL *c, long *http);
 CURLcode upload_post(CURL *c, const char *url, struct curl_slist *hdrs, const char *body, long timeout_s,
 					 struct grabit_buf *resp, long *http);
 void upload_progress_finish(void);

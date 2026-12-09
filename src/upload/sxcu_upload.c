@@ -69,22 +69,10 @@ static int on_seek(void *arg, curl_off_t offset, int origin) {
 }
 
 static void apply_method(CURL *c, enum sxcu_method m) {
-	switch (m) {
-	case SXCU_GET:
-		break;
-	case SXCU_POST:
+	if (m == SXCU_POST)
 		curl_easy_setopt(c, CURLOPT_POST, 1L);
-		break;
-	case SXCU_PUT:
-		curl_easy_setopt(c, CURLOPT_CUSTOMREQUEST, "PUT");
-		break;
-	case SXCU_PATCH:
-		curl_easy_setopt(c, CURLOPT_CUSTOMREQUEST, "PATCH");
-		break;
-	case SXCU_DELETE:
-		curl_easy_setopt(c, CURLOPT_CUSTOMREQUEST, "DELETE");
-		break;
-	}
+	else if (m != SXCU_GET)
+		curl_easy_setopt(c, CURLOPT_CUSTOMREQUEST, sxcu_method_str(m));
 }
 
 static char *trim_right(char *s) {
@@ -192,7 +180,6 @@ int sxcu_upload(const struct sxcu_uploader *u, const char *file_path,
 		curl_easy_cleanup(c);
 		return -1;
 	}
-	curl_easy_setopt(c, CURLOPT_URL, url);
 	apply_method(c, u->method);
 
 	curl_mime *mime = NULL;
@@ -211,20 +198,14 @@ int sxcu_upload(const struct sxcu_uploader *u, const char *file_path,
 	}
 
 	hdrs = sxcu_build_headers(u, file_path, forced_ct);
-	if (hdrs) curl_easy_setopt(c, CURLOPT_HTTPHEADER, hdrs);
-
-	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, upload_curl_buf_write);
-	curl_easy_setopt(c, CURLOPT_WRITEDATA, &w.body);
+	upload_curl_setup(c, url, hdrs, &w.body);
 	curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, on_header);
 	curl_easy_setopt(c, CURLOPT_HEADERDATA, &w);
-	upload_curl_common(c);
 
 	log_info("uploading %s to %s ...", grabit_basename(file_path), u->name);
-	CURLcode rc = curl_easy_perform(c);
-	upload_progress_finish();
-	long status = 0;
+	long status;
+	CURLcode rc = upload_curl_perform(c, &status);
 	char *eff_url = NULL;
-	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
 	curl_easy_getinfo(c, CURLINFO_EFFECTIVE_URL, &eff_url);
 
 	const char *body_data = w.body.data ? w.body.data : "";
@@ -276,8 +257,8 @@ int sxcu_upload(const struct sxcu_uploader *u, const char *file_path,
 	}
 
 cleanup:
-	if (mime) curl_mime_free(mime);
-	if (hdrs) curl_slist_free_all(hdrs);
+	curl_mime_free(mime);
+	curl_slist_free_all(hdrs);
 	if (body_file) fclose(body_file);
 	free(body_str);
 	free(binary_ct);

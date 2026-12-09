@@ -6,7 +6,6 @@
 
 #include "args.h"
 #include "config/internal.h"
-#include "exit.h"
 #include "log.h"
 #include "subcmd.h"
 #include "upload/sxcu.h"

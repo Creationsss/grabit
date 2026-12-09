@@ -85,58 +85,22 @@ static int populate_kv(struct json_object *obj, const char *key,
 	return 0;
 }
 
+static const char *const METHODS[] = {"GET", "POST", "PUT", "PATCH", "DELETE"};
+static const char *const BODIES[] = {"None", "MultipartFormData", "FormURLEncoded",
+									 "JSON", "XML", "Binary"};
+
 const char *sxcu_method_str(enum sxcu_method m) {
-	switch (m) {
-	case SXCU_GET:
-		return "GET";
-	case SXCU_POST:
-		return "POST";
-	case SXCU_PUT:
-		return "PUT";
-	case SXCU_PATCH:
-		return "PATCH";
-	case SXCU_DELETE:
-		return "DELETE";
-	}
-	return "POST";
+	return METHODS[m];
 }
 
 const char *sxcu_body_str(enum sxcu_body_type t) {
-	switch (t) {
-	case SXCU_BODY_NONE:
-		return "None";
-	case SXCU_BODY_MULTIPART:
-		return "MultipartFormData";
-	case SXCU_BODY_FORM_URL:
-		return "FormURLEncoded";
-	case SXCU_BODY_JSON:
-		return "JSON";
-	case SXCU_BODY_XML:
-		return "XML";
-	case SXCU_BODY_BINARY:
-		return "Binary";
-	}
-	return "";
+	return BODIES[t];
 }
 
-static enum sxcu_method parse_method(const char *s) {
-	if (!s) return SXCU_POST;
-	if (strcasecmp(s, "GET") == 0) return SXCU_GET;
-	if (strcasecmp(s, "PUT") == 0) return SXCU_PUT;
-	if (strcasecmp(s, "PATCH") == 0) return SXCU_PATCH;
-	if (strcasecmp(s, "DELETE") == 0) return SXCU_DELETE;
-	return SXCU_POST;
-}
-
-static enum sxcu_body_type parse_body(const char *s) {
-	if (!s) return SXCU_BODY_MULTIPART;
-	if (strcasecmp(s, "None") == 0) return SXCU_BODY_NONE;
-	if (strcasecmp(s, "MultipartFormData") == 0) return SXCU_BODY_MULTIPART;
-	if (strcasecmp(s, "FormURLEncoded") == 0) return SXCU_BODY_FORM_URL;
-	if (strcasecmp(s, "JSON") == 0) return SXCU_BODY_JSON;
-	if (strcasecmp(s, "XML") == 0) return SXCU_BODY_XML;
-	if (strcasecmp(s, "Binary") == 0) return SXCU_BODY_BINARY;
-	return SXCU_BODY_MULTIPART;
+static int parse_enum(const char *s, const char *const *names, int n, int fallback) {
+	for (int i = 0; s && i < n; i++)
+		if (strcasecmp(s, names[i]) == 0) return i;
+	return fallback;
 }
 
 static int parse_regex_list(struct json_object *root, struct sxcu_uploader *out) {
@@ -166,7 +130,7 @@ static int parse_with_source(const char *json, const char *src,
 	struct json_object *root = json_tokener_parse(json);
 	if (!root || !json_object_is_type(root, json_type_object)) {
 		log_error("sxcu: %s: not a JSON object", label);
-		if (root) json_object_put(root);
+		json_object_put(root);
 		return -1;
 	}
 
@@ -181,11 +145,11 @@ static int parse_with_source(const char *json, const char *src,
 
 	char *method = grabit_json_get_string(root, "RequestMethod");
 	if (!method) method = grabit_json_get_string(root, "RequestType");
-	out->method = parse_method(method);
+	out->method = (enum sxcu_method)parse_enum(method, METHODS, 5, SXCU_POST);
 	free(method);
 
 	char *body = grabit_json_get_string(root, "Body");
-	out->body_type = parse_body(body);
+	out->body_type = (enum sxcu_body_type)parse_enum(body, BODIES, 6, SXCU_BODY_MULTIPART);
 	free(body);
 
 	out->file_form_name = grabit_json_get_string(root, "FileFormName");

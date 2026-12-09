@@ -45,52 +45,44 @@ const char *gup_lookup_auth(struct config *cfg, const char *service) {
 
 const char *gup_resolve_auth(struct config *cfg, const char *service) {
 	const char *auth = gup_lookup_auth(cfg, service);
-	if (!auth) {
-		char env_key[64], cfg_key[64];
-		build_auth_keys(service, env_key, sizeof env_key, cfg_key, sizeof cfg_key);
-		log_error("no auth token for %s: set $%s, or run `grabit set %s -` and paste "
-				  "the token (keeps it out of shell history)",
-				  service, env_key, cfg_key);
-		return NULL;
-	}
-	return auth;
+	if (auth) return auth;
+	char env_key[64], cfg_key[64];
+	build_auth_keys(service, env_key, sizeof env_key, cfg_key, sizeof cfg_key);
+	log_error("no auth token for %s: set $%s, or run `grabit set %s -` and paste "
+			  "the token (keeps it out of shell history)",
+			  service, env_key, cfg_key);
+	return NULL;
 }
 
 const struct service *gup_find_service(const char *name) {
-	for (size_t i = 0; i < N_SERVICES; i++) {
+	for (size_t i = 0; i < N_SERVICES; i++)
 		if (strcmp(SERVICES[i].name, name) == 0) return &SERVICES[i];
-	}
 	return NULL;
 }
 
 bool upload_service_known(const char *name) {
-	if (!name) return false;
-	return gup_find_service(name) != NULL || sxcu_dir_has(name);
+	return name && (gup_find_service(name) || sxcu_dir_has(name));
+}
+
+static void closer(const char *input, const char *cand, const char **best, size_t *best_dist) {
+	size_t d = grabit_edit_distance(input, cand);
+	if (d < *best_dist) {
+		*best_dist = d;
+		*best = cand;
+	}
 }
 
 int upload_suggest_service(const char *input, char *out, size_t cap) {
-	if (!input || !out || cap == 0) return -1;
 	const char *best = NULL;
 	size_t best_dist = (size_t)-1;
-	for (size_t i = 0; i < N_SERVICES; i++) {
-		size_t d = grabit_edit_distance(input, SERVICES[i].name);
-		if (d < best_dist) {
-			best_dist = d;
-			best = SERVICES[i].name;
-		}
-	}
+	for (size_t i = 0; i < N_SERVICES; i++)
+		closer(input, SERVICES[i].name, &best, &best_dist);
 	char **names = NULL;
 	size_t n = 0;
 	int rc = -1;
-	if (sxcu_dir_list(&names, &n) == 0) {
-		for (size_t i = 0; i < n; i++) {
-			size_t d = grabit_edit_distance(input, names[i]);
-			if (d < best_dist) {
-				best_dist = d;
-				best = names[i];
-			}
-		}
-	}
+	if (sxcu_dir_list(&names, &n) == 0)
+		for (size_t i = 0; i < n; i++)
+			closer(input, names[i], &best, &best_dist);
 	size_t in_len = strlen(input);
 	size_t max_allowed = in_len / 3 + 1;
 	if (max_allowed < 2) max_allowed = 2;
@@ -124,8 +116,8 @@ int upload_preflight(struct config *cfg, const struct args *a, const char **serv
 		return -1;
 	}
 
-	if (!gup_find_service(service) && sxcu_dir_has(service)) {
-		if (service_out) *service_out = service;
+	if (!gup_find_service(service)) {
+		*service_out = service;
 		return 0;
 	}
 
@@ -141,17 +133,15 @@ int upload_preflight(struct config *cfg, const struct args *a, const char **serv
 		return -1;
 	}
 
-	if (strcmp(service, "zipline") == 0) {
-		if (!config_get(cfg, "services.zipline.domain")) {
-			log_error("zipline needs a domain: grabit set services.zipline.domain "
-					  "https://<host>/api/upload");
-			notify_send(&(struct notify_opts){
-				.summary = "Zipline domain not set",
-				.body = "run: grabit set services.zipline.domain https://<host>/api/upload",
-				.force = true,
-			});
-			return -1;
-		}
+	if (strcmp(service, "zipline") == 0 && !config_get(cfg, "services.zipline.domain")) {
+		log_error("zipline needs a domain: grabit set services.zipline.domain "
+				  "https://<host>/api/upload");
+		notify_send(&(struct notify_opts){
+			.summary = "Zipline domain not set",
+			.body = "run: grabit set services.zipline.domain https://<host>/api/upload",
+			.force = true,
+		});
+		return -1;
 	}
 
 	*service_out = service;

@@ -77,7 +77,6 @@ int sxcu_dir_lookup(const char *name, struct sxcu_uploader *out);
 bool sxcu_dir_has(const char *name);
 
 char *sxcu_expand_input(const char *tmpl, const char *file_path);
-/* body must be NUL-terminated */
 char *sxcu_expand_response(const char *tmpl, const char *body,
 						   const struct sxcu_kv *resp_headers, size_t n_resp_headers,
 						   const char *response_url,

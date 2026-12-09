@@ -280,6 +280,7 @@ GRABIT_SRCS := \
 	src/tray/sni_props.c \
 	src/tray/tray.c \
 	src/upload/upload.c \
+	src/upload/curl.c \
 	src/upload/services.c \
 	src/upload/errors.c \
 	src/upload/zipline.c \

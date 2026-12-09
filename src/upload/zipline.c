@@ -28,22 +28,18 @@ struct curl_slist *zipline_option_headers(struct config *cfg,
 	bool has_format = false;
 	for (size_t i = 0; i < cfg->n; i++) {
 		const char *k = cfg->kvs[i].key;
-		if (strncmp(k, prefix, pl) != 0) continue;
-		const char *header_name = k + pl;
 		const char *val = cfg->kvs[i].val;
-		if (strcmp(header_name, "x-zipline-format") == 0 && val && val[0]) has_format = true;
-		if (val && val[0]) headers = upload_header_append(headers, header_name, val, oom);
+		if (strncmp(k, prefix, pl) != 0 || !val || !val[0]) continue;
+		if (strcmp(k + pl, "x-zipline-format") == 0) has_format = true;
+		headers = upload_header_append(headers, k + pl, val, oom);
 	}
-	if (!has_format) {
-		headers = upload_header_append(headers, "x-zipline-format", "name", oom);
-	}
-	return headers;
+	return has_format ? headers : upload_header_append(headers, "x-zipline-format", "name", oom);
 }
 
 char *zipline_delete_url(const char *upload_url, const char *body) {
 	struct json_object *root = body ? json_tokener_parse(body) : NULL;
 	char *id = root ? grabit_json_path_string(root, "files[0].id") : NULL;
-	if (root) json_object_put(root);
+	json_object_put(root);
 	if (!id) return NULL;
 	char *enc = curl_easy_escape(NULL, id, 0);
 	free(id);
@@ -111,10 +107,7 @@ int zipline_upload_partial(const char *base_url, const char *auth,
 	log_info("uploading %s to zipline in %lld chunk(s) of %lld MiB ...",
 			 grabit_basename(file_path), (total + chunk - 1) / chunk, chunk >> 20);
 
-	curl_easy_setopt(c, CURLOPT_URL, purl);
-	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, upload_curl_buf_write);
-	curl_easy_setopt(c, CURLOPT_WRITEDATA, &resp);
-	upload_curl_common(c);
+	upload_curl_setup(c, purl, NULL, &resp);
 
 	long long off = 0;
 	while (off < total) {
@@ -161,11 +154,9 @@ int zipline_upload_partial(const char *base_url, const char *auth,
 			grabit_redact_url(purl, safe_url, sizeof safe_url);
 			log_debug("POST %s (offset %lld, %zu bytes)", safe_url, start, send);
 			upload_progress_span(start, total);
-			CURLcode rc = oom ? CURLE_OUT_OF_MEMORY : curl_easy_perform(c);
-			upload_progress_span(0, 0);
-			upload_progress_finish();
 			long http_code = 0;
-			curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &http_code);
+			CURLcode rc = oom ? CURLE_OUT_OF_MEMORY : upload_curl_perform(c, &http_code);
+			upload_progress_span(0, 0);
 			curl_slist_free_all(headers);
 			curl_mime_free(mime);
 
@@ -227,9 +218,9 @@ int zipline_upload_partial(const char *base_url, const char *auth,
 	}
 
 done:
-	if (root) json_object_put(root);
+	json_object_put(root);
 	grabit_buf_free(&resp);
-	if (c) curl_easy_cleanup(c);
+	curl_easy_cleanup(c);
 	curl_free(enc);
 	free(identifier);
 	free(ctype);

@@ -6,6 +6,8 @@
 
 struct wl_touch;
 struct wl_pointer;
+struct wl_keyboard;
+struct wl_surface;
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -56,6 +58,48 @@ static inline void gptr_axis_noop(void *data, struct wl_pointer *p, uint32_t tim
 	(void)time;
 	(void)axis;
 	(void)value;
+}
+
+static inline void gptr_leave_noop(void *data, struct wl_pointer *p, uint32_t serial,
+								   struct wl_surface *s) {
+	(void)data;
+	(void)p;
+	(void)serial;
+	(void)s;
+}
+
+static inline void gptr_motion_noop(void *data, struct wl_pointer *p, uint32_t time,
+									wl_fixed_t x, wl_fixed_t y) {
+	(void)data;
+	(void)p;
+	(void)time;
+	(void)x;
+	(void)y;
+}
+
+static inline void gkb_enter_noop(void *data, struct wl_keyboard *kb, uint32_t serial,
+								  struct wl_surface *s, struct wl_array *keys) {
+	(void)data;
+	(void)kb;
+	(void)serial;
+	(void)s;
+	(void)keys;
+}
+
+static inline void gkb_leave_noop(void *data, struct wl_keyboard *kb, uint32_t serial,
+								  struct wl_surface *s) {
+	(void)data;
+	(void)kb;
+	(void)serial;
+	(void)s;
+}
+
+static inline void gkb_repeat_noop(void *data, struct wl_keyboard *kb, int32_t rate,
+								   int32_t delay) {
+	(void)data;
+	(void)kb;
+	(void)rate;
+	(void)delay;
 }
 
 #endif

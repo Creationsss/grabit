@@ -11,68 +11,39 @@
 
 #include "color-management-v1-client-protocol.h"
 
-static int cicp_transfer_of(uint32_t tf) {
-	switch (tf) {
-	case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_BT1886:
-		return GRABIT_CICP_TF_BT709;
-	case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22:
-		return GRABIT_CICP_TF_GAMMA22;
-	case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_EXT_LINEAR:
-		return GRABIT_CICP_TF_LINEAR;
-	case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_SRGB:
-		return GRABIT_CICP_TF_SRGB;
-	case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ:
-		return GRABIT_CICP_TF_PQ;
-	case WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_HLG:
-		return GRABIT_CICP_TF_HLG;
-	default:
-		return GRABIT_CICP_UNKNOWN;
-	}
+struct cicp_map {
+	uint32_t wp;
+	int cicp;
+	const char *name;
+};
+
+static const struct cicp_map TRANSFERS[] = {
+	{WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_BT1886, GRABIT_CICP_TF_BT709, "bt709"},
+	{WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22, GRABIT_CICP_TF_GAMMA22, "gamma2.2"},
+	{WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_EXT_LINEAR, GRABIT_CICP_TF_LINEAR, "linear"},
+	{WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_SRGB, GRABIT_CICP_TF_SRGB, "srgb"},
+	{WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_ST2084_PQ, GRABIT_CICP_TF_PQ, "st2084-pq"},
+	{WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_HLG, GRABIT_CICP_TF_HLG, "hlg"},
+	{0, GRABIT_CICP_UNKNOWN, NULL},
+};
+
+static const struct cicp_map PRIMARIES[] = {
+	{WP_COLOR_MANAGER_V1_PRIMARIES_SRGB, GRABIT_CICP_PRI_BT709, "bt709"},
+	{WP_COLOR_MANAGER_V1_PRIMARIES_BT2020, GRABIT_CICP_PRI_BT2020, "bt2020"},
+	{WP_COLOR_MANAGER_V1_PRIMARIES_DISPLAY_P3, GRABIT_CICP_PRI_P3, "display-p3"},
+	{0, GRABIT_CICP_UNKNOWN, NULL},
+};
+
+static int cicp_of(const struct cicp_map *m, uint32_t wp) {
+	for (; m->name; m++)
+		if (m->wp == wp) return m->cicp;
+	return GRABIT_CICP_UNKNOWN;
 }
 
-static int cicp_primaries_of(uint32_t p) {
-	switch (p) {
-	case WP_COLOR_MANAGER_V1_PRIMARIES_SRGB:
-		return GRABIT_CICP_PRI_BT709;
-	case WP_COLOR_MANAGER_V1_PRIMARIES_BT2020:
-		return GRABIT_CICP_PRI_BT2020;
-	case WP_COLOR_MANAGER_V1_PRIMARIES_DISPLAY_P3:
-		return GRABIT_CICP_PRI_P3;
-	default:
-		return GRABIT_CICP_UNKNOWN;
-	}
-}
-
-static const char *tf_name(int tf) {
-	switch (tf) {
-	case GRABIT_CICP_TF_BT709:
-		return "bt709";
-	case GRABIT_CICP_TF_GAMMA22:
-		return "gamma2.2";
-	case GRABIT_CICP_TF_LINEAR:
-		return "linear";
-	case GRABIT_CICP_TF_SRGB:
-		return "srgb";
-	case GRABIT_CICP_TF_PQ:
-		return "st2084-pq";
-	case GRABIT_CICP_TF_HLG:
-		return "hlg";
-	default:
-		return NULL;
-	}
-}
-
-static const char *primaries_name(int p) {
-	switch (p) {
-	case GRABIT_CICP_PRI_BT709:
-		return "bt709";
-	case GRABIT_CICP_PRI_BT2020:
-		return "bt2020";
-	case GRABIT_CICP_PRI_P3:
-		return "display-p3";
-	default:
-		return NULL;
-	}
+static const char *cicp_name(const struct cicp_map *m, int cicp) {
+	for (; m->name; m++)
+		if (m->cicp == cicp) return m->name;
+	return NULL;
 }
 
 bool grabit_color_is_hdr(const struct grabit_colorimetry *c) {
@@ -107,7 +78,7 @@ static void info_primaries_named(void *data, struct wp_image_description_info_v1
 								 uint32_t primaries) {
 	(void)i;
 	struct probe *p = data;
-	p->info.cicp_primaries = cicp_primaries_of(primaries);
+	p->info.cicp_primaries = cicp_of(PRIMARIES, primaries);
 }
 
 static void info_tf_power(void *data, struct wp_image_description_info_v1 *i,
@@ -121,7 +92,7 @@ static void info_tf_named(void *data, struct wp_image_description_info_v1 *i,
 						  uint32_t tf) {
 	(void)i;
 	struct probe *p = data;
-	p->info.cicp_transfer = cicp_transfer_of(tf);
+	p->info.cicp_transfer = cicp_of(TRANSFERS, tf);
 }
 
 static void info_luminances(void *data, struct wp_image_description_info_v1 *i,
@@ -224,8 +195,8 @@ static const struct wp_image_description_v1_listener desc_listener = {
 
 static void log_output_color(const struct grabit_output *o) {
 	const struct grabit_colorimetry *c = &o->color;
-	const char *pri = primaries_name(c->cicp_primaries);
-	const char *tf = tf_name(c->cicp_transfer);
+	const char *pri = cicp_name(PRIMARIES, c->cicp_primaries);
+	const char *tf = cicp_name(TRANSFERS, c->cicp_transfer);
 	log_debug("color: %s primaries=%s(%d) white=%d,%d transfer=%s(%d) power=%u "
 			  "luminance=%u..%u ref=%u target=%u..%u max_cll=%u max_fall=%u%s",
 			  o->name ? o->name : "?", pri ? pri : "?", c->cicp_primaries,

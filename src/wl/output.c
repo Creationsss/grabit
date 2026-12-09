@@ -56,11 +56,14 @@ static void output_scale(void *data, struct wl_output *wo, int32_t factor) {
 	o->scale = factor;
 }
 
-static void output_name(void *data, struct wl_output *wo, const char *name) {
-	(void)wo;
-	struct grabit_output *o = data;
+static void set_name(struct grabit_output *o, const char *name) {
 	free(o->name);
 	o->name = name ? strdup(name) : NULL;
+}
+
+static void output_name(void *data, struct wl_output *wo, const char *name) {
+	(void)wo;
+	set_name(data, name);
 }
 
 static void output_description(void *data, struct wl_output *wo, const char *desc) {
@@ -102,9 +105,7 @@ static void xdg_output_done(void *data, struct zxdg_output_v1 *xo) {
 
 static void xdg_output_xname(void *data, struct zxdg_output_v1 *xo, const char *name) {
 	(void)xo;
-	struct grabit_output *o = data;
-	free(o->name);
-	o->name = name ? strdup(name) : NULL;
+	set_name(data, name);
 }
 
 static void xdg_output_xdescription(void *data, struct zxdg_output_v1 *xo,
@@ -114,7 +115,7 @@ static void xdg_output_xdescription(void *data, struct zxdg_output_v1 *xo,
 	(void)desc;
 }
 
-const struct zxdg_output_v1_listener grabit_xdg_output_listener = {
+static const struct zxdg_output_v1_listener xdg_output_listener = {
 	.logical_position = xdg_output_logical_position,
 	.logical_size = xdg_output_logical_size,
 	.done = xdg_output_done,
@@ -126,7 +127,7 @@ void gwl_output_attach_xdg(struct grabit_wl_state *s, struct grabit_output *o) {
 	if (!s->xdg_output_manager || o->xdg_output || !o->wl_output) return;
 	o->xdg_output = zxdg_output_manager_v1_get_xdg_output(s->xdg_output_manager,
 														  o->wl_output);
-	zxdg_output_v1_add_listener(o->xdg_output, &grabit_xdg_output_listener, o);
+	zxdg_output_v1_add_listener(o->xdg_output, &xdg_output_listener, o);
 }
 
 void grabit_output_region_pixels(const struct grabit_output *o, int32_t w, int32_t h,
@@ -220,4 +221,11 @@ bool grabit_output_rect_intersect(const struct grabit_output *o, const struct re
 
 bool grabit_output_overlaps(const struct grabit_output *o, struct rect r) {
 	return grabit_output_rect_intersect(o, &r, NULL, NULL, NULL, NULL);
+}
+
+int32_t grabit_wl_max_scale(const struct grabit_wl_state *s) {
+	int32_t m = 1;
+	for (size_t i = 0; i < s->n_outputs; i++)
+		if (s->outputs[i]->scale > m) m = s->outputs[i]->scale;
+	return m;
 }

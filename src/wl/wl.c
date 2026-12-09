@@ -10,7 +10,6 @@
 #include "color-management-v1-client-protocol.h"
 
 #include "log.h"
-#include "util/util.h"
 #include "wl/internal.h"
 
 #include <errno.h>
@@ -33,21 +32,30 @@
 #include "xdg-output-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
-int grabit_wl_init(struct grabit_wl_state *s) {
+static int open_display(struct grabit_wl_state *s, bool loud) {
 	memset(s, 0, sizeof *s);
-
 	s->display = wl_display_connect(NULL);
 	if (!s->display) {
 		const char *wd = getenv("WAYLAND_DISPLAY");
-		log_error("could not connect to wayland (WAYLAND_DISPLAY=%s)",
-				  wd ? wd : "(unset)");
+		if (loud)
+			log_error("could not connect to wayland (WAYLAND_DISPLAY=%s)", wd ? wd : "(unset)");
 		return -1;
 	}
-
 	s->registry = wl_display_get_registry(s->display);
 	wl_registry_add_listener(s->registry, &grabit_wl_registry_listener, s);
+	if (wl_display_roundtrip(s->display) < 0) {
+		grabit_wl_finish(s);
+		return -1;
+	}
+	return 0;
+}
 
-	if (wl_display_roundtrip(s->display) < 0) goto fail;
+int grabit_wl_probe(struct grabit_wl_state *s) {
+	return open_display(s, false);
+}
+
+int grabit_wl_init(struct grabit_wl_state *s) {
+	if (open_display(s, true) != 0) return -1;
 
 	if (!s->shm) {
 		log_error("compositor doesn't advertise wl_shm");
@@ -81,22 +89,6 @@ int grabit_wl_init(struct grabit_wl_state *s) {
 fail:
 	grabit_wl_finish(s);
 	return -1;
-}
-
-int grabit_wl_probe(struct grabit_wl_state *s) {
-	memset(s, 0, sizeof *s);
-
-	s->display = wl_display_connect(NULL);
-	if (!s->display) return -1;
-
-	s->registry = wl_display_get_registry(s->display);
-	wl_registry_add_listener(s->registry, &grabit_wl_registry_listener, s);
-
-	if (wl_display_roundtrip(s->display) < 0) {
-		grabit_wl_finish(s);
-		return -1;
-	}
-	return 0;
 }
 
 void grabit_wl_finish(struct grabit_wl_state *s) {

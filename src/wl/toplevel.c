@@ -40,15 +40,8 @@ static void tl_app_id(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
 	set_str(&((struct tl_entry *)data)->app_id, app_id);
 }
 
-static void tl_output_enter(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
-							struct wl_output *o) {
-	(void)data;
-	(void)h;
-	(void)o;
-}
-
-static void tl_output_leave(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
-							struct wl_output *o) {
+static void tl_output(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
+					  struct wl_output *o) {
 	(void)data;
 	(void)h;
 	(void)o;
@@ -85,8 +78,8 @@ static void tl_parent(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
 static const struct zwlr_foreign_toplevel_handle_v1_listener handle_listener = {
 	.title = tl_title,
 	.app_id = tl_app_id,
-	.output_enter = tl_output_enter,
-	.output_leave = tl_output_leave,
+	.output_enter = tl_output,
+	.output_leave = tl_output,
 	.state = tl_state,
 	.done = tl_done,
 	.closed = tl_closed,

@@ -8,6 +8,7 @@
 #include "log.h"
 #include "wl/internal.h"
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -54,18 +55,39 @@ static const struct xdg_wm_base_listener wm_base_listener_g = {
 	.ping = wm_base_ping,
 };
 
+#define BIND(iface, field, min, max) {&iface, offsetof(struct grabit_wl_state, field), min, max}
+
+static const struct {
+	const struct wl_interface *iface;
+	size_t off;
+	uint32_t min, max;
+} BINDS[] = {
+	BIND(wl_shm_interface, shm, 1, 1),
+	BIND(wl_compositor_interface, compositor, 1, 4),
+	BIND(wl_data_device_manager_interface, data_device_manager, 1, 3),
+	BIND(zwlr_screencopy_manager_v1_interface, screencopy_manager, 3, 3),
+	BIND(ext_image_copy_capture_manager_v1_interface, ext_copy_manager, 1, 1),
+	BIND(wp_color_manager_v1_interface, color_manager, 1, 2),
+	BIND(ext_output_image_capture_source_manager_v1_interface, ext_source_manager, 1, 1),
+	BIND(ext_data_control_manager_v1_interface, ext_data_control_manager, 1, 1),
+	BIND(zwlr_data_control_manager_v1_interface, data_control_manager, 1, 2),
+	BIND(zwlr_layer_shell_v1_interface, layer_shell, 1, 4),
+	BIND(zxdg_output_manager_v1_interface, xdg_output_manager, 1, 3),
+	BIND(wp_viewporter_interface, viewporter, 1, 1),
+	BIND(wp_fractional_scale_manager_v1_interface, fractional_scale_manager, 1, 1),
+	BIND(wp_cursor_shape_manager_v1_interface, cursor_shape_manager, 1, 1),
+};
+
 static void registry_global(void *data, struct wl_registry *reg, uint32_t name,
 							const char *interface, uint32_t version) {
 	struct grabit_wl_state *s = data;
 
-	if (strcmp(interface, wl_shm_interface.name) == 0) {
-		s->shm = wl_registry_bind(reg, name, &wl_shm_interface, 1);
-		return;
-	}
-
-	if (strcmp(interface, wl_compositor_interface.name) == 0) {
-		uint32_t v = version > 4 ? 4 : version;
-		s->compositor = wl_registry_bind(reg, name, &wl_compositor_interface, v);
+	for (size_t i = 0; i < sizeof BINDS / sizeof BINDS[0]; i++) {
+		if (strcmp(interface, BINDS[i].iface->name) != 0) continue;
+		if (version < BINDS[i].min) return;
+		void *proxy = wl_registry_bind(reg, name, BINDS[i].iface,
+									   version > BINDS[i].max ? BINDS[i].max : version);
+		memcpy((char *)s + BINDS[i].off, &proxy, sizeof proxy);
 		return;
 	}
 
@@ -73,12 +95,6 @@ static void registry_global(void *data, struct wl_registry *reg, uint32_t name,
 		uint32_t v = version > 3 ? 3 : version;
 		s->wm_base = wl_registry_bind(reg, name, &xdg_wm_base_interface, v);
 		xdg_wm_base_add_listener(s->wm_base, &wm_base_listener_g, s);
-		return;
-	}
-
-	if (strcmp(interface, wl_data_device_manager_interface.name) == 0) {
-		uint32_t v = version > 3 ? 3 : version;
-		s->data_device_manager = wl_registry_bind(reg, name, &wl_data_device_manager_interface, v);
 		return;
 	}
 
@@ -111,91 +127,12 @@ static void registry_global(void *data, struct wl_registry *reg, uint32_t name,
 		return;
 	}
 
-	if (strcmp(interface, zwlr_screencopy_manager_v1_interface.name) == 0) {
-		if (version < 3) return;
-		s->screencopy_manager = wl_registry_bind(
-			reg, name, &zwlr_screencopy_manager_v1_interface, 3);
-		return;
-	}
-
-	if (strcmp(interface, ext_image_copy_capture_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 1 ? 1 : version;
-		s->ext_copy_manager = wl_registry_bind(
-			reg, name, &ext_image_copy_capture_manager_v1_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, wp_color_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 2 ? 2 : version;
-		s->color_manager = wl_registry_bind(reg, name, &wp_color_manager_v1_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, ext_output_image_capture_source_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 1 ? 1 : version;
-		s->ext_source_manager = wl_registry_bind(
-			reg, name, &ext_output_image_capture_source_manager_v1_interface, v);
-		return;
-	}
-
 	if (strcmp(interface, zkde_screencast_unstable_v1_interface.name) == 0) {
 		s->screencast_name = name;
 		s->screencast_version = version > 6 ? 6 : version;
-		return;
-	}
-
-	if (strcmp(interface, zwlr_foreign_toplevel_manager_v1_interface.name) == 0) {
+	} else if (strcmp(interface, zwlr_foreign_toplevel_manager_v1_interface.name) == 0) {
 		s->toplevel_manager_name = name;
 		s->toplevel_manager_version = version > 3 ? 3 : version;
-		return;
-	}
-
-	if (strcmp(interface, ext_data_control_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 1 ? 1 : version;
-		s->ext_data_control_manager = wl_registry_bind(
-			reg, name, &ext_data_control_manager_v1_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, zwlr_data_control_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 2 ? 2 : version;
-		s->data_control_manager = wl_registry_bind(
-			reg, name, &zwlr_data_control_manager_v1_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0) {
-		uint32_t v = version > 4 ? 4 : version;
-		s->layer_shell = wl_registry_bind(
-			reg, name, &zwlr_layer_shell_v1_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, zxdg_output_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 3 ? 3 : version;
-		s->xdg_output_manager = wl_registry_bind(
-			reg, name, &zxdg_output_manager_v1_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, wp_viewporter_interface.name) == 0) {
-		uint32_t v = version > 1 ? 1 : version;
-		s->viewporter = wl_registry_bind(reg, name, &wp_viewporter_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, wp_fractional_scale_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 1 ? 1 : version;
-		s->fractional_scale_manager = wl_registry_bind(
-			reg, name, &wp_fractional_scale_manager_v1_interface, v);
-		return;
-	}
-
-	if (strcmp(interface, wp_cursor_shape_manager_v1_interface.name) == 0) {
-		uint32_t v = version > 1 ? 1 : version;
-		s->cursor_shape_manager = wl_registry_bind(
-			reg, name, &wp_cursor_shape_manager_v1_interface, v);
-		return;
 	}
 }
 

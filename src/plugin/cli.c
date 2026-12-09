@@ -5,7 +5,6 @@
 #include "plugin/plugin.h"
 
 #include "args.h"
-#include "exit.h"
 #include "log.h"
 #include "subcmd.h"
 #include "util/util.h"
@@ -50,16 +49,8 @@ static int do_list(void) {
 }
 
 static int do_show(const char *name) {
-	if (!plugin_name_is_valid(name)) {
-		log_error("plugin: invalid name `%s`", name ? name : "");
-		return 1;
-	}
-	char manifest_path[1024];
-	int n = snprintf(manifest_path, sizeof manifest_path, "%s/%s/manifest.toml",
-					 plugin_dir_path(), name);
-	if (n <= 0 || (size_t)n >= sizeof manifest_path) return 1;
 	struct plugin_manifest m;
-	if (plugin_manifest_parse_file(manifest_path, &m) != 0) return 1;
+	if (!plugin_name_check(name) || plugin_manifest_load(name, &m) != 0) return 1;
 
 	printf("name:        %s\n", m.name);
 	if (m.description) printf("description: %s\n", m.description);

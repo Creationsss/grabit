@@ -47,19 +47,13 @@ static int update_prebuilt(const char *plugin_dir, const char *name,
 	struct stat st;
 	time_t since = (stat(binary_path, &st) == 0) ? st.st_mtime : 0;
 	log_debug("plugin: checking %s for updates", name);
-	enum plugin_fetch_result res = plugin_fetch_url(url, tmp_path, since);
+	enum plugin_fetch_result res = plugin_fetch_binary(url, tmp_path, sha, since);
 	if (res == PLUGIN_FETCH_NOT_MODIFIED) {
 		log_info("plugin: %s is up to date", name);
 		rc = 0;
 		goto out;
 	}
 	if (res != PLUGIN_FETCH_OK) goto out;
-
-	if (plugin_verify_sha256(tmp_path, sha) != 0) {
-		unlink(tmp_path);
-		goto out;
-	}
-	chmod(tmp_path, 0755);
 	int sync_fd = open(tmp_path, O_RDONLY | O_CLOEXEC);
 	if (sync_fd >= 0) {
 		fsync(sync_fd);
@@ -84,22 +78,14 @@ out:
 }
 
 int plugin_update(const char *name) {
-	if (!plugin_name_is_valid(name)) {
-		log_error("plugin: invalid name `%s`", name ? name : "");
-		return -1;
-	}
+	if (!plugin_name_check(name)) return -1;
 	int lock_fd = plugin_lock_acquire();
 	if (lock_fd < 0) return -1;
 
-	char *plugin_dir = NULL;
-	char *manifest_path = NULL;
 	struct plugin_manifest m = {0};
 	int rc = -1;
-
-	plugin_dir = plugin_path_for(name, NULL);
-	manifest_path = plugin_path_for(name, "manifest.toml");
-	if (!plugin_dir || !manifest_path) goto out;
-	if (plugin_manifest_parse_file(manifest_path, &m) != 0) goto out;
+	char *plugin_dir = plugin_path_for(name, NULL);
+	if (!plugin_dir || plugin_manifest_load(name, &m) != 0) goto out;
 
 	char source_kind[32];
 	char source_url[2048];
@@ -120,7 +106,7 @@ int plugin_update(const char *name) {
 		char *const reset[] = {"git", "-C", plugin_dir, "reset", "--hard", "FETCH_HEAD", NULL};
 		if (plugin_run_in(NULL, reset) != 0) goto out;
 		plugin_manifest_free(&m);
-		if (plugin_manifest_parse_file(manifest_path, &m) != 0) goto out;
+		if (plugin_manifest_load(name, &m) != 0) goto out;
 		if (!m.name || strcmp(m.name, name) != 0) {
 			log_error("plugin: %s was renamed upstream to `%s`; reinstall it", name,
 					  m.name ? m.name : "");
@@ -150,7 +136,6 @@ int plugin_update(const char *name) {
 out:
 	plugin_manifest_free(&m);
 	free(plugin_dir);
-	free(manifest_path);
 	plugin_lock_release(lock_fd);
 	return rc;
 }
@@ -174,20 +159,15 @@ void plugin_maybe_auto_update(const char *name) {
 	int lock_fd = plugin_lock_try();
 	if (lock_fd < 0) return;
 
-	char *plugin_dir = NULL;
-	char *manifest_path = NULL;
 	char *check_path = NULL;
 	struct plugin_manifest m = {0};
 	bool should_spawn = false;
 
-	plugin_dir = plugin_path_for(name, NULL);
-	manifest_path = plugin_path_for(name, "manifest.toml");
-	if (!plugin_dir || !manifest_path) goto out;
-	if (plugin_manifest_parse_file(manifest_path, &m) != 0) goto out;
+	char *plugin_dir = plugin_path_for(name, NULL);
+	if (!plugin_dir || plugin_manifest_load(name, &m) != 0) goto out;
 	if (m.update_check_hours <= 0) goto out;
 	check_path = plugin_path_for(name, ".last_check");
-	if (!check_path) goto out;
-	if (!stale(check_path, m.update_check_hours)) goto out;
+	if (!check_path || !stale(check_path, m.update_check_hours)) goto out;
 
 	char source_kind[32];
 	char source_url[2048];
@@ -206,7 +186,6 @@ void plugin_maybe_auto_update(const char *name) {
 out:
 	plugin_manifest_free(&m);
 	free(plugin_dir);
-	free(manifest_path);
 	free(check_path);
 	plugin_lock_release(lock_fd);
 	if (!should_spawn) return;

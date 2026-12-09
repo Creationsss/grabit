@@ -12,9 +12,7 @@ enum plugin_fetch_result {
 	PLUGIN_FETCH_FAIL,
 };
 
-enum plugin_fetch_result plugin_fetch_url(const char *url, const char *dst,
-										  time_t if_modified_since);
-
-int plugin_verify_sha256(const char *path, const char *expect_hex);
+enum plugin_fetch_result plugin_fetch_binary(const char *url, const char *dst,
+											 const char *sha256, time_t if_modified_since);
 
 #endif

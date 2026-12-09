@@ -18,7 +18,6 @@
 
 static int lock_open(bool log_failures) {
 	const char *root = plugin_dir_path();
-	if (!root[0]) return -1;
 	if (paths_mkdir_p(root) != 0) return -1;
 
 	char *path = NULL;

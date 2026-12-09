@@ -101,15 +101,7 @@ static void gc_stale_tmp(const char *root) {
 		const char *pid_str = strrchr(e->d_name, '.');
 		if (!pid_str || pid_str == e->d_name + 4) continue;
 		const char *p = pid_str + 1;
-		if (!*p) continue;
-		bool all_digits = true;
-		for (const char *q = p; *q; q++) {
-			if (*q < '0' || *q > '9') {
-				all_digits = false;
-				break;
-			}
-		}
-		if (!all_digits) continue;
+		if (!*p || p[strspn(p, "0123456789")]) continue;
 		pid_t pid = (pid_t)strtol(p, NULL, 10);
 		if (pid > 0 && grabit_process_alive(pid)) continue;
 		char *path = NULL;
@@ -136,14 +128,11 @@ int plugin_install_git(const char *url) {
 
 	const char *root = plugin_dir_path();
 	const char *bin = plugin_bin_dir_path();
-	if (!root[0] || paths_mkdir_p(root) != 0) {
-		log_error("plugin: cannot create %s: %s", root, strerror(errno));
-		free(tmp_name);
-		plugin_lock_release(lock_fd);
-		return -1;
-	}
-	if (paths_mkdir_p(bin) != 0) {
-		log_error("plugin: cannot create %s: %s", bin, strerror(errno));
+	const char *bad = paths_mkdir_p(root) != 0  ? root
+					  : paths_mkdir_p(bin) != 0 ? bin
+													  : NULL;
+	if (bad) {
+		log_error("plugin: cannot create %s: %s", bad, strerror(errno));
 		free(tmp_name);
 		plugin_lock_release(lock_fd);
 		return -1;
@@ -217,42 +206,33 @@ int plugin_install_git(const char *url) {
 	free(plugin_dir);
 	plugin_dir = final_dir;
 
+	char *binary_path = NULL;
 	if (m.kind == PLUGIN_KIND_BUILD) {
 		log_info("plugin: building (%s) ...", m.build_cmd);
 		if (run_shell(plugin_dir, m.build_cmd) != 0) {
 			log_error("plugin: build failed");
 			goto fail_manifest;
 		}
-	}
-
-	char *binary_path = NULL;
-	if (m.kind == PLUGIN_KIND_BUILD) {
 		binary_path = plugin_build_binary_path(plugin_dir, &m);
 		if (!binary_path) goto fail_manifest;
 	} else {
 		if (grabit_xasprintf(&binary_path, "%s/%s", plugin_dir, m.name) != 0)
 			goto fail_manifest;
-		if (plugin_fetch_url(m.prebuilt_url, binary_path, 0) != PLUGIN_FETCH_OK) {
+		if (plugin_fetch_binary(m.prebuilt_url, binary_path, m.prebuilt_sha256, 0) !=
+			PLUGIN_FETCH_OK) {
 			free(binary_path);
 			goto fail_manifest;
 		}
-		if (plugin_verify_sha256(binary_path, m.prebuilt_sha256) != 0) {
-			unlink(binary_path);
-			free(binary_path);
-			goto fail_manifest;
-		}
-		chmod(binary_path, 0755);
 	}
 
 	int link_rc = plugin_link_binary(binary_path, m.name);
 	free(binary_path);
 	if (link_rc != 0) goto fail_manifest;
 
-	if (m.kind == PLUGIN_KIND_PREBUILT) {
+	if (m.kind == PLUGIN_KIND_PREBUILT)
 		plugin_state_write(plugin_dir, "prebuilt", m.prebuilt_url, m.prebuilt_sha256);
-	} else {
+	else
 		plugin_state_write(plugin_dir, "git", url, NULL);
-	}
 	plugin_touch_check(plugin_dir);
 
 	log_info("plugin: installed %s; run `grabit %s`", m.name, m.name);
@@ -272,10 +252,7 @@ release:
 }
 
 int plugin_remove(const char *name) {
-	if (!plugin_name_is_valid(name)) {
-		log_error("plugin: invalid name `%s`", name ? name : "");
-		return -1;
-	}
+	if (!plugin_name_check(name)) return -1;
 
 	int lock_fd = plugin_lock_acquire();
 	if (lock_fd < 0) return -1;
@@ -286,7 +263,6 @@ int plugin_remove(const char *name) {
 	char *plugin_dir = NULL;
 	char *link_path = NULL;
 
-	if (!root[0]) goto out;
 	if (grabit_xasprintf(&plugin_dir, "%s/%s", root, name) != 0) goto out;
 	if (plugin_check_installed(name) != 0) goto out;
 	if (grabit_xasprintf(&link_path, "%s/grabit-%s", bin, name) != 0) goto out;

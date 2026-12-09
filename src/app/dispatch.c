@@ -11,21 +11,14 @@
 #include <unistd.h>
 
 #include "args.h"
-#include "capture/freeze.h"
 #include "config/config.h"
 #include "history/history.h"
 #include "log.h"
 #include "notify/notify.h"
-#include "paths.h"
-#include "pin/pin.h"
 #include "plugin/dispatch.h"
 #include "plugin/plugin.h"
-#include "record/record.h"
-#include "region/edit_persist.h"
-#include "sound/sound.h"
 #include "ui/ui.h"
 #include "upload/upload.h"
-#include "util/util.h"
 
 #include "app/app.h"
 
@@ -56,15 +49,10 @@ char *gapp_plugin_capture(const char *name, int argc, char **argv) {
 	}
 
 	bool manifest_auto = false;
-	char manifest_path[1024];
-	int n = snprintf(manifest_path, sizeof manifest_path, "%s/%s/manifest.toml",
-					 plugin_dir_path(), name);
-	if (n > 0 && (size_t)n < sizeof manifest_path) {
-		struct plugin_manifest m;
-		if (plugin_manifest_parse_file(manifest_path, &m) == 0) {
-			manifest_auto = m.capture_auto;
-			plugin_manifest_free(&m);
-		}
+	struct plugin_manifest m;
+	if (plugin_manifest_load(name, &m) == 0) {
+		manifest_auto = m.capture_auto;
+		plugin_manifest_free(&m);
 	}
 
 	if (no_capture ||
@@ -124,26 +112,9 @@ int gapp_try_dispatch_plugin(const char *name, int argc, char **argv) {
 	if (found == -2) plugin_log_disabled(name);
 	if (found != 0) return found == -2 ? 1 : -1;
 
-	plugin_maybe_auto_update(name);
-	plugin_dispatch_set_env(name);
-
-	char *captured = gapp_plugin_capture(name, argc, argv);
-
-	int extra = captured ? 1 : 0;
-	char **new_argv = calloc((size_t)argc + 1 + extra, sizeof *new_argv);
-	if (!new_argv) {
-		free(captured);
-		return -1;
-	}
-	int o = 0;
-	new_argv[o++] = path;
-	if (captured) new_argv[o++] = captured;
-	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "--capture") == 0) continue;
-		if (strcmp(argv[i], "--no-capture") == 0) continue;
-		new_argv[o++] = argv[i];
-	}
-
+	char *captured;
+	char **new_argv = plugin_dispatch_argv(name, path, argc, argv, false, &captured);
+	if (!new_argv) return -1;
 	execv(path, new_argv);
 	int err = errno;
 	free(new_argv);

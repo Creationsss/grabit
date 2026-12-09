@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <curl/curl.h>
@@ -61,7 +62,7 @@ static int prereq_cb(void *clientp, char *conn_ip, char *local_ip,
 	return CURL_PREREQFUNC_OK;
 }
 
-enum plugin_fetch_result plugin_fetch_url(const char *url, const char *dst,
+static enum plugin_fetch_result fetch_url(const char *url, const char *dst,
 										  time_t if_modified_since) {
 	CURL *c = curl_easy_init();
 	if (!c) return PLUGIN_FETCH_FAIL;
@@ -141,22 +142,29 @@ static int plugin_sha256_file(const char *path, char *hex_out) {
 	return 0;
 }
 
-static bool plugin_sha256_equal(const char *expect_hex, const char *actual_hex) {
-	if (!expect_hex || !*expect_hex) return true;
-	return strcasecmp(expect_hex, actual_hex) == 0;
-}
-
-int plugin_verify_sha256(const char *path, const char *expect_hex) {
+static int verify_sha256(const char *path, const char *expect_hex) {
 	if (!expect_hex || !*expect_hex) return 0;
 	char actual[SHA256_HEX_SIZE];
 	if (plugin_sha256_file(path, actual) != 0) {
 		log_error("plugin: cannot hash %s", path);
 		return -1;
 	}
-	if (!plugin_sha256_equal(expect_hex, actual)) {
+	if (strcasecmp(expect_hex, actual) != 0) {
 		log_error("plugin: sha256 mismatch on %s (expected %s, got %s)", path,
 				  expect_hex, actual);
 		return -1;
 	}
 	return 0;
+}
+
+enum plugin_fetch_result plugin_fetch_binary(const char *url, const char *dst,
+											 const char *sha256, time_t if_modified_since) {
+	enum plugin_fetch_result res = fetch_url(url, dst, if_modified_since);
+	if (res != PLUGIN_FETCH_OK) return res;
+	if (verify_sha256(dst, sha256) != 0) {
+		unlink(dst);
+		return PLUGIN_FETCH_FAIL;
+	}
+	chmod(dst, 0755);
+	return res;
 }

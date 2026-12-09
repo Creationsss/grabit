@@ -19,7 +19,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-void plugin_dispatch_set_env(const char *name) {
+static void set_env(const char *name) {
 	char self[1024];
 	if (grabit_self_exe(self, sizeof self) == 0) {
 		setenv("GRABIT_BIN", self, 1);
@@ -47,6 +47,26 @@ void plugin_dispatch_set_env(const char *name) {
 	}
 }
 
+char **plugin_dispatch_argv(const char *name, char *path, int argc, char **argv,
+							bool strip_pin, char **captured) {
+	plugin_maybe_auto_update(name);
+	set_env(name);
+	*captured = gapp_plugin_capture(name, argc, argv);
+	char **out = calloc((size_t)argc + 2, sizeof *out);
+	if (!out) {
+		free(*captured);
+		return NULL;
+	}
+	int n = 0;
+	out[n++] = path;
+	if (*captured) out[n++] = *captured;
+	for (int i = 1; i < argc; i++)
+		if (!(strip_pin && strcmp(argv[i], "--pin") == 0) && strcmp(argv[i], "--capture") != 0 &&
+			strcmp(argv[i], "--no-capture") != 0)
+			out[n++] = argv[i];
+	return out;
+}
+
 static const char *last_line(struct grabit_buf *b) {
 	if (!b->data) return "";
 	b->len = grabit_rstrip(b->data, b->len);
@@ -55,11 +75,7 @@ static const char *last_line(struct grabit_buf *b) {
 }
 
 int plugin_dispatch_pin(const char *name, int argc, char **argv, bool quiet) {
-	if (!plugin_name_is_valid(name)) {
-		if (quiet) return -1;
-		log_error("plugin: invalid name `%s`", name ? name : "");
-		return 1;
-	}
+	if (quiet ? !plugin_name_is_valid(name) : !plugin_name_check(name)) return quiet ? -1 : 1;
 	char path[1024];
 	int found = plugin_resolve(name, path, sizeof path);
 	if (found != 0) {
@@ -78,24 +94,9 @@ int plugin_dispatch_pin(const char *name, int argc, char **argv, bool quiet) {
 		});
 		return 1;
 	}
-	plugin_maybe_auto_update(name);
-	plugin_dispatch_set_env(name);
-
-	char *captured = gapp_plugin_capture(name, argc, argv);
-	char **new_argv = calloc((size_t)argc + 2, sizeof *new_argv);
-	if (!new_argv) {
-		free(captured);
-		return 1;
-	}
-	int n = 0;
-	new_argv[n++] = path;
-	if (captured) new_argv[n++] = captured;
-	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "--pin") == 0) continue;
-		if (strcmp(argv[i], "--capture") == 0) continue;
-		if (strcmp(argv[i], "--no-capture") == 0) continue;
-		new_argv[n++] = argv[i];
-	}
+	char *captured;
+	char **new_argv = plugin_dispatch_argv(name, path, argc, argv, true, &captured);
+	if (!new_argv) return 1;
 
 	struct grabit_buf out = {0};
 	enum { PLUGIN_OUTPUT_CAP = 16u << 20 };

@@ -22,30 +22,21 @@
 
 static char g_plugin_dir[PLUGIN_PATH_MAX];
 static char g_plugin_bin[PLUGIN_PATH_MAX];
-static bool g_init;
 
 static void init_paths(void) {
-	if (g_init) return;
-	const char *cfg = paths_config_dir();
-	if (cfg && cfg[0]) {
-		snprintf(g_plugin_dir, sizeof g_plugin_dir, "%s/plugins", cfg);
-		snprintf(g_plugin_bin, sizeof g_plugin_bin, "%s/plugins/.bin", cfg);
-	} else {
-		g_plugin_dir[0] = '\0';
-		g_plugin_bin[0] = '\0';
-	}
-	g_init = true;
+	if (g_plugin_dir[0]) return;
+	snprintf(g_plugin_dir, sizeof g_plugin_dir, "%s/plugins", paths_config_dir());
+	snprintf(g_plugin_bin, sizeof g_plugin_bin, "%s/plugins/.bin", paths_config_dir());
 }
 
 bool plugin_name_is_valid(const char *name) {
-	if (!name || !*name) return false;
-	for (const char *p = name; *p; p++) {
-		char c = *p;
-		bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-				  c == '_' || c == '-';
-		if (!ok) return false;
-	}
-	return true;
+	return name && *name && !name[strspn(name, "abcdefghijklmnopqrstuvwxyz0123456789_-")];
+}
+
+bool plugin_name_check(const char *name) {
+	if (plugin_name_is_valid(name)) return true;
+	log_error("plugin: invalid name `%s`", name ? name : "");
+	return false;
 }
 
 const char *plugin_dir_path(void) {
@@ -68,7 +59,6 @@ char *plugin_path_for(const char *name, const char *suffix) {
 
 int plugin_foreach_installed(int (*fn)(const char *name, void *ud), void *ud) {
 	const char *root = plugin_dir_path();
-	if (!root[0]) return -1;
 	DIR *d = opendir(root);
 	if (!d) return 0;
 	struct dirent *e;
@@ -140,11 +130,7 @@ int plugin_list(char ***names_out, size_t *n_out) {
 }
 
 int plugin_set_disabled(const char *name, bool disabled) {
-	if (!plugin_name_is_valid(name)) {
-		log_error("plugin: invalid name `%s`", name ? name : "");
-		return -1;
-	}
-	if (plugin_check_installed(name) != 0) return -1;
+	if (!plugin_name_check(name) || plugin_check_installed(name) != 0) return -1;
 	char *dir = plugin_path_for(name, NULL);
 	char *marker = plugin_path_for(name, ".disabled");
 	int lock_fd = dir && marker ? plugin_lock_acquire() : -1;
@@ -168,10 +154,7 @@ int plugin_set_disabled(const char *name, bool disabled) {
 }
 
 int plugin_resolve(const char *name, char *path_out, size_t cap) {
-	if (!name || !*name || !path_out || cap == 0) return -1;
-	const char *bin = plugin_bin_dir_path();
-	if (!bin[0]) return -1;
-	int n = snprintf(path_out, cap, "%s/grabit-%s", bin, name);
+	int n = snprintf(path_out, cap, "%s/grabit-%s", plugin_bin_dir_path(), name);
 	if (n <= 0 || (size_t)n >= cap) return -1;
 	if (access(path_out, X_OK) != 0) return -1;
 	return plugin_is_disabled(name) ? -2 : 0;

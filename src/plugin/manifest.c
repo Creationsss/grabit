@@ -15,7 +15,6 @@
 #define DEFAULT_UPDATE_HOURS 24
 
 void plugin_manifest_free(struct plugin_manifest *m) {
-	if (!m) return;
 	free(m->name);
 	free(m->description);
 	free(m->homepage);
@@ -76,7 +75,6 @@ static int take_int(toml_table_t *t, const char *key, int dflt) {
 }
 
 int plugin_manifest_parse_file(const char *path, struct plugin_manifest *out) {
-	if (!path || !out) return -1;
 	memset(out, 0, sizeof *out);
 	out->update_check_hours = DEFAULT_UPDATE_HOURS;
 
@@ -153,4 +151,11 @@ int plugin_manifest_parse_file(const char *path, struct plugin_manifest *out) {
 		return -1;
 	}
 	return 0;
+}
+
+int plugin_manifest_load(const char *name, struct plugin_manifest *out) {
+	char *path = plugin_path_for(name, "manifest.toml");
+	int rc = path ? plugin_manifest_parse_file(path, out) : -1;
+	free(path);
+	return rc;
 }

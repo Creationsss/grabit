@@ -16,7 +16,6 @@
 
 #include <wayland-client.h>
 
-#include "ext-image-capture-source-v1-client-protocol.h"
 #include "ext-image-copy-capture-v1-client-protocol.h"
 
 struct ec_state {
@@ -153,18 +152,8 @@ int grabit_ext_capture_full(struct grabit_wl_state *s, struct grabit_output *o,
 }
 
 int grabit_ext_capture_region(struct grabit_wl_state *s, struct grabit_output *o,
-							  int32_t x, int32_t y, int32_t w, int32_t h,
-							  bool overlay_cursor,
-							  void *dst, size_t dst_size, int32_t dst_stride,
-							  int32_t *out_w, int32_t *out_h,
-							  uint32_t *out_format,
-							  struct pixels_pool *cache) {
-	if (!s || !s->ext_copy_manager || !s->ext_source_manager || !o || !dst ||
-		!out_w || !out_h)
-		return -1;
-	if (w <= 0 || h <= 0 || dst_size == 0 || dst_stride < 0) return -1;
-	if (o->dead || !o->wl_output) return -1;
-
+							  int32_t x, int32_t y, int32_t w, int32_t h, bool overlay_cursor,
+							  struct capture_dst *dst, struct pixels_pool *cache) {
 	struct ec_state c;
 	int rc = -1;
 	if (do_capture(s, o, overlay_cursor, cache, &c) == 0) {
@@ -174,24 +163,15 @@ int grabit_ext_capture_region(struct grabit_wl_state *s, struct grabit_output *o
 		int32_t pw = px2 - px, ph = py2 - py;
 		gcap_transform_map_rect(o->transform, c.sess->width, c.sess->height,
 								&px, &py, &pw, &ph);
-		int32_t stride = dst_stride > 0 ? dst_stride : pw * 4;
 		if (px < 0 || py < 0 || pw > c.sess->width - px || ph > c.sess->height - py) {
 			log_error("ext-image-copy: region %d,%d %dx%d out of frame %dx%d",
 					  px, py, pw, ph, c.sess->width, c.sess->height);
-		} else if (pw * 4 > stride || (size_t)stride * (size_t)ph > dst_size) {
-			log_error("ext-image-copy: frame %dx%d does not fit dst (stride=%d size=%zu)",
-					  pw, ph, stride, dst_size);
 		} else {
 			const uint8_t *src = (const uint8_t *)c.buf.map +
 								 (size_t)py * (size_t)c.sess->stride +
 								 (size_t)px * (size_t)pixels_conv_src_bpp(c.sess->fmt.conv);
-			pixels_copy(dst, stride, src, c.sess->stride, pw, ph,
-						c.sess->fmt.conv, false);
-			*out_w = pw;
-			*out_h = ph;
-			if (out_format)
-				*out_format = pixels_resolved_format(c.sess->fmt.format, c.sess->fmt.conv);
-			rc = 0;
+			rc = pixels_copy_out(dst, "ext-image-copy", src, c.sess->stride, pw, ph,
+								 c.sess->fmt.format, c.sess->fmt.conv, false);
 		}
 	}
 

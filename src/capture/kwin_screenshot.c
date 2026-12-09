@@ -240,9 +240,7 @@ static void warn_rotation_once(int32_t transform) {
 			 transform);
 }
 
-int grabit_kwin_capture_full(struct grabit_wl_state *s, struct grabit_output *o,
-							 bool overlay_cursor, struct image *out) {
-	(void)s;
+int grabit_kwin_capture_full(struct grabit_output *o, bool overlay_cursor, struct image *out) {
 	if (!o || !out) return -1;
 	if (o->dead || !o->name) return -1;
 	memset(out, 0, sizeof *out);

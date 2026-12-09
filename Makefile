@@ -200,6 +200,7 @@ GRABIT_SRCS := \
 	src/wl/registry.c \
 	src/capture/capture.c \
 	src/capture/pixels.c \
+	src/capture/pixels_shm.c \
 	src/capture/wlr_screencopy.c \
 	src/capture/ext_image_copy.c \
 	src/capture/ext_session.c \

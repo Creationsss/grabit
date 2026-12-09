@@ -119,13 +119,13 @@ int capture_output_full(struct grabit_wl_state *s, struct grabit_output *o,
 	int rc;
 	switch (resolve_backend(s)) {
 	case CAP_WLR:
-		rc = grabit_wlr_capture_full(s, o, overlay_cursor, out);
+		rc = grabit_wlr_capture_many(s, &o, 1, overlay_cursor, out);
 		break;
 	case CAP_EXT:
 		rc = grabit_ext_capture_full(s, o, overlay_cursor, out);
 		break;
 	case CAP_KWIN:
-		rc = grabit_kwin_capture_full(s, o, overlay_cursor, out);
+		rc = grabit_kwin_capture_full(o, overlay_cursor, out);
 		break;
 	default:
 		return -1;
@@ -151,21 +151,15 @@ int capture_outputs_full(struct grabit_wl_state *s, struct grabit_output *const 
 
 int capture_output_region_into(struct grabit_wl_state *s, struct grabit_output *o,
 							   int32_t x, int32_t y, int32_t w, int32_t h,
-							   bool overlay_cursor,
-							   void *dst, size_t dst_size, int32_t dst_stride,
-							   int32_t *out_w, int32_t *out_h,
-							   uint32_t *out_format,
+							   bool overlay_cursor, struct capture_dst *dst,
 							   struct pixels_pool *cache) {
-	if (!s) return -1;
+	if (!s || !o || o->dead || !o->wl_output || !dst->data) return -1;
+	if (w <= 0 || h <= 0 || dst->size == 0 || dst->stride < 0) return -1;
 	switch (resolve_backend(s)) {
 	case CAP_WLR:
-		return grabit_wlr_capture_region(s, o, x, y, w, h, overlay_cursor,
-										 dst, dst_size, dst_stride, out_w, out_h,
-										 out_format, cache);
+		return grabit_wlr_capture_region(s, o, x, y, w, h, overlay_cursor, dst, cache);
 	case CAP_EXT:
-		return grabit_ext_capture_region(s, o, x, y, w, h, overlay_cursor,
-										 dst, dst_size, dst_stride, out_w, out_h,
-										 out_format, cache);
+		return grabit_ext_capture_region(s, o, x, y, w, h, overlay_cursor, dst, cache);
 	default:
 		return -1;
 	}

@@ -59,6 +59,10 @@ static int edit_in_window(struct grabit_wl_state *s, struct config *cfg,
 	return rc;
 }
 
+static double px_ratio(int32_t px, int32_t logical) {
+	return logical > 0 ? (double)px / (double)logical : 1.0;
+}
+
 int grabit_freeze_capture(struct grabit_wl_state *s, struct config *cfg,
 						  const struct freeze_dest *dest, char **out_path,
 						  const struct grabit_save_opts *save_opts,
@@ -152,14 +156,8 @@ int grabit_freeze_capture(struct grabit_wl_state *s, struct config *cfg,
 	for (size_t i = 0; i < s->n_outputs; i++) {
 		struct grabit_output *o = s->outputs[i];
 		if (!grabit_output_overlaps(o, r)) continue;
-		if (o->logical_width > 0) {
-			double sxr = (double)frozen[i].width / (double)o->logical_width;
-			if (sxr > max_ratio) max_ratio = sxr;
-		}
-		if (o->logical_height > 0) {
-			double syr = (double)frozen[i].height / (double)o->logical_height;
-			if (syr > max_ratio) max_ratio = syr;
-		}
+		max_ratio = fmax(max_ratio, px_ratio(frozen[i].width, o->logical_width));
+		max_ratio = fmax(max_ratio, px_ratio(frozen[i].height, o->logical_height));
 	}
 
 	int32_t dst_w = (int32_t)lround(r.w * max_ratio);
@@ -177,12 +175,8 @@ int grabit_freeze_capture(struct grabit_wl_state *s, struct config *cfg,
 		int32_t ix0, iy0, iw, ih;
 		if (!grabit_output_rect_intersect(o, &r, &ix0, &iy0, &iw, &ih)) continue;
 
-		double sxr = o->logical_width > 0
-						 ? (double)frozen[i].width / (double)o->logical_width
-						 : 1.0;
-		double syr = o->logical_height > 0
-						 ? (double)frozen[i].height / (double)o->logical_height
-						 : 1.0;
+		double sxr = px_ratio(frozen[i].width, o->logical_width);
+		double syr = px_ratio(frozen[i].height, o->logical_height);
 
 		struct png_slice *sl = &slices[n_slices++];
 		sl->src = &frozen[i];

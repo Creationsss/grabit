@@ -2,6 +2,7 @@
 // Copyright (C) 2026 creations
 
 #include "capture/pixels.h"
+#include "capture/png_hdr.h"
 #include "capture/save.h"
 
 #include "log.h"
@@ -22,21 +23,11 @@ static bool gpng_all_opaque(const unsigned char *data, int w, int h, int stride)
 	return true;
 }
 
-int grabit_save_png_surface(cairo_surface_t *surface, const char *path, int level) {
-	if (!path) return -1;
-	int w, h, stride;
-	const unsigned char *src;
-	if (grabit_surface_pixels(surface, "png", &w, &h, &stride, &src) != 0) return -1;
-
-	volatile int lvl = level < 0 ? 0 : (level > 9 ? 9 : level);
-
-	bool opaque = gpng_all_opaque(src, w, h, stride);
-	int channels = opaque ? 3 : 4;
-
+int gpng_write(const char *path, const struct gpng_job *j) {
 	FILE *f = grabit_open_write("png", path);
 	if (!f) return -1;
 
-	unsigned char *row = malloc((size_t)w * (size_t)channels);
+	unsigned char *row = malloc(j->row_bytes);
 	if (!row) {
 		log_error("png: oom");
 		fclose(f);
@@ -62,19 +53,16 @@ int grabit_save_png_surface(cairo_surface_t *surface, const char *path, int leve
 	}
 
 	png_init_io(png, f);
-	png_set_compression_level(png, lvl);
-	png_set_filter(png, 0, lvl >= 6 ? PNG_ALL_FILTERS : PNG_FILTER_UP);
-	png_set_IHDR(png, info, (png_uint_32)w, (png_uint_32)h, 8,
-				 opaque ? PNG_COLOR_TYPE_RGB : PNG_COLOR_TYPE_RGB_ALPHA,
+	png_set_compression_level(png, j->level);
+	png_set_filter(png, 0, j->filter);
+	png_set_IHDR(png, info, (png_uint_32)j->w, (png_uint_32)j->h, j->depth, j->color,
 				 PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+	if (j->info) j->info(png, info, j->ctx);
 	png_write_info(png, info);
+	if (j->depth == 16) png_set_swap(png);
 
-	for (int y = 0; y < h; y++) {
-		const uint32_t *line = (const uint32_t *)(src + (size_t)y * (size_t)stride);
-		if (opaque)
-			pixels_pack_rgb_row(row, line, w);
-		else
-			pixels_unpremul_rgba_row(row, line, w);
+	for (int y = 0; y < j->h; y++) {
+		j->row(row, y, j->ctx);
 		png_write_row(png, row);
 	}
 
@@ -83,6 +71,43 @@ int grabit_save_png_surface(cairo_surface_t *surface, const char *path, int leve
 	free(row);
 
 	return grabit_close_write(f, "png", path);
+}
+
+struct png8_ctx {
+	const unsigned char *src;
+	int w, stride;
+	bool opaque;
+};
+
+static void png8_row(void *dst, int y, const void *ctx) {
+	const struct png8_ctx *c = ctx;
+	const uint32_t *line = (const uint32_t *)(c->src + (size_t)y * (size_t)c->stride);
+	if (c->opaque)
+		pixels_pack_rgb_row(dst, line, c->w);
+	else
+		pixels_unpremul_rgba_row(dst, line, c->w);
+}
+
+int grabit_save_png_surface(cairo_surface_t *surface, const char *path, int level) {
+	if (!path) return -1;
+	int w, h, stride;
+	const unsigned char *src;
+	if (grabit_surface_pixels(surface, "png", &w, &h, &stride, &src) != 0) return -1;
+
+	int lvl = level < 0 ? 0 : (level > 9 ? 9 : level);
+	struct png8_ctx c = {src, w, stride, gpng_all_opaque(src, w, h, stride)};
+	struct gpng_job j = {
+		.w = w,
+		.h = h,
+		.depth = 8,
+		.color = c.opaque ? PNG_COLOR_TYPE_RGB : PNG_COLOR_TYPE_RGB_ALPHA,
+		.level = lvl,
+		.filter = lvl >= 6 ? PNG_ALL_FILTERS : PNG_FILTER_UP,
+		.row_bytes = (size_t)w * (c.opaque ? 3 : 4),
+		.row = png8_row,
+		.ctx = &c,
+	};
+	return gpng_write(path, &j);
 }
 
 cairo_surface_t *grabit_load_png_surface(const char *path, const char *tag) {

@@ -5,17 +5,13 @@
 
 #include "capture/capture.h"
 #include "capture/pixels.h"
-#include "capture/save.h"
 #include "log.h"
 #include "util/util.h"
 #include "wl/color.h"
 
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 #include <png.h>
-#include <setjmp.h>
 
 #define CICP_MATRIX_IDENTITY 0
 #define HDR_MAX_PNG_LEVEL 6
@@ -24,8 +20,20 @@ static uint16_t up10(uint32_t v) {
 	return (uint16_t)((v << 6) | (v >> 4));
 }
 
-static void pack_row(uint16_t *dst, const uint32_t *line, int w, bool swap_rb) {
-	for (int x = 0; x < w; x++) {
+struct hdr_ctx {
+	const struct image *img;
+	int32_t x, y, w;
+	bool swap_rb;
+};
+
+static void pack_row(void *out, int row_y, const void *ctx) {
+	const struct hdr_ctx *h = ctx;
+	uint16_t *dst = out;
+	const unsigned char *src = h->img->bytes;
+	const uint32_t *line = (const uint32_t *)(src + (size_t)(h->y + row_y) * (size_t)h->img->stride);
+	line += h->x;
+	bool swap_rb = h->swap_rb;
+	for (int x = 0; x < h->w; x++) {
 		uint32_t p = line[x];
 		uint32_t a = (p >> 20) & 0x3ffu;
 		uint32_t b = (p >> 10) & 0x3ffu;
@@ -42,8 +50,8 @@ static double xy(int32_t v) {
 }
 #endif
 
-static void apply_metadata(png_structp png, png_infop info,
-						   const struct image *img) {
+static void apply_metadata(png_structp png, png_infop info, const void *ctx) {
+	const struct image *img = ((const struct hdr_ctx *)ctx)->img;
 	if (!img->have_color) return;
 	const struct grabit_colorimetry *c = &img->color;
 #ifndef HAVE_PNG_HDR
@@ -87,60 +95,23 @@ int grabit_save_png_hdr(const struct image *img, int32_t x, int32_t y,
 		return -1;
 	}
 
-	volatile int lvl = level < 0 ? 0 : (level > HDR_MAX_PNG_LEVEL ? HDR_MAX_PNG_LEVEL : level);
+	int lvl = level < 0 ? 0 : (level > HDR_MAX_PNG_LEVEL ? HDR_MAX_PNG_LEVEL : level);
 	if (level > HDR_MAX_PNG_LEVEL)
 		log_debug("png: capping level %d to %d for 16-bit output", level,
 				  HDR_MAX_PNG_LEVEL);
 
-	FILE *f = grabit_open_write("png", path);
-	if (!f) return -1;
-
-	uint16_t *row = malloc((size_t)w * 3 * sizeof *row);
-	if (!row) {
-		log_error("png: oom");
-		fclose(f);
-		return -1;
-	}
-
-	png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
-	png_infop info = png ? png_create_info_struct(png) : NULL;
-	if (!png || !info) {
-		log_error("png: libpng init failed");
-		if (png) png_destroy_write_struct(&png, info ? &info : NULL);
-		free(row);
-		fclose(f);
-		return -1;
-	}
-
-	if (setjmp(png_jmpbuf(png))) {
-		log_error("png: libpng error writing %s", path);
-		png_destroy_write_struct(&png, &info);
-		free(row);
-		fclose(f);
-		return -1;
-	}
-
-	png_init_io(png, f);
-	png_set_compression_level(png, lvl);
-	png_set_filter(png, 0, PNG_FILTER_NONE);
-	png_set_IHDR(png, info, (png_uint_32)w, (png_uint_32)h, 16,
-				 PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE,
-				 PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
-	apply_metadata(png, info, img);
-	png_write_info(png, info);
-	png_set_swap(png);
-
-	const unsigned char *src = img->bytes;
-	for (int32_t row_y = 0; row_y < h; row_y++) {
-		const uint32_t *line =
-			(const uint32_t *)(src + (size_t)(y + row_y) * (size_t)img->stride);
-		pack_row(row, line + x, w, swap_rb);
-		png_write_row(png, (png_bytep)row);
-	}
-
-	png_write_end(png, NULL);
-	png_destroy_write_struct(&png, &info);
-	free(row);
-
-	return grabit_close_write(f, "png", path);
+	struct hdr_ctx c = {img, x, y, w, swap_rb};
+	struct gpng_job j = {
+		.w = w,
+		.h = h,
+		.depth = 16,
+		.color = PNG_COLOR_TYPE_RGB,
+		.level = lvl,
+		.filter = PNG_FILTER_NONE,
+		.row_bytes = (size_t)w * 3 * sizeof(uint16_t),
+		.info = apply_metadata,
+		.row = pack_row,
+		.ctx = &c,
+	};
+	return gpng_write(path, &j);
 }

@@ -30,11 +30,8 @@ int capture_preview_surface(cairo_surface_t *src, int target_w,
 	int dst_w = img_w + 2 * border;
 	int dst_h = img_h + 2 * border;
 
-	cairo_surface_t *dst = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dst_w, dst_h);
-	if (cairo_surface_status(dst) != CAIRO_STATUS_SUCCESS) {
-		cairo_surface_destroy(dst);
-		return -1;
-	}
+	cairo_surface_t *dst = grabit_cairo_image_new(CAIRO_FORMAT_ARGB32, dst_w, dst_h);
+	if (!dst) return -1;
 	cairo_t *cr = cairo_create(dst);
 	grabit_ui_card_bg(cr);
 	cairo_paint(cr);

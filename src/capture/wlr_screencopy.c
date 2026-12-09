@@ -56,7 +56,7 @@ static void sc_buffer(void *data, struct zwlr_screencopy_frame_v1 *f,
 		c->status = -1;
 		return;
 	}
-	if (h > 0 && stride > SIZE_MAX / (size_t)h) {
+	if (stride > SIZE_MAX / (size_t)h) {
 		log_error("wlr-screencopy: %ux%u stride=%u overflows", w, h, stride);
 		c->status = -1;
 		return;
@@ -139,11 +139,6 @@ static void cleanup_state(struct sc_state *c) {
 	pixels_shm_buf_destroy(&c->buf);
 }
 
-int grabit_wlr_capture_full(struct grabit_wl_state *s, struct grabit_output *o,
-							bool overlay_cursor, struct image *out) {
-	return grabit_wlr_capture_many(s, &o, 1, overlay_cursor, out);
-}
-
 int grabit_wlr_capture_many(struct grabit_wl_state *s, struct grabit_output *const *outs,
 							size_t n, bool overlay_cursor, struct image *out) {
 	if (!s || !s->screencopy_manager || !outs || !out || n == 0) return -1;
@@ -208,16 +203,8 @@ int grabit_wlr_capture_many(struct grabit_wl_state *s, struct grabit_output *con
 }
 
 int grabit_wlr_capture_region(struct grabit_wl_state *s, struct grabit_output *o,
-							  int32_t x, int32_t y, int32_t w, int32_t h,
-							  bool overlay_cursor,
-							  void *dst, size_t dst_size, int32_t dst_stride,
-							  int32_t *out_w, int32_t *out_h,
-							  uint32_t *out_format,
-							  struct pixels_pool *cache) {
-	if (!s || !s->screencopy_manager || !o || !dst || !out_w || !out_h) return -1;
-	if (w <= 0 || h <= 0 || dst_size == 0 || dst_stride < 0) return -1;
-	if (o->dead || !o->wl_output) return -1;
-
+							  int32_t x, int32_t y, int32_t w, int32_t h, bool overlay_cursor,
+							  struct capture_dst *dst, struct pixels_pool *cache) {
 	struct sc_state c = {.wls = s, .pool = cache};
 	c.frame = zwlr_screencopy_manager_v1_capture_output_region(
 		s->screencopy_manager, overlay_cursor ? 1 : 0, o->wl_output, x, y, w, h);
@@ -228,22 +215,9 @@ int grabit_wlr_capture_region(struct grabit_wl_state *s, struct grabit_output *o
 	zwlr_screencopy_frame_v1_add_listener(c.frame, &sc_listener, &c);
 
 	int rc = -1;
-	if (pixels_wl_wait(s->display, &c.status) == 0 && c.buf.map) {
-		int32_t stride = dst_stride > 0 ? dst_stride : c.width * 4;
-		if (c.width * 4 > stride || (size_t)stride * (size_t)c.height > dst_size) {
-			log_error("capture: frame %dx%d does not fit dst (stride=%d size=%zu)",
-					  c.width, c.height, stride, dst_size);
-		} else {
-			pixels_copy(dst, stride, c.buf.map, c.stride,
-						c.width, c.height, c.fmt.conv, c.y_invert);
-			*out_w = c.width;
-			*out_h = c.height;
-			if (out_format)
-				*out_format = pixels_resolved_format(c.fmt.format, c.fmt.conv);
-			rc = 0;
-		}
-	}
-
+	if (pixels_wl_wait(s->display, &c.status) == 0 && c.buf.map)
+		rc = pixels_copy_out(dst, "capture", c.buf.map, c.stride, c.width, c.height,
+							 c.fmt.format, c.fmt.conv, c.y_invert);
 	cleanup_state(&c);
 	return rc;
 }

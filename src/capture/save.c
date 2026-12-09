@@ -54,17 +54,14 @@ cairo_surface_t *grabit_load_image_surface(const char *path, const char *tag) {
 }
 
 int grabit_format_from_name(const char *name, enum grabit_image_format *out) {
+	static const struct {
+		const char *name;
+		enum grabit_image_format f;
+	} NAMES[] = {{"png", GRABIT_FMT_PNG}, {"jpeg", GRABIT_FMT_JPEG}, {"jpg", GRABIT_FMT_JPEG}, {"webp", GRABIT_FMT_WEBP}};
 	if (!name || !out) return -1;
-	if (strcmp(name, "png") == 0) {
-		*out = GRABIT_FMT_PNG;
-		return 0;
-	}
-	if (strcmp(name, "jpeg") == 0 || strcmp(name, "jpg") == 0) {
-		*out = GRABIT_FMT_JPEG;
-		return 0;
-	}
-	if (strcmp(name, "webp") == 0) {
-		*out = GRABIT_FMT_WEBP;
+	for (size_t i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
+		if (strcmp(name, NAMES[i].name) != 0) continue;
+		*out = NAMES[i].f;
 		return 0;
 	}
 	return -1;
@@ -200,6 +197,14 @@ static bool hdr_usable(const struct png_slice *slices, size_t n,
 	return sl->dst_w == sl->src_w && sl->dst_h == sl->src_h;
 }
 
+static bool composite_size_ok(int32_t dst_w, int32_t dst_h,
+							  const struct png_slice *slices, size_t n) {
+	if (dst_w <= 0 || dst_h <= 0 || n == 0 || !slices) return false;
+	if (dst_w <= GRABIT_MAX_PIXEL_SIDE && dst_h <= GRABIT_MAX_PIXEL_SIDE) return true;
+	log_error("save: %dx%d exceeds %d-px side cap", dst_w, dst_h, GRABIT_MAX_PIXEL_SIDE);
+	return false;
+}
+
 bool grabit_save_hdr_possible(const struct grabit_save_opts *o) {
 	return o->hdr && o->format == GRABIT_FMT_PNG && !o->preview_path &&
 		   o->corner_radius <= 0;
@@ -211,22 +216,14 @@ int grabit_save_composite_annotated(int32_t dst_w, int32_t dst_h,
 									const struct annotation_list *annos,
 									const struct grabit_save_opts *opts,
 									const char *path) {
-	if (!path || !opts || dst_w <= 0 || dst_h <= 0 || n == 0 || !slices) return -1;
-	if (dst_w > GRABIT_MAX_PIXEL_SIDE || dst_h > GRABIT_MAX_PIXEL_SIDE) {
-		log_error("save: %dx%d exceeds %d-px side cap",
-				  dst_w, dst_h, GRABIT_MAX_PIXEL_SIDE);
-		return -1;
-	}
+	if (!path || !opts || !composite_size_ok(dst_w, dst_h, slices, n)) return -1;
 
 	if (hdr_usable(slices, n, opts, annos))
 		return grabit_save_png_hdr(slices[0].src, slices[0].src_x, slices[0].src_y,
 								   slices[0].src_w, slices[0].src_h, path,
 								   opts->png_level);
 
-	for (size_t i = 0; i < n; i++)
-		pixels_to_8bit((struct image *)slices[i].src);
-
-	cairo_surface_t *dst = build_composite_surface(dst_w, dst_h, slices, n);
+	cairo_surface_t *dst = grabit_composite_surface(dst_w, dst_h, slices, n);
 	if (!dst) return -1;
 
 	if (annos && region && scale > 0) {
@@ -249,12 +246,7 @@ int grabit_save_composite_annotated(int32_t dst_w, int32_t dst_h,
 
 cairo_surface_t *grabit_composite_surface(int32_t dst_w, int32_t dst_h,
 										  const struct png_slice *slices, size_t n) {
-	if (dst_w <= 0 || dst_h <= 0 || n == 0 || !slices) return NULL;
-	if (dst_w > GRABIT_MAX_PIXEL_SIDE || dst_h > GRABIT_MAX_PIXEL_SIDE) {
-		log_error("save: %dx%d exceeds %d-px side cap",
-				  dst_w, dst_h, GRABIT_MAX_PIXEL_SIDE);
-		return NULL;
-	}
+	if (!composite_size_ok(dst_w, dst_h, slices, n)) return NULL;
 	for (size_t i = 0; i < n; i++)
 		pixels_to_8bit((struct image *)slices[i].src);
 	return build_composite_surface(dst_w, dst_h, slices, n);
@@ -277,10 +269,9 @@ int grabit_save_cropped_annotated(cairo_surface_t *base, const struct rect *area
 		log_error("save: empty crop");
 		return -1;
 	}
-	cairo_surface_t *dst = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
-	if (cairo_surface_status(dst) != CAIRO_STATUS_SUCCESS) {
+	cairo_surface_t *dst = grabit_cairo_image_new(CAIRO_FORMAT_ARGB32, w, h);
+	if (!dst) {
 		log_error("save: %dx%d surface failed", w, h);
-		cairo_surface_destroy(dst);
 		return -1;
 	}
 	cairo_t *cr = cairo_create(dst);

@@ -8,50 +8,45 @@
 #include "log.h"
 #include "util/util.h"
 
-#include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
-#include <unistd.h>
 
 #include <wayland-client.h>
 
+#define PIX_NONE (-1)
+
+static const struct {
+	uint32_t fmt;
+	const char *name;
+	int conv;
+} FORMATS[] = {
+	{WL_SHM_FORMAT_ARGB8888, "ARGB8888", PIX_COPY},
+	{WL_SHM_FORMAT_XRGB8888, "XRGB8888", PIX_COPY},
+	{WL_SHM_FORMAT_ABGR8888, "ABGR8888", PIX_SWAP_RB},
+	{WL_SHM_FORMAT_XBGR8888, "XBGR8888", PIX_SWAP_RB},
+	{WL_SHM_FORMAT_RGBA8888, "RGBA8888", PIX_NONE},
+	{WL_SHM_FORMAT_RGBX8888, "RGBX8888", PIX_NONE},
+	{WL_SHM_FORMAT_BGRA8888, "BGRA8888", PIX_NONE},
+	{WL_SHM_FORMAT_BGRX8888, "BGRX8888", PIX_NONE},
+	{WL_SHM_FORMAT_RGB565, "RGB565", PIX_NONE},
+	{WL_SHM_FORMAT_BGR888, "BGR888", PIX_BGR24},
+	{WL_SHM_FORMAT_RGB888, "RGB888", PIX_RGB24},
+	{WL_SHM_FORMAT_XRGB2101010, "XRGB2101010", PIX_RGB30},
+	{WL_SHM_FORMAT_ARGB2101010, "ARGB2101010", PIX_RGB30},
+	{WL_SHM_FORMAT_XBGR2101010, "XBGR2101010", PIX_BGR30},
+	{WL_SHM_FORMAT_ABGR2101010, "ABGR2101010", PIX_BGR30},
+};
+
+static int format_index(uint32_t f) {
+	for (size_t i = 0; i < sizeof FORMATS / sizeof FORMATS[0]; i++)
+		if (FORMATS[i].fmt == f) return (int)i;
+	return -1;
+}
+
 const char *pixels_shm_format_name(uint32_t f) {
-	switch (f) {
-	case WL_SHM_FORMAT_ARGB8888:
-		return "ARGB8888";
-	case WL_SHM_FORMAT_XRGB8888:
-		return "XRGB8888";
-	case WL_SHM_FORMAT_ABGR8888:
-		return "ABGR8888";
-	case WL_SHM_FORMAT_XBGR8888:
-		return "XBGR8888";
-	case WL_SHM_FORMAT_RGBA8888:
-		return "RGBA8888";
-	case WL_SHM_FORMAT_RGBX8888:
-		return "RGBX8888";
-	case WL_SHM_FORMAT_BGRA8888:
-		return "BGRA8888";
-	case WL_SHM_FORMAT_BGRX8888:
-		return "BGRX8888";
-	case WL_SHM_FORMAT_RGB565:
-		return "RGB565";
-	case WL_SHM_FORMAT_BGR888:
-		return "BGR888";
-	case WL_SHM_FORMAT_RGB888:
-		return "RGB888";
-	case WL_SHM_FORMAT_XRGB2101010:
-		return "XRGB2101010";
-	case WL_SHM_FORMAT_ARGB2101010:
-		return "ARGB2101010";
-	case WL_SHM_FORMAT_XBGR2101010:
-		return "XBGR2101010";
-	case WL_SHM_FORMAT_ABGR2101010:
-		return "ABGR2101010";
-	default:
-		return NULL;
-	}
+	int i = format_index(f);
+	return i < 0 ? NULL : FORMATS[i].name;
 }
 
 int pixels_conv_src_bpp(enum pixels_conv conv) {
@@ -59,32 +54,10 @@ int pixels_conv_src_bpp(enum pixels_conv conv) {
 }
 
 bool pixels_accept_format(uint32_t fmt, enum pixels_conv *out_conv) {
-	switch (fmt) {
-	case WL_SHM_FORMAT_XRGB8888:
-	case WL_SHM_FORMAT_ARGB8888:
-		*out_conv = PIX_COPY;
-		return true;
-	case WL_SHM_FORMAT_XBGR8888:
-	case WL_SHM_FORMAT_ABGR8888:
-		*out_conv = PIX_SWAP_RB;
-		return true;
-	case WL_SHM_FORMAT_BGR888:
-		*out_conv = PIX_BGR24;
-		return true;
-	case WL_SHM_FORMAT_RGB888:
-		*out_conv = PIX_RGB24;
-		return true;
-	case WL_SHM_FORMAT_XRGB2101010:
-	case WL_SHM_FORMAT_ARGB2101010:
-		*out_conv = PIX_RGB30;
-		return true;
-	case WL_SHM_FORMAT_XBGR2101010:
-	case WL_SHM_FORMAT_ABGR2101010:
-		*out_conv = PIX_BGR30;
-		return true;
-	default:
-		return false;
-	}
+	int i = format_index(fmt);
+	if (i < 0 || FORMATS[i].conv == PIX_NONE) return false;
+	*out_conv = (enum pixels_conv)FORMATS[i].conv;
+	return true;
 }
 
 enum pixels_conv pixels_defer_10bit(enum pixels_conv conv) {
@@ -107,21 +80,7 @@ uint32_t pixels_resolved_format(uint32_t fmt, enum pixels_conv conv) {
 	return fmt;
 }
 
-static int conv_rank(enum pixels_conv conv) {
-	switch (conv) {
-	case PIX_COPY:
-		return 0;
-	case PIX_SWAP_RB:
-		return 1;
-	case PIX_BGR24:
-	case PIX_RGB24:
-		return 2;
-	case PIX_RGB30:
-	case PIX_BGR30:
-		return 3;
-	}
-	return 4;
-}
+static const int CONV_RANK[] = {0, 1, 2, 2, 3, 3};
 
 void pixels_fmt_offer(struct pixels_fmt_pick *p, uint32_t fmt) {
 	if (p->n < sizeof p->advertised / sizeof p->advertised[0]) {
@@ -129,7 +88,7 @@ void pixels_fmt_offer(struct pixels_fmt_pick *p, uint32_t fmt) {
 	}
 	enum pixels_conv conv = PIX_COPY;
 	if (!pixels_accept_format(fmt, &conv)) return;
-	if (p->chosen && conv_rank(conv) >= conv_rank(p->conv)) return;
+	if (p->chosen && CONV_RANK[conv] >= CONV_RANK[p->conv]) return;
 	p->format = fmt;
 	p->conv = conv;
 	p->chosen = true;
@@ -234,6 +193,22 @@ int pixels_image_from_buf(struct image *out, const void *map, size_t map_size,
 	return 0;
 }
 
+int pixels_copy_out(struct capture_dst *dst, const char *tag, const void *src,
+					int32_t src_stride, int32_t w, int32_t h, uint32_t fmt,
+					enum pixels_conv conv, bool y_invert) {
+	int32_t stride = dst->stride > 0 ? dst->stride : w * 4;
+	if (w * 4 > stride || (size_t)stride * (size_t)h > dst->size) {
+		log_error("%s: frame %dx%d does not fit dst (stride=%d size=%zu)",
+				  tag, w, h, stride, dst->size);
+		return -1;
+	}
+	pixels_copy(dst->data, stride, src, src_stride, w, h, conv, y_invert);
+	dst->w = w;
+	dst->h = h;
+	dst->format = pixels_resolved_format(fmt, conv);
+	return 0;
+}
+
 void pixels_log_advertised(const char *backend,
 						   const uint32_t *advertised, size_t n) {
 	char saw[512];
@@ -249,99 +224,6 @@ void pixels_log_advertised(const char *backend,
 			  "XRGB8888/ARGB8888/XBGR8888/ABGR8888/BGR888/RGB888/"
 			  "X-ARGB2101010/X-ABGR2101010, saw %s)",
 			  backend, off ? saw : "none");
-}
-
-static int pixels_shm_buf_alloc(struct wl_shm *shm, const char *tag,
-								int32_t w, int32_t h, int32_t stride, uint32_t format,
-								struct pixels_shm_buf *out) {
-	memset(out, 0, sizeof *out);
-	if (w <= 0 || h <= 0 || stride <= 0) return -1;
-	size_t size = (size_t)stride * (size_t)h;
-
-	int fd = grabit_shm_anon(tag, size);
-	if (fd < 0) return -1;
-
-	out->map = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (out->map == MAP_FAILED) {
-		log_error("mmap(%zu): %s", size, strerror(errno));
-		close(fd);
-		out->map = NULL;
-		return -1;
-	}
-	out->map_size = size;
-
-	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, (int32_t)size);
-	out->buffer = wl_shm_pool_create_buffer(pool, 0, w, h, stride, format);
-	wl_shm_pool_destroy(pool);
-	close(fd);
-	if (!out->buffer) {
-		munmap(out->map, size);
-		out->map = NULL;
-		return -1;
-	}
-	return 0;
-}
-
-void pixels_shm_buf_destroy(struct pixels_shm_buf *b) {
-	if (!b || b->external) {
-		if (b) memset(b, 0, sizeof *b);
-		return;
-	}
-	if (b->buffer) wl_buffer_destroy(b->buffer);
-	if (b->map) munmap(b->map, b->map_size);
-	memset(b, 0, sizeof *b);
-}
-
-void pixels_pool_destroy(struct pixels_pool *p) {
-	if (!p) return;
-	if (p->backend_priv && p->backend_priv_destroy)
-		p->backend_priv_destroy(p->backend_priv);
-	if (p->buffer) wl_buffer_destroy(p->buffer);
-	if (p->map) munmap(p->map, p->map_size);
-	memset(p, 0, sizeof *p);
-}
-
-int pixels_pool_acquire(struct wl_shm *shm, const char *tag,
-						struct pixels_pool *pool,
-						int32_t w, int32_t h, int32_t stride, uint32_t format,
-						struct pixels_shm_buf *out) {
-	memset(out, 0, sizeof *out);
-
-	if (pool && pool->buffer &&
-		pool->width == w && pool->height == h &&
-		pool->stride == stride && pool->format == format) {
-		out->buffer = pool->buffer;
-		out->map = pool->map;
-		out->map_size = pool->map_size;
-		out->external = true;
-		return 0;
-	}
-
-	if (pixels_shm_buf_alloc(shm, tag, w, h, stride, format, out) != 0) return -1;
-
-	if (pool) {
-		if (pool->buffer) wl_buffer_destroy(pool->buffer);
-		if (pool->map) munmap(pool->map, pool->map_size);
-		pool->buffer = out->buffer;
-		pool->map = out->map;
-		pool->map_size = out->map_size;
-		pool->width = w;
-		pool->height = h;
-		pool->stride = stride;
-		pool->format = format;
-		out->external = true;
-	}
-	return 0;
-}
-
-int pixels_wl_wait(struct wl_display *dpy, const int *status) {
-	while (*status == 0) {
-		if (wl_display_dispatch(dpy) < 0) {
-			log_error("wl_display_dispatch: lost connection");
-			return -1;
-		}
-	}
-	return *status == 1 ? 0 : -1;
 }
 
 void pixels_pack_rgb_row(unsigned char *dst, const uint32_t *line, int w) {

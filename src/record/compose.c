@@ -102,13 +102,10 @@ int rec_layout_capture_direct_into(struct grabit_wl_state *s, const struct rec_l
 	const struct rec_slice *sl = &layout->slices[0];
 	if (sl->out->dead) return -1;
 	if (sl->cap_w != layout->dst_w || sl->cap_h != layout->dst_h) return -1;
-	int32_t got_w, got_h;
-	if (capture_output_region_into(s, sl->out,
-								   sl->src_x, sl->src_y, sl->src_w, sl->src_h,
-								   cursor, dst, (size_t)dst_stride * (size_t)dst_h,
-								   dst_stride, &got_w, &got_h,
-								   NULL, &layout->slice_caches[0]) != 0 ||
-		got_w != layout->dst_w || got_h != layout->dst_h)
+	struct capture_dst d = {dst, (size_t)dst_stride * (size_t)dst_h, dst_stride, 0, 0, 0};
+	if (capture_output_region_into(s, sl->out, sl->src_x, sl->src_y, sl->src_w, sl->src_h,
+								   cursor, &d, &layout->slice_caches[0]) != 0 ||
+		d.w != layout->dst_w || d.h != layout->dst_h)
 		return -1;
 	return 0;
 }
@@ -139,15 +136,13 @@ static bool draw_slice(struct grabit_wl_state *s, struct rec_layout *layout,
 	int32_t phys_h = swaps ? sl->cap_w : sl->cap_h;
 	size_t need = (size_t)sl->cap_w * (size_t)sl->cap_h * 4;
 	if (ensure_slice_scratch(layout, need) != 0) return false;
-	uint32_t fmt_raw;
-	int32_t buf_w, buf_h;
+	struct capture_dst d = {layout->slice_scratch, need, 0, 0, 0, 0};
 	if (capture_output_region_into(s, sl->out, sl->src_x, sl->src_y, sl->src_w, sl->src_h,
-								   cursor, layout->slice_scratch, need, 0,
-								   &buf_w, &buf_h, &fmt_raw,
-								   &layout->slice_caches[i]) != 0)
+								   cursor, &d, &layout->slice_caches[i]) != 0)
 		return false;
+	int32_t buf_w = d.w, buf_h = d.h;
 
-	cairo_format_t fmt = grabit_cairo_format_for_shm(fmt_raw);
+	cairo_format_t fmt = grabit_cairo_format_for_shm(d.format);
 	cairo_surface_t *src = grabit_cairo_image(layout->slice_scratch, fmt,
 											  buf_w, buf_h, buf_w * 4);
 	if (!src) return false;

@@ -17,14 +17,19 @@ static bool radius_is_auto(struct config *cfg) {
 	return !v || strcmp(v, "auto") == 0;
 }
 
-int region_window_radius(struct config *cfg, const struct rect *win) {
+static int region_window_radius(struct config *cfg, const struct rect *win) {
 	if (radius_is_auto(cfg)) return grabit_wm_window_radius(win);
 	return config_get_int_clamp(cfg, "region.window_radius", 0, 0, 100);
 }
 
 static bool borders_wanted(struct config *cfg) {
-	const char *v = config_get(cfg, "region.window_borders");
-	return v && strcmp(v, "true") == 0;
+	return config_get_bool(cfg, "region.window_borders", false);
+}
+
+static int region_window_border(struct config *cfg, const struct rect *win) {
+	if (!borders_wanted(cfg)) return 0;
+	int b = grabit_wm_window_border(win);
+	return b > 0 ? b : 0;
 }
 
 struct rect region_window_with_border(struct grabit_wl_state *s, struct config *cfg,
@@ -40,12 +45,6 @@ struct rect region_window_with_border(struct grabit_wl_state *s, struct config *
 		grown = rect_intersect(grown, mon);
 	}
 	return grown.w > 0 && grown.h > 0 ? grown : win;
-}
-
-int region_window_border(struct config *cfg, const struct rect *win) {
-	if (!borders_wanted(cfg)) return 0;
-	int b = grabit_wm_window_border(win);
-	return b > 0 ? b : 0;
 }
 
 int region_window_outer_radius(struct config *cfg, const struct rect *win) {

@@ -34,8 +34,7 @@ void notify_init(struct config *cfg, bool silent) {
 		g_show = false;
 		return;
 	}
-	const char *v = cfg ? config_get(cfg, "notifications") : NULL;
-	g_show = !v || strcmp(v, "true") == 0;
+	g_show = !cfg || config_get_bool(cfg, "notifications", true);
 }
 
 static const char *utf8_safe(const char *s, char *buf, size_t cap) {
@@ -48,8 +47,8 @@ static const char *utf8_safe(const char *s, char *buf, size_t cap) {
 	return buf;
 }
 
-static bool hint_basic(DBusMessageIter *hints, const char *key, int type,
-					   const char *sig, const void *val) {
+static bool hint_basic(DBusMessageIter *hints, const char *key, int type, const void *val) {
+	const char sig[2] = {(char)type, '\0'};
 	DBusMessageIter entry, var;
 	if (!dbus_message_iter_open_container(hints, DBUS_TYPE_DICT_ENTRY, NULL, &entry))
 		return false;
@@ -62,17 +61,8 @@ static bool hint_basic(DBusMessageIter *hints, const char *key, int type,
 }
 
 static unsigned char urgency_byte(const struct notify_opts *o) {
-	switch (o->urgency) {
-	case NOTIFY_LOW:
-		return 0;
-	case NOTIFY_NORMAL:
-		return 1;
-	case NOTIFY_CRITICAL:
-		return 2;
-	case NOTIFY_URGENCY_AUTO:
-		break;
-	}
-	return o->force ? 2 : 1;
+	if (o->urgency == NOTIFY_URGENCY_AUTO) return o->force ? 2 : 1;
+	return (unsigned char)(o->urgency - NOTIFY_LOW);
 }
 
 static bool pack_notify_args(DBusMessage *msg, const struct notify_opts *o) {
@@ -107,14 +97,14 @@ static bool pack_notify_args(DBusMessage *msg, const struct notify_opts *o) {
 
 	DBusMessageIter hints;
 	if (!dbus_message_iter_open_container(&args, DBUS_TYPE_ARRAY, "{sv}", &hints)) return false;
-	if (!hint_basic(&hints, "urgency", DBUS_TYPE_BYTE, "y", &urgency)) return false;
+	if (!hint_basic(&hints, "urgency", DBUS_TYPE_BYTE, &urgency)) return false;
 	const char *entry = APP_NAME;
-	if (!hint_basic(&hints, "desktop-entry", DBUS_TYPE_STRING, "s", &entry)) return false;
-	if (icon[0] && !hint_basic(&hints, "image-path", DBUS_TYPE_STRING, "s", &icon))
+	if (!hint_basic(&hints, "desktop-entry", DBUS_TYPE_STRING, &entry)) return false;
+	if (icon[0] && !hint_basic(&hints, "image-path", DBUS_TYPE_STRING, &icon))
 		return false;
 	if (o->transient) {
 		dbus_bool_t yes = TRUE;
-		if (!hint_basic(&hints, "transient", DBUS_TYPE_BOOLEAN, "b", &yes)) return false;
+		if (!hint_basic(&hints, "transient", DBUS_TYPE_BOOLEAN, &yes)) return false;
 	}
 	if (!dbus_message_iter_close_container(&args, &hints)) return false;
 

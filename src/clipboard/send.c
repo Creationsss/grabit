@@ -14,30 +14,30 @@
 #include <poll.h>
 #include <signal.h>
 #include <stdbool.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#define CLIP_WRITE_STALL_MS 10000
 #define CLIP_READY_TIMEOUT_MS 5000
 
-static clip_serve_fn clip_pick(const struct grabit_wl_state *s, const char **name) {
+struct clip_backend {
+	const char *name;
+	clip_serve_fn serve;
+	clip_recv_fn recv;
+};
+
+static const struct clip_backend *clip_pick(const struct grabit_wl_state *s) {
+	static const struct clip_backend EXT = {"ext-data-control", clip_ext_serve, clip_ext_recv};
+	static const struct clip_backend WLR = {"wlr-data-control", clip_wlr_serve, clip_wlr_recv};
 	const char *pref = getenv("GRABIT_CLIPBOARD_BACKEND");
-	if (!pref || !pref[0]) pref = "auto";
-	if (s->ext_data_control_manager && strcmp(pref, "wlr") != 0) {
-		if (name) *name = "ext-data-control";
-		return clip_ext_serve;
-	}
-	if (s->data_control_manager && strcmp(pref, "ext") != 0) {
-		if (name) *name = "wlr-data-control";
-		return clip_wlr_serve;
-	}
+	if (!pref) pref = "";
+	if (s->ext_data_control_manager && strcmp(pref, "wlr") != 0) return &EXT;
+	if (s->data_control_manager && strcmp(pref, "ext") != 0) return &WLR;
 	return NULL;
 }
 
-int clip_rank_mime(const char *mime) {
+static int clip_rank_mime(const char *mime) {
 	if (!mime) return 0;
 	if (strcmp(mime, "text/plain;charset=utf-8") == 0) return 4;
 	if (strcmp(mime, "text/plain") == 0) return 3;
@@ -76,28 +76,7 @@ void clip_write_all(int fd, const void *bytes, size_t size) {
 	int flags = fcntl(fd, F_GETFL, 0);
 	if (flags >= 0 && (flags & O_NONBLOCK)) fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
 
-	const uint8_t *p = bytes;
-	size_t left = size;
-	while (left > 0) {
-		ssize_t w = write(fd, p, left);
-		if (w < 0) {
-			if (errno == EINTR) continue;
-			if (errno == EAGAIN || errno == EWOULDBLOCK) {
-				struct pollfd pfd = {.fd = fd, .events = POLLOUT};
-				int pr = poll(&pfd, 1, CLIP_WRITE_STALL_MS);
-				if (pr < 0) {
-					if (errno == EINTR) continue;
-					break;
-				}
-				if (pr == 0) break;
-				continue;
-			}
-			break;
-		}
-		if (w == 0) break;
-		p += w;
-		left -= (size_t)w;
-	}
+	(void)grabit_write_all(fd, bytes, size);
 	close(fd);
 }
 
@@ -156,31 +135,20 @@ __attribute__((noreturn)) static void clip_child(const struct clip_payload *pay,
 		_exit(1);
 	}
 
-	int rc;
-	const char *name = NULL;
-	clip_serve_fn serve = clip_pick(&s, &name);
+	int rc = -1;
+	const struct clip_backend *b = clip_pick(&s);
 	if (!s.seat) {
 		log_debug("clipboard: no wl_seat available");
-		rc = -1;
-	} else if (!serve) {
+	} else if (!b) {
 		log_debug("clipboard: compositor lacks a usable data-control protocol");
-		rc = -1;
 	} else {
-		log_debug("clipboard: using %s backend", name);
-		rc = serve(&s, pay, &ready_fd);
+		log_debug("clipboard: using %s backend", b->name);
+		rc = b->serve(&s, pay, &ready_fd);
 	}
 
 	if (rc != 0) clip_signal_ready(&ready_fd, 0);
 	grabit_wl_finish(&s);
 	_exit(rc == 0 ? 0 : 1);
-}
-
-static clip_recv_fn clip_pick_recv(const struct grabit_wl_state *s) {
-	const char *pref = getenv("GRABIT_CLIPBOARD_BACKEND");
-	if (!pref || !pref[0]) pref = "auto";
-	if (s->ext_data_control_manager && strcmp(pref, "wlr") != 0) return clip_ext_recv;
-	if (s->data_control_manager && strcmp(pref, "ext") != 0) return clip_wlr_recv;
-	return NULL;
 }
 
 int clipboard_recv_text(char **out) {
@@ -189,13 +157,13 @@ int clipboard_recv_text(char **out) {
 		log_error("clipboard: cannot connect to wayland");
 		return -1;
 	}
-	clip_recv_fn recv = clip_pick_recv(&s);
-	if (!recv || !s.seat) {
+	const struct clip_backend *b = clip_pick(&s);
+	if (!b || !s.seat) {
 		log_error("clipboard: compositor lacks a usable data-control protocol");
 		grabit_wl_finish(&s);
 		return -1;
 	}
-	int rc = recv(&s, out);
+	int rc = b->recv(&s, out);
 	grabit_wl_finish(&s);
 	return rc;
 }
@@ -210,7 +178,7 @@ int clipboard_send_bytes(const void *bytes, size_t size,
 			log_error("clipboard: cannot connect to wayland");
 			return -1;
 		}
-		bool have_dc = clip_pick(&probe, NULL) != NULL;
+		bool have_dc = clip_pick(&probe) != NULL;
 		bool have_seat = probe.seat != NULL;
 		grabit_wl_finish(&probe);
 		if (!have_dc) {

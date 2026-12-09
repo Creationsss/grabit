@@ -182,7 +182,10 @@ GRABIT_SRCS := \
 	src/wm/wm.c \
 	src/wm/ipc.c \
 	src/wm/hyprland.c \
+	src/wm/hyprland_windows.c \
+	src/wm/hyprland_layers.c \
 	src/wm/niri.c \
+	src/wm/niri_windows.c \
 	src/wm/sway.c \
 	src/wm/umbriel.c \
 	src/wm/aqueous.c \

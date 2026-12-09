@@ -2,8 +2,6 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "wm/aqueous.h"
-
 #include "log.h"
 #include "util/json_path.h"
 #include "util/rect.h"
@@ -24,9 +22,8 @@ static const char *socket_path(void) {
 	return sock && sock[0] == '/' ? sock : NULL;
 }
 
-bool grabit_aqueous_present(void) {
-	const char *path = socket_path();
-	return gwm_sock_exists(path);
+static bool present(void) {
+	return gwm_sock_exists(socket_path());
 }
 
 static struct json_object *member(struct json_object *obj, const char *key,
@@ -41,16 +38,11 @@ static bool flag(struct json_object *obj, const char *key) {
 	return f && json_object_get_boolean(f);
 }
 
-static const char *str(struct json_object *obj, const char *key) {
-	struct json_object *f = member(obj, key, json_type_string);
-	return f ? json_object_get_string(f) : "";
-}
-
 static struct json_object *result_of(struct json_object *reply) {
 	if (flag(reply, "ok")) return member(reply, "result", json_type_object);
 	struct json_object *err = member(reply, "error", json_type_object);
-	log_debug("aqueous: %s: %s", err ? str(err, "code") : "?",
-			  err ? str(err, "message") : "malformed reply");
+	log_debug("aqueous: %s: %s", err ? gwm_json_str(err, "code") : "?",
+			  err ? gwm_json_str(err, "message") : "malformed reply");
 	return NULL;
 }
 
@@ -72,7 +64,7 @@ static struct json_object *fetch_entities(struct json_object **root_out) {
 	if (gwm_ipc_line(fd, "{\"ipc\":1,\"id\":\"1\",\"op\":\"hello\",\"params\":{}}\n",
 					 deadline, &hello) != 0)
 		goto out;
-	const char *session = str(result_of(hello), "session");
+	const char *session = gwm_json_str(result_of(hello), "session");
 	if (!session_valid(session)) goto out;
 	if (grabit_xasprintf(&req,
 						 "{\"ipc\":1,\"id\":\"2\",\"session\":\"%s\","
@@ -98,7 +90,7 @@ out:
 
 static bool is_kind(struct json_object *e, const char *kind) {
 	return e && json_object_get_type(e) == json_type_object &&
-		   strcmp(str(e, "kind"), kind) == 0;
+		   strcmp(gwm_json_str(e, "kind"), kind) == 0;
 }
 
 static struct json_object *find_entity(struct json_object *ents, const char *kind,
@@ -107,7 +99,7 @@ static struct json_object *find_entity(struct json_object *ents, const char *kin
 	size_t n = json_object_array_length(ents);
 	for (size_t i = 0; i < n; i++) {
 		struct json_object *e = json_object_array_get_idx(ents, i);
-		if (is_kind(e, kind) && strcmp(str(e, "id"), id) == 0) return e;
+		if (is_kind(e, kind) && strcmp(gwm_json_str(e, "id"), id) == 0) return e;
 	}
 	return NULL;
 }
@@ -139,24 +131,18 @@ static struct json_object *fetch_focused(struct json_object **root_out) {
 	return NULL;
 }
 
-static char *class_of(struct json_object *win) {
-	return grabit_json_get_string(win, str(win, "app_id")[0] ? "app_id" : "class");
+static const char *class_key(struct json_object *win) {
+	return gwm_json_str(win, "app_id")[0] ? "app_id" : "class";
 }
 
-int grabit_aqueous_active_window(char **class_out, char **title_out) {
-	if (class_out) *class_out = NULL;
-	if (title_out) *title_out = NULL;
-
+static int active_window(char **class_out, char **title_out) {
 	struct json_object *root = NULL;
 	struct json_object *win = fetch_focused(&root);
 	if (!win) return -1;
-	if (class_out) *class_out = class_of(win);
-	if (title_out) *title_out = grabit_json_get_string(win, "title");
-	json_object_put(root);
-	return 0;
+	return gwm_window_names(root, win, class_key(win), class_out, title_out);
 }
 
-int grabit_aqueous_active_window_rect(struct rect *out) {
+static int active_window_rect(struct rect *out) {
 	struct json_object *root = NULL;
 	struct json_object *win = fetch_focused(&root);
 	if (!win) return -1;
@@ -196,7 +182,7 @@ static void load_borders(void) {
 	json_object_put(root);
 }
 
-int grabit_aqueous_window_border(const struct rect *win) {
+static int window_border(const struct rect *win) {
 	load_borders();
 	for (size_t i = 0; i < g_n_borders; i++)
 		if (rect_equal(g_borders[i].r, *win)) return g_borders[i].border;
@@ -210,10 +196,7 @@ static int stack_rank(struct json_object *win) {
 	return flag(win, "floating") ? 2 : 1;
 }
 
-int grabit_aqueous_windows(struct wm_window **out, size_t *n_out) {
-	*out = NULL;
-	*n_out = 0;
-
+static int windows(struct wm_window **out, size_t *n_out) {
 	struct json_object *root = NULL;
 	struct json_object *ents = fetch_entities(&root);
 	if (!ents) return -1;
@@ -234,7 +217,7 @@ int grabit_aqueous_windows(struct wm_window **out, size_t *n_out) {
 				gwm_snap_ignored(e, "app_id") || gwm_snap_ignored(e, "class"))
 				continue;
 			if (!box_of(e, "geometry", &wins[k].r)) continue;
-			wins[k].window_class = class_of(e);
+			wins[k].window_class = grabit_json_get_string(e, class_key(e));
 			wins[k++].title = grabit_json_get_string(e, "title");
 		}
 	}
@@ -246,23 +229,33 @@ int grabit_aqueous_windows(struct wm_window **out, size_t *n_out) {
 
 static struct json_object *active_seat(struct json_object *ents) {
 	struct json_object *sess = find_entity(ents, "session", "session");
-	struct json_object *seat = find_entity(ents, "seat", str(sess, "default_seat"));
+	struct json_object *seat = find_entity(ents, "seat", gwm_json_str(sess, "default_seat"));
 	if (seat) return seat;
 	size_t n = json_object_array_length(ents);
 	for (size_t i = 0; i < n; i++) {
 		struct json_object *e = json_object_array_get_idx(ents, i);
-		if (is_kind(e, "seat") && str(e, "output")[0]) return e;
+		if (is_kind(e, "seat") && gwm_json_str(e, "output")[0]) return e;
 	}
 	return NULL;
 }
 
-char *grabit_aqueous_focused_output(void) {
+static char *focused_output(void) {
 	struct json_object *root = NULL;
 	struct json_object *ents = fetch_entities(&root);
 	if (!ents) return NULL;
 	struct json_object *seat = active_seat(ents);
-	struct json_object *out = find_entity(ents, "output", str(seat, "output"));
+	struct json_object *out = find_entity(ents, "output", gwm_json_str(seat, "output"));
 	char *name = out ? grabit_json_get_string(out, "name") : NULL;
 	json_object_put(root);
 	return name;
 }
+
+const struct wm_ops gwm_aqueous = {
+	.name = "aqueous",
+	.present = present,
+	.active_window = active_window,
+	.active_window_rect = active_window_rect,
+	.windows = windows,
+	.focused_output = focused_output,
+	.window_border = window_border,
+};

@@ -2,8 +2,6 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "wm/umbriel.h"
-
 #include "log.h"
 #include "util/json_path.h"
 #include "util/rect.h"
@@ -13,7 +11,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 #include <json-c/json.h>
 
@@ -28,7 +25,7 @@ static char *socket_path(void) {
 	return path;
 }
 
-bool grabit_umbriel_present(void) {
+static bool present(void) {
 	char *path = socket_path();
 	bool ok = gwm_sock_exists(path);
 	free(path);
@@ -64,13 +61,6 @@ static int request(const char *cmd, struct json_object **root_out,
 	return 0;
 }
 
-static const char *str(struct json_object *obj, const char *key) {
-	struct json_object *f = NULL;
-	if (!json_object_object_get_ex(obj, key, &f)) return "";
-	if (json_object_get_type(f) != json_type_string) return "";
-	return json_object_get_string(f);
-}
-
 static bool window_rect(struct json_object *win, struct rect *out) {
 	static const char *const FIELDS[] = {"x", "y", "w", "h"};
 	return gwm_json_rect(win, FIELDS, out);
@@ -97,20 +87,14 @@ static struct json_object *fetch_flagged(const char *cmd, const char *key,
 	return o;
 }
 
-int grabit_umbriel_active_window(char **class_out, char **title_out) {
-	if (class_out) *class_out = NULL;
-	if (title_out) *title_out = NULL;
-
+static int active_window(char **class_out, char **title_out) {
 	struct json_object *root = NULL;
 	struct json_object *win = fetch_flagged("windows", "active", &root);
 	if (!win) return -1;
-	if (class_out) *class_out = grabit_json_get_string(win, "app_id");
-	if (title_out) *title_out = grabit_json_get_string(win, "title");
-	json_object_put(root);
-	return 0;
+	return gwm_window_names(root, win, "app_id", class_out, title_out);
 }
 
-int grabit_umbriel_active_window_rect(struct rect *out) {
+static int active_window_rect(struct rect *out) {
 	struct json_object *root = NULL;
 	struct json_object *win = fetch_flagged("windows", "active", &root);
 	if (!win) return -1;
@@ -125,22 +109,19 @@ static bool workspace_active(struct json_object *wss, const char *id) {
 	for (size_t i = 0; i < n; i++) {
 		struct json_object *ws = json_object_array_get_idx(wss, i);
 		if (!ws || json_object_get_type(ws) != json_type_object) continue;
-		if (strcmp(str(ws, "id"), id) == 0) return grabit_json_get_bool(ws, "active");
+		if (strcmp(gwm_json_str(ws, "id"), id) == 0) return grabit_json_get_bool(ws, "active");
 	}
 	return false;
 }
 
 static bool window_visible(struct json_object *win, struct json_object *wss) {
 	if (grabit_json_get_bool(win, "tab_hidden")) return false;
-	const char *ws = str(win, "workspace");
+	const char *ws = gwm_json_str(win, "workspace");
 	if (ws[0]) return workspace_active(wss, ws);
-	return str(win, "scratchpad")[0] && grabit_json_get_bool(win, "active");
+	return gwm_json_str(win, "scratchpad")[0] && grabit_json_get_bool(win, "active");
 }
 
-int grabit_umbriel_windows(struct wm_window **out, size_t *n_out) {
-	*out = NULL;
-	*n_out = 0;
-
+static int windows(struct wm_window **out, size_t *n_out) {
 	int rc = -1;
 	struct json_object *wroot = NULL, *wss = NULL, *root = NULL, *arr = NULL;
 	if (request("workspaces", &wroot, &wss) != 0) goto out;
@@ -173,7 +154,7 @@ out:
 	return rc;
 }
 
-char *grabit_umbriel_focused_output(void) {
+static char *focused_output(void) {
 	struct json_object *root = NULL;
 	struct json_object *ws = fetch_flagged("workspaces", "focused", &root);
 	if (!ws) return NULL;
@@ -181,3 +162,12 @@ char *grabit_umbriel_focused_output(void) {
 	json_object_put(root);
 	return name;
 }
+
+const struct wm_ops gwm_umbriel = {
+	.name = "umbriel",
+	.present = present,
+	.active_window = active_window,
+	.active_window_rect = active_window_rect,
+	.windows = windows,
+	.focused_output = focused_output,
+};

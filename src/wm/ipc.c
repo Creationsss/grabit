@@ -5,6 +5,7 @@
 #include "wm/ipc.h"
 
 #include "log.h"
+#include "util/json_path.h"
 #include "util/rect.h"
 #include "util/util.h"
 
@@ -167,6 +168,21 @@ bool gwm_snap_ignored(struct json_object *win, const char *key) {
 	return false;
 }
 
+int gwm_ipc_typed(int rc, struct json_object **root_out, int want) {
+	if (rc == 0 && json_object_get_type(*root_out) == (enum json_type)want) return 0;
+	json_object_put(*root_out);
+	*root_out = NULL;
+	return -1;
+}
+
+int gwm_window_names(struct json_object *root, struct json_object *win, const char *class_key,
+					 char **class_out, char **title_out) {
+	*class_out = grabit_json_get_string(win, class_key);
+	*title_out = grabit_json_get_string(win, "title");
+	json_object_put(root);
+	return 0;
+}
+
 #define I3_MAGIC "i3-ipc"
 #define I3_MAGIC_LEN 6
 #define I3_HDR_LEN (I3_MAGIC_LEN + 8)
@@ -228,4 +244,11 @@ bool gwm_json_rect(struct json_object *o, const char *const keys[4], struct rect
 	if (v[2] < 1 || v[3] < 1) return false;
 	*out = (struct rect){.x = v[0], .y = v[1], .w = v[2], .h = v[3]};
 	return true;
+}
+
+const char *gwm_json_str(struct json_object *o, const char *key) {
+	struct json_object *f = NULL;
+	if (!json_object_object_get_ex(o, key, &f) || json_object_get_type(f) != json_type_string)
+		return "";
+	return json_object_get_string(f);
 }

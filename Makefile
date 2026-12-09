@@ -121,9 +121,11 @@ GRABIT_SRCS := \
 	src/log.c \
 	src/paths.c \
 	src/util/util.c \
+	src/util/str.c \
 	src/util/buf.c \
 	src/util/shm.c \
 	src/util/proc.c \
+	src/util/lock.c \
 	src/util/dbus.c \
 	src/cursor.c \
 	src/config/config.c \

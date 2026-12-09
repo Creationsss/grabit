@@ -12,11 +12,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/file.h>
 #ifdef __linux__
 #include <sys/prctl.h>
 #endif
-#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -72,10 +70,8 @@ int grabit_self_exe(char *out, size_t cap) {
 }
 
 int grabit_waitpid_intr(pid_t pid, int *status) {
-	while (waitpid(pid, status, 0) < 0) {
-		if (errno == EINTR) continue;
-		return -1;
-	}
+	while (waitpid(pid, status, 0) < 0)
+		if (errno != EINTR) return -1;
 	return 0;
 }
 
@@ -166,58 +162,6 @@ int grabit_spawn_capture(char *const argv[], bool merge_stderr, size_t max_bytes
 	return 0;
 }
 
-static int lock_open_current(const char *path) {
-	for (int tries = 0; tries < 8; tries++) {
-		int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
-		if (fd < 0) return -1;
-		if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
-			close(fd);
-			errno = EWOULDBLOCK;
-			return -1;
-		}
-		struct stat fs, ps;
-		if (fstat(fd, &fs) == 0 && stat(path, &ps) == 0 &&
-			fs.st_dev == ps.st_dev && fs.st_ino == ps.st_ino)
-			return fd;
-		close(fd);
-	}
-	errno = EAGAIN;
-	return -1;
-}
-
-int grabit_lock_acquire(const char *path) {
-	int fd = lock_open_current(path);
-	if (fd < 0) return -1;
-	char buf[32];
-	int n = snprintf(buf, sizeof buf, "%d\n", (int)getpid());
-	if (ftruncate(fd, 0) != 0 || grabit_write_all(fd, buf, (size_t)n) != 0) {
-		close(fd);
-		return -1;
-	}
-	return fd;
-}
-
-void grabit_lock_release(int *fd, const char *path) {
-	if (path && path[0]) unlink(path);
-	if (*fd >= 0) close(*fd);
-	*fd = -1;
-}
-
-pid_t grabit_lock_owner(const char *path) {
-	int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-	if (fd < 0) return 0;
-	if (flock(fd, LOCK_SH | LOCK_NB) == 0) {
-		close(fd);
-		return 0;
-	}
-	char buf[32] = {0};
-	ssize_t r = read(fd, buf, sizeof buf - 1);
-	close(fd);
-	if (r <= 0) return 0;
-	long v = strtol(buf, NULL, 10);
-	return v > 1 ? (pid_t)v : 0;
-}
-
 void grabit_install_signal_handler(int sig, void (*handler)(int)) {
 	struct sigaction sa = {0};
 	sa.sa_handler = handler;
@@ -226,10 +170,7 @@ void grabit_install_signal_handler(int sig, void (*handler)(int)) {
 }
 
 void grabit_ignore_signal(int sig) {
-	struct sigaction sa = {0};
-	sa.sa_handler = SIG_IGN;
-	sigemptyset(&sa.sa_mask);
-	sigaction(sig, &sa, NULL);
+	grabit_install_signal_handler(sig, SIG_IGN);
 }
 
 void grabit_quiet_stdio(void) {

@@ -23,11 +23,6 @@
 #define WATCHER_PATH "/StatusNotifierWatcher"
 #define WATCHER_IFACE "org.kde.StatusNotifierWatcher"
 
-struct sni_ctx {
-	struct sni_props props;
-	const struct sni_cfg *cfg;
-};
-
 static void notify_tray_unavailable(const char *body) {
 	notify_send(&(struct notify_opts){
 		.summary = "Tray unavailable",
@@ -36,68 +31,22 @@ static void notify_tray_unavailable(const char *body) {
 	});
 }
 
-static DBusHandlerResult handle_get(DBusConnection *bus, DBusMessage *msg,
-									const struct sni_props *p) {
-	const char *iface = NULL, *prop = NULL;
-	if (!dbus_message_get_args(msg, NULL,
-							   DBUS_TYPE_STRING, &iface,
-							   DBUS_TYPE_STRING, &prop,
-							   DBUS_TYPE_INVALID)) {
-		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-	}
-	if (strcmp(iface, ITEM_IFACE) != 0) return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-
-	DBusMessage *reply = dbus_message_new_method_return(msg);
-	if (!reply) return DBUS_HANDLER_RESULT_NEED_MEMORY;
-	DBusMessageIter args;
-	dbus_message_iter_init_append(reply, &args);
-	if (!gsni_append_property_value(&args, prop, p)) {
-		dbus_message_unref(reply);
-		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-	}
-	return gsni_send_reply(bus, reply);
-}
-
-static DBusHandlerResult handle_get_all(DBusConnection *bus, DBusMessage *msg,
-										const struct sni_props *p) {
-	const char *iface = NULL;
-	if (!dbus_message_get_args(msg, NULL, DBUS_TYPE_STRING, &iface, DBUS_TYPE_INVALID)) {
-		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-	}
-	if (strcmp(iface, ITEM_IFACE) != 0) return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-
-	DBusMessage *reply = dbus_message_new_method_return(msg);
-	if (!reply) return DBUS_HANDLER_RESULT_NEED_MEMORY;
-	DBusMessageIter args, dict;
-	dbus_message_iter_init_append(reply, &args);
-	dbus_message_iter_open_container(&args, DBUS_TYPE_ARRAY, "{sv}", &dict);
-	for (size_t i = 0; gsni_all_prop_names[i]; i++) {
-		DBusMessageIter entry;
-		dbus_message_iter_open_container(&dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
-		dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &gsni_all_prop_names[i]);
-		gsni_append_property_value(&entry, gsni_all_prop_names[i], p);
-		dbus_message_iter_close_container(&dict, &entry);
-	}
-	dbus_message_iter_close_container(&args, &dict);
-	return gsni_send_reply(bus, reply);
-}
-
 static DBusHandlerResult sni_handler(DBusConnection *bus, DBusMessage *msg, void *data) {
-	const struct sni_ctx *ctx = data;
+	const struct sni_cfg *cfg = data;
 	const char *iface = dbus_message_get_interface(msg);
 	const char *member = dbus_message_get_member(msg);
 	if (!iface || !member) return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 
-	if (strcmp(iface, IFACE_PROPS) == 0) {
-		if (strcmp(member, "Get") == 0) return handle_get(bus, msg, &ctx->props);
-		if (strcmp(member, "GetAll") == 0) return handle_get_all(bus, msg, &ctx->props);
-	}
+	if (strcmp(iface, IFACE_PROPS) == 0)
+		return gsni_handle_props(bus, msg, member,
+								 &(struct gsni_props){ITEM_IFACE, false, gsni_all_prop_names,
+													  gsni_append_property_value, cfg});
 	if (strcmp(iface, IFACE_INTROSPECT) == 0 && strcmp(member, "Introspect") == 0) {
 		return gsni_reply_string(bus, msg, gsni_introspect_xml);
 	}
 	if (strcmp(iface, ITEM_IFACE) == 0) {
 		if (strcmp(member, "Activate") == 0) {
-			if (ctx->cfg->on_activate) ctx->cfg->on_activate();
+			if (cfg->on_activate) cfg->on_activate();
 			gsni_send_empty_reply(bus, msg);
 			return DBUS_HANDLER_RESULT_HANDLED;
 		}
@@ -165,22 +114,6 @@ static DBusHandlerResult watcher_filter(DBusConnection *bus, DBusMessage *msg,
 
 int sni_run(volatile sig_atomic_t *stop, volatile sig_atomic_t *layout_update,
 			const struct sni_cfg *cfg) {
-	struct sni_ctx ctx = {
-		.props = {
-			.category = "ApplicationStatus",
-			.id = "grabit",
-			.title = "grabit",
-			.status = "Active",
-			.cfg = cfg,
-			.overlay_icon_name = "",
-			.attention_icon_name = "",
-			.tooltip_body = cfg->tooltip_body,
-			.window_id = 0,
-			.item_is_menu = FALSE,
-		},
-		.cfg = cfg,
-	};
-
 	DBusError err;
 	dbus_error_init(&err);
 
@@ -203,7 +136,7 @@ int sni_run(volatile sig_atomic_t *stop, volatile sig_atomic_t *layout_update,
 		return bail(&err, bus);
 	}
 
-	if (!dbus_connection_register_object_path(bus, ITEM_PATH, &item_vtable, &ctx)) {
+	if (!dbus_connection_register_object_path(bus, ITEM_PATH, &item_vtable, (void *)cfg)) {
 		log_warn("tray: could not register SNI object path");
 		notify_tray_unavailable("tray unavailable");
 		return bail(&err, bus);

@@ -79,38 +79,7 @@ static void spawn_grabit(const char *const *args) {
 	_exit(127);
 }
 
-static const char *const ARGS_SHOT_REGION[] = {NULL};
-static const char *const ARGS_SHOT_WINDOW[] = {"-w", NULL};
-static const char *const ARGS_SHOT_MONITOR[] = {"-F", NULL};
-static const char *const ARGS_SHOT_ALL[] = {"--fullscreen=all", NULL};
-static const char *const ARGS_SHOT_LAST[] = {"-L", NULL};
-static const char *const ARGS_SHOT_DELAY3[] = {"-F", "--delay", "3", NULL};
-static const char *const ARGS_SHOT_DELAY5[] = {"-F", "--delay", "5", NULL};
-static const char *const ARGS_SHOT_COPY[] = {"-c", NULL};
-static const char *const ARGS_SHOT_UPLOAD[] = {"-u", NULL};
-static const char *const ARGS_SHOT_SAVE[] = {"-o", NULL};
-static const char *const ARGS_SHOT_EDIT[] = {"-e", NULL};
-static const char *const ARGS_WIN_COPY[] = {"-w", "-c", NULL};
-static const char *const ARGS_WIN_UPLOAD[] = {"-w", "-u", NULL};
-static const char *const ARGS_REC_REGION[] = {"--record", NULL};
-static const char *const ARGS_REC_MONITOR[] = {"--record", "-F", NULL};
-static const char *const ARGS_REC_LOCAL[] = {"--record", "--no-upload", NULL};
-static const char *const ARGS_REC_PAUSE[] = {"--pause", NULL};
-static const char *const ARGS_OCR_COPY[] = {"--tesseract", NULL};
-static const char *const ARGS_OCR_SHOW[] = {"--tesseract", "--show", NULL};
-static const char *const ARGS_OCR_TRANSLATE[] = {"--tesseract", "--translate", NULL};
-static const char *const ARGS_PIN_NEW[] = {"--pin", NULL};
-static const char *const ARGS_PIN_WINDOW[] = {"--pin", "-w", NULL};
-static const char *const ARGS_PIN_GRAB[] = {"--grab", NULL};
-static const char *const ARGS_PIN_RELEASE[] = {"--release", NULL};
-static const char *const ARGS_PIN_CLOSE[] = {"--close-all", NULL};
-static const char *const ARGS_UPLOAD_FILES[] = {"settings", "Upload", NULL};
-static const char *const ARGS_HIST_COPY[] = {"history", "copy", "1", NULL};
-static const char *const ARGS_HIST_OPEN[] = {"history", "open", "1", NULL};
-static const char *const ARGS_HIST_OCR[] = {"history", "copy", "1", "--ocr", NULL};
-static const char *const ARGS_HIST_SHOW[] = {"settings", "History", NULL};
-static const char *const ARGS_HIST_SHOW_OCR[] = {"settings", "OCR history", NULL};
-static const char *const ARGS_SETTINGS[] = {"settings", NULL};
+static const char *const NO_ARGS[] = {NULL};
 
 static void click_spawn(const struct tray_menu_item *it) {
 	spawn_grabit(it->user);
@@ -122,61 +91,66 @@ static void click_quit(const struct tray_menu_item *it) {
 }
 
 static void activate_screenshot(void) {
-	spawn_grabit(ARGS_SHOT_REGION);
+	spawn_grabit(NO_ARGS);
 }
 
-#define SPAWN(i, l, a) {.id = (i), .label = (l), .on_click = click_spawn, .user = (a)}
+#define SPAWN(i, l, ...)                                                                  \
+	{                                                                                     \
+		.id = (i), .label = (l), .on_click = click_spawn, .user = (const char *const[]) { \
+			__VA_ARGS__, NULL                                                             \
+		}                                                                                 \
+	}
 #define SEP(i) {.id = (i), .separator = true}
 #define SUB(i, l, c) {.id = (i), .label = (l), .children = (c), .n_children = sizeof(c) / sizeof(c)[0]}
 
 static const struct tray_menu_item shot_items[] = {
-	SPAWN(11, "Region…", ARGS_SHOT_REGION),
-	SPAWN(12, "Window", ARGS_SHOT_WINDOW),
-	SPAWN(13, "Monitor", ARGS_SHOT_MONITOR),
-	SPAWN(14, "All monitors", ARGS_SHOT_ALL),
-	SPAWN(15, "Last region again", ARGS_SHOT_LAST),
+	SPAWN(11, "Region…", NULL),
+	SPAWN(12, "Window", "-w"),
+	SPAWN(13, "Monitor", "-F"),
+	SPAWN(14, "All monitors", "--fullscreen=all"),
+	SPAWN(15, "Last region again", "-L"),
 	SEP(16),
-	SPAWN(17, "Monitor in 3 seconds", ARGS_SHOT_DELAY3),
-	SPAWN(18, "Monitor in 5 seconds", ARGS_SHOT_DELAY5),
+	SPAWN(17, "Monitor in 3 seconds", "-F", "--delay", "3"),
+	SPAWN(18, "Monitor in 5 seconds", "-F", "--delay", "5"),
 	SEP(19),
-	SPAWN(111, "Region and copy…", ARGS_SHOT_COPY),
-	SPAWN(112, "Region and upload…", ARGS_SHOT_UPLOAD),
-	SPAWN(113, "Region and save…", ARGS_SHOT_SAVE),
-	SPAWN(114, "Region and edit…", ARGS_SHOT_EDIT),
-	SPAWN(115, "Window and copy", ARGS_WIN_COPY),
-	SPAWN(116, "Window and upload", ARGS_WIN_UPLOAD),
+	SPAWN(111, "Region and copy…", "-c"),
+	SPAWN(112, "Region and upload…", "-u"),
+	SPAWN(113, "Region and save…", "-o"),
+	SPAWN(114, "Region and edit…", "-e"),
+	SPAWN(115, "Window and copy", "-w", "-c"),
+	SPAWN(116, "Window and upload", "-w", "-u"),
 };
 
 static const struct tray_menu_item rec_items[] = {
-	SPAWN(21, "Region…", ARGS_REC_REGION),
-	SPAWN(23, "Monitor", ARGS_REC_MONITOR),
-	SPAWN(24, "Region without uploading…", ARGS_REC_LOCAL),
+	SPAWN(21, "Region…", "--record"),
+	SPAWN(23, "Monitor", "--record", "-F"),
+	SPAWN(24, "Region without uploading…", "--record", "--no-upload"),
 	SEP(25),
-	SPAWN(26, "Pause or resume", ARGS_REC_PAUSE),
+	SPAWN(26, "Pause or resume", "--pause"),
 };
 
 static const struct tray_menu_item ocr_items[] = {
-	SPAWN(31, "Read text…", ARGS_OCR_COPY),
-	SPAWN(32, "Read and show…", ARGS_OCR_SHOW),
-	SPAWN(33, "Read and translate…", ARGS_OCR_TRANSLATE),
+	SPAWN(31, "Read text…", "--tesseract"),
+	SPAWN(32, "Read and show…", "--tesseract", "--show"),
+	SPAWN(33, "Read and translate…", "--tesseract", "--translate"),
 };
 
 static const struct tray_menu_item pin_items[] = {
-	SPAWN(41, "Pin a capture…", ARGS_PIN_NEW),
-	SPAWN(42, "Pin the window", ARGS_PIN_WINDOW),
+	SPAWN(41, "Pin a capture…", "--pin"),
+	SPAWN(42, "Pin the window", "--pin", "-w"),
 	SEP(43),
-	SPAWN(44, "Make pins clickable", ARGS_PIN_GRAB),
-	SPAWN(45, "Make pins click-through", ARGS_PIN_RELEASE),
-	SPAWN(46, "Close all pins", ARGS_PIN_CLOSE),
+	SPAWN(44, "Make pins clickable", "--grab"),
+	SPAWN(45, "Make pins click-through", "--release"),
+	SPAWN(46, "Close all pins", "--close-all"),
 };
 
 static const struct tray_menu_item hist_items[] = {
-	SPAWN(51, "Copy the last link or file", ARGS_HIST_COPY),
-	SPAWN(52, "Open the last link or file", ARGS_HIST_OPEN),
-	SPAWN(53, "Copy the last OCR text", ARGS_HIST_OCR),
+	SPAWN(51, "Copy the last link or file", "history", "copy", "1"),
+	SPAWN(52, "Open the last link or file", "history", "open", "1"),
+	SPAWN(53, "Copy the last OCR text", "history", "copy", "1", "--ocr"),
 	SEP(54),
-	SPAWN(55, "Show history…", ARGS_HIST_SHOW),
-	SPAWN(56, "Show OCR history…", ARGS_HIST_SHOW_OCR),
+	SPAWN(55, "Show history…", "settings", "History"),
+	SPAWN(56, "Show OCR history…", "settings", "OCR history"),
 };
 
 static const struct tray_menu_item app_items[] = {
@@ -184,10 +158,10 @@ static const struct tray_menu_item app_items[] = {
 	SUB(2, "Record", rec_items),
 	SUB(3, "OCR", ocr_items),
 	SUB(4, "Pin", pin_items),
-	SPAWN(7, "Upload files…", ARGS_UPLOAD_FILES),
+	SPAWN(7, "Upload files…", "settings", "Upload"),
 	SUB(8, "History", hist_items),
 	SEP(9),
-	SPAWN(6, "Settings…", ARGS_SETTINGS),
+	SPAWN(6, "Settings…", "settings"),
 	{.id = 5, .label = "Quit", .on_click = click_quit},
 };
 

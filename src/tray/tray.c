@@ -57,19 +57,8 @@ static const char *pause_label(void) {
 	return atomic_load(&grabit_rec_pause) ? "Resume" : "Pause";
 }
 
-static void click_pause(const struct tray_menu_item *it) {
-	(void)it;
-	signal_parent(SIGUSR1);
-}
-
-static void click_stop(const struct tray_menu_item *it) {
-	(void)it;
-	signal_parent(SIGINT);
-}
-
-static void click_abort(const struct tray_menu_item *it) {
-	(void)it;
-	signal_parent(SIGQUIT);
+static void click_signal(const struct tray_menu_item *it) {
+	signal_parent(*(const int *)it->user);
 }
 
 static void activate_stop(void) {
@@ -77,9 +66,9 @@ static void activate_stop(void) {
 }
 
 static const struct tray_menu_item rec_menu_items[] = {
-	{.id = 1, .label_fn = pause_label, .on_click = click_pause},
-	{.id = 2, .label = "Stop", .on_click = click_stop},
-	{.id = 3, .label = "Discard recording", .on_click = click_abort},
+	{.id = 1, .label_fn = pause_label, .on_click = click_signal, .user = &(const int){SIGUSR1}},
+	{.id = 2, .label = "Stop", .on_click = click_signal, .user = &(const int){SIGINT}},
+	{.id = 3, .label = "Discard recording", .on_click = click_signal, .user = &(const int){SIGQUIT}},
 };
 
 static const struct tray_menu rec_menu = {

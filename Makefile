@@ -129,13 +129,17 @@ GRABIT_SRCS := \
 	src/util/dbus.c \
 	src/cursor.c \
 	src/config/config.c \
+	src/config/parse.c \
+	src/config/state.c \
 	src/config/kv.c \
 	src/config/save.c \
 	src/config/patch.c \
+	src/config/patch_lines.c \
 	src/config/schema.c \
 	src/config/keys.c \
 	src/config/zipline.c \
 	src/config/cli.c \
+	src/config/cli_get.c \
 	src/config/cli_help.c \
 	src/config/help_examples.c \
 	src/config/help_groups.c \

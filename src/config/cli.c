@@ -24,18 +24,18 @@ static char *split_eq(const char *arg, const char **val_out) {
 	const char *eq = strchr(arg, '=');
 	if (!eq) return NULL;
 	*val_out = eq + 1;
-	char *k = strndup(arg, (size_t)(eq - arg));
-	return k;
+	return strndup(arg, (size_t)(eq - arg));
 }
 
-static bool cfg_writable(struct config *c) {
+bool cfg_writable(struct config *c) {
 	if (!c->unparsed) return true;
 	log_error("%s does not parse; fix it before changing settings",
 			  paths_config_file());
+	config_free(c);
 	return false;
 }
 
-static int cfg_persist(struct config *c, const char *key, const char *val, bool prefix) {
+int cfg_persist(struct config *c, const char *key, const char *val, bool prefix) {
 	const char *path = paths_config_file();
 	if (cfg_file_edit(path, key, val, prefix) == 0) return 0;
 	if (access(path, F_OK) == 0) {
@@ -61,30 +61,15 @@ static char *read_value_stdin(void) {
 	return strdup(buf);
 }
 
-static int cfg_store(struct config *c, const char *key, const char *val) {
-	if (!cfg_writable(c)) {
-		config_free(c);
-		return 1;
-	}
+int cfg_store(struct config *c, const char *key, const char *val) {
+	if (!cfg_writable(c)) return 1;
 	const char *canon = cfg_canonical_key(key);
 	bool is_state = cfg_is_state_key(canon) && cfg_state_enabled(c);
 	const char *over = config_source(c, canon);
-	int rc;
-	const char *stored = NULL;
-	if (is_state) {
-		const char *keys[1] = {canon};
-		const char *vals[1] = {val};
-		rc = config_state_put(c, keys, vals, 1);
-		stored = config_get(c, canon);
-		if (!stored) stored = val;
-	} else {
-		rc = config_set(c, key, val);
-		if (rc == 0) {
-			stored = config_get(c, canon);
-			if (!stored) stored = val;
-			rc = cfg_persist(c, canon, stored, false);
-		}
-	}
+	int rc = is_state ? config_state_put(c, &canon, &val, 1) : config_set(c, key, val);
+	const char *stored = config_get(c, canon);
+	if (!stored) stored = val;
+	if (rc == 0 && !is_state) rc = cfg_persist(c, canon, stored, false);
 	if (rc == 0) {
 		const char *shown = cfg_key_is_secret(canon) ? "<hidden>" : stored;
 		const char *where = is_state ? " (state)" : "";
@@ -157,10 +142,7 @@ static int cmd_set_reset(const char *key, bool yes) {
 	}
 	struct config c;
 	if (config_load(&c) != 0) return 1;
-	if (!cfg_writable(&c)) {
-		config_free(&c);
-		return 1;
-	}
+	if (!cfg_writable(&c)) return 1;
 
 	size_t removed = all ? cfg_kv_remove(&c, "keys.", true)
 						 : cfg_kv_remove(&c, key, false);
@@ -301,135 +283,4 @@ int cmd_set(int argc, char **argv) {
 		return rc;
 	}
 	return cfg_store(&c, argv[0], argv[1]);
-}
-
-int cmd_get(int argc, char **argv) {
-	if (args_wants_help(argc, argv)) {
-		puts("usage: grabit get [<key>] [--show-secrets]");
-		return 0;
-	}
-	bool reveal = false;
-	const char *key = NULL;
-	for (int i = 0; i < argc; i++) {
-		if (strcmp(argv[i], "--show-secrets") == 0)
-			reveal = true;
-		else if (!key)
-			key = argv[i];
-		else {
-			log_error("usage: grabit get [<key>] [--show-secrets]");
-			return 2;
-		}
-	}
-	struct config c;
-	if (config_load_full(&c) != 0) return 1;
-
-	int rc = 0;
-	if (!key) {
-		if (c.n > 1) qsort(c.kvs, c.n, sizeof *c.kvs, gcfg_cmp_kv);
-		bool hid = false;
-		for (size_t i = 0; i < c.n; i++) {
-			if (!c.kvs[i].val[0]) continue;
-			bool hide = !reveal && cfg_key_is_secret(c.kvs[i].key);
-			hid |= hide;
-			printf("%s = %s\n", c.kvs[i].key, hide ? "<hidden>" : c.kvs[i].val);
-		}
-		if (hid) log_info("secrets hidden; --show-secrets reveals them");
-	} else {
-		const char *v = config_get(&c, key);
-		if (v) {
-			puts(!reveal && cfg_key_is_secret(key) ? "<hidden>" : v);
-		} else if (!cfg_key_is_known(key)) {
-			cfg_help_report_unknown_key(key);
-			rc = 2;
-		} else {
-			log_error("not set: `%s`", key);
-			rc = 1;
-		}
-	}
-	config_free(&c);
-	return rc;
-}
-
-static int cfg_unset_key(const char *key, const char *given, bool known) {
-	struct config c;
-	if (config_load(&c) != 0) return 1;
-	if (!cfg_writable(&c)) {
-		config_free(&c);
-		return 1;
-	}
-
-	int rc = 0;
-	const char *over = config_source(&c, key);
-	bool found = cfg_kv_remove(&c, key, false) > 0;
-	if (cfg_is_state_key(key)) {
-		(void)config_state_clear(&c, key);
-		found = true;
-	}
-	if (!found && !known) {
-		cfg_help_report_unknown_key(given);
-		rc = 2;
-	} else if (!found) {
-		log_info("%s was not set", key);
-	} else if (cfg_persist(&c, key, NULL, false) != 0) {
-		log_error("could not save config");
-		rc = 1;
-	} else if (strcmp(key, given) != 0) {
-		log_info("unset %s (%s)", given, key);
-	} else {
-		log_info("unset %s", key);
-	}
-	if (rc == 0 && over) {
-		log_warn("%s is still set in %s, which is applied after config.toml; remove it there", key,
-				 over);
-		rc = 1;
-	}
-	config_free(&c);
-	return rc;
-}
-
-int cmd_unset(int argc, char **argv) {
-	if (args_wants_help(argc, argv)) {
-		puts("usage: grabit unset <key>");
-		return 0;
-	}
-	if (argc != 1) {
-		log_error("usage: grabit unset <key>");
-		return 2;
-	}
-	const char *key = cfg_canonical_key(argv[0]);
-	bool known = cfg_key_is_known(key);
-	return cfg_unset_key(known ? key : argv[0], argv[0], known);
-}
-
-bool config_key_known(const char *key) {
-	return cfg_key_is_known(cfg_canonical_key(key));
-}
-
-const char *config_suggest_key(const char *key) {
-	return cfg_help_suggest_key(key);
-}
-
-int config_remove_key(const char *key) {
-	const char *canon = cfg_canonical_key(key);
-	bool known = cfg_key_is_known(canon);
-	return cfg_unset_key(known ? canon : key, key, known) == 0 ? 0 : -1;
-}
-
-int config_write_key(const char *key, const char *value) {
-	const char *canon = cfg_canonical_key(key);
-	if (!cfg_key_is_known(canon)) {
-		cfg_help_report_unknown_key(key);
-		return -1;
-	}
-	struct config c;
-	if (config_load(&c) != 0) return -1;
-	const char *over = config_source(&c, canon);
-	if (over) {
-		log_error("%s sets this and is applied after config.toml; change it there", over);
-		config_free(&c);
-		return -1;
-	}
-	if (value) return cfg_store(&c, canon, value) == 0 ? 0 : -1;
-	config_free(&c);
-	return cfg_unset_key(canon, key, true) == 0 ? 0 : -1;
 }

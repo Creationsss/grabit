@@ -5,12 +5,11 @@
 
 #include "args.h"
 #include "config/internal.h"
-#include "log.h"
+#include "region/edit_persist.h"
 #include "region/keybinds.h"
+#include "region/region.h"
 #include "util/util.h"
 
-#include <stdbool.h>
-#include <stdlib.h>
 #include <string.h>
 
 struct example {
@@ -19,7 +18,7 @@ struct example {
 	const char *def;
 };
 
-static const struct example TOP_EXAMPLES[] = {
+static const struct example EXAMPLES[] = {
 	{"notifications", "true|false", "true"},
 	{"log.enabled", "true|false", "true"},
 	{"also_save", "true|false", "false"},
@@ -32,8 +31,73 @@ static const struct example TOP_EXAMPLES[] = {
 	{"format", "png|jpeg|webp", "png"},
 	{"region.magnifier_edits", "true|false", "true"},
 	{"edit.eyedropper_edits", "true|false", "true"},
+	{"recording.fps", "1-120", "30"},
+	{"recording.crf", "0-51", "23"},
+	{"recording.format", "mp4|webm|gif", "mp4"},
+	{"recording.max_size_mb", "100 (0 to disable)", "0"},
+	{"recording.cursor", "true|false", "true"},
+	{"recording.show_dimensions", "true|false", "true"},
+	{"recording.tray", "true|false", "true"},
+	{"recording.ffmpeg", "ffmpeg | /usr/bin/ffmpeg", "ffmpeg"},
+	{"recording.preset", "ultrafast|superfast|veryfast|faster|fast|medium|slow|slower|veryslow", "fast"},
+	{"recording.tune", "film|animation|grain|stillimage|psnr|ssim|fastdecode|zerolatency (empty to disable)", NULL},
+	{"recording.pix_fmt", "yuv420p|yuv422p|yuv444p|yuv420p10le", "yuv420p"},
+	{"edit.color", "#RRGGBB or red|yellow|green|blue|black|white", "#FF3030"},
+	{"edit.width", "1..20", "4"},
+	{"edit.always", "true|false", "false"},
+	{"edit.instant_capture", "true|false", "false"},
+	{"edit.start_with_tool", "true|false", "false"},
+	{"edit.mode", "overlay|window", "overlay"},
+	{"edit.toolbar_placement", "top|attach", "top"},
+	{"edit.toolbar_output", "<output name, e.g. DP-1; empty = primary>", NULL},
+	{"edit.toolbar_pos", "<output>:<x>,<y> (written automatically when the toolbar is dragged)", NULL},
+	{"sound.enabled", "true|false", "false"},
+	{"sound.player", "pw-play | paplay | play | aplay | <abs path>", NULL},
+	{"sound.file", "<path to .oga/.wav file>", NULL},
+	{"png.level", "0-9", "1"},
+	{"jpeg.quality", "1..100", "90"},
+	{"webp.quality", "0..100", "85"},
+	{"webp.lossless", "true|false", "false"},
+	{"capture.backend", "auto|wlr|ext|kwin", "auto"},
+	{"capture.hdr", "true|false", "false"},
+	{"capture.cursor", "true|false", "true"},
+	{"history.enabled", "true|false", "true"},
+	{"history.ocr", "true|false", "true"},
+	{"history.confirm_delete", "true|false", "true"},
+	{"plugins.confirm_remove", "true|false", "true"},
+	{"gui.radius", "auto|0..100", "0"},
+	{"region.snap_animation", "true|false", "false"},
+	{"region.snap_ignore", "orbolay,neru-overlay", ""},
+	{"region.window_radius", "auto|0..100", "auto"},
+	{"region.window_borders", "true|false", "false"},
+	{"region.window_snap", "true|false", "true"},
+	{"region.confirm", "true|false", "false"},
+	{"region.show_coords", "true|false", "false"},
+	{"capture.delay_secs", "0..3600 (seconds to wait before capturing)", "0"},
+	{"region.repeat_last", "true|false", "false"},
+	{"gui.settings_page", "<page title> (written automatically when the settings window closes)", NULL},
+	{"gui.settings_size", "<width>x<height> (written automatically when the settings window closes)", NULL},
+	{"region.last", "<x>,<y>,<w>,<h> (written automatically after each region capture)", NULL},
+	{"edit.smooth", "true|false", "false"},
+	{"edit.multi_select", "ctrl|shift|alt|super", "ctrl"},
+	{"services.zipline.chunked", "true|false", "false"},
+	{"services.zipline.chunk_size", "1-95 (MiB per chunk)", "25"},
+	{"translate.target", "<iso-639-1 code, e.g. en|ja|de|es>", "en"},
+	{"translate.backend", "trans|libretranslate|deepl", "trans"},
+	{"translate.url", "http://localhost:5000", NULL},
+	{"translate.api_key", "<libretranslate api key, if the server needs one>", NULL},
+	{"text_card.dismiss_secs", "0-600 (0 = stay until replaced)", "8"},
+	{"text_card.position", "top-left|top-center|top-right|bottom-left|bottom-center|bottom-right|center", "top-right"},
+	{"text_card.output", "<output name, e.g. DP-1, HDMI-A-1; empty = primary>", NULL},
+	{"preview.enabled", "true|false", "false"},
+	{"preview.size", "100-800", "300"},
+	{"preview.position", "top-left|top-center|top-right|bottom-left|bottom-center|bottom-right|center", "bottom-right"},
+	{"preview.output", "<output name, e.g. DP-1; empty = primary>", NULL},
+	{"preview.dismiss_secs", "0-600 (0 = stay until next capture)", "5"},
+	{"tray.icon", "<icon name from your icon theme, or /path/to/icon.png|.svg>", "hand"},
+	{"ocr.tesseract", "tesseract | /usr/local/bin/tesseract", "tesseract"},
+	{"ocr.lang", "eng | deu | jpn | eng+deu", "eng"},
 };
-static const size_t TOP_EXAMPLES_N = sizeof TOP_EXAMPLES / sizeof TOP_EXAMPLES[0];
 
 int cfg_help_example_for_key(const char *key, const char **example_out, const char **def_out) {
 	*def_out = NULL;
@@ -42,12 +106,26 @@ int cfg_help_example_for_key(const char *key, const char **example_out, const ch
 		*def_out = "copy";
 		return 0;
 	}
-	for (size_t i = 0; i < TOP_EXAMPLES_N; i++) {
-		if (strcmp(TOP_EXAMPLES[i].key, key) == 0) {
-			*example_out = TOP_EXAMPLES[i].example;
-			*def_out = TOP_EXAMPLES[i].def;
-			return 0;
-		}
+	if (strcmp(key, "edit.tool") == 0) {
+		*example_out = grabit_join_names(grabit_tool_names);
+		*def_out = "pen";
+		return 0;
+	}
+	if (strcmp(key, "edit.line_style") == 0) {
+		*example_out = grabit_join_names(grabit_line_style_names);
+		*def_out = "solid";
+		return 0;
+	}
+	if (strcmp(key, "edit.swatches") == 0) {
+		*example_out = "<six colors>; `set edit.swatches <n> <color>` sets one, and <color> may be `default`";
+		*def_out = edit_swatches_default_text();
+		return 0;
+	}
+	for (size_t i = 0; i < sizeof EXAMPLES / sizeof EXAMPLES[0]; i++) {
+		if (strcmp(EXAMPLES[i].key, key) != 0) continue;
+		*example_out = EXAMPLES[i].example;
+		*def_out = EXAMPLES[i].def;
+		return 0;
 	}
 	const char *kb_def = region_keybind_default(key);
 	if (kb_def) {
@@ -55,213 +133,5 @@ int cfg_help_example_for_key(const char *key, const char **example_out, const ch
 		*def_out = kb_def;
 		return 0;
 	}
-	if (gcfg_help_example_grouped(key, example_out, def_out) == 0) return 0;
-	if (strcmp(key, "png.level") == 0) {
-		*example_out = "0-9";
-		*def_out = "1";
-		return 0;
-	}
-	if (strcmp(key, "jpeg.quality") == 0) {
-		*example_out = "1..100";
-		*def_out = "90";
-		return 0;
-	}
-	if (strcmp(key, "webp.quality") == 0) {
-		*example_out = "0..100";
-		*def_out = "85";
-		return 0;
-	}
-	if (strcmp(key, "webp.lossless") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strncmp(key, "ocr.", 4) == 0) {
-		const char *leaf = key + 4;
-		if (strcmp(leaf, "tesseract") == 0) {
-			*example_out = "tesseract | /usr/local/bin/tesseract";
-			*def_out = "tesseract";
-			return 0;
-		}
-		if (strcmp(leaf, "lang") == 0) {
-			*example_out = "eng | deu | jpn | eng+deu";
-			*def_out = "eng";
-			return 0;
-		}
-	}
-	if (strcmp(key, "capture.backend") == 0) {
-		*example_out = "auto|wlr|ext|kwin";
-		*def_out = "auto";
-		return 0;
-	}
-	if (strcmp(key, "capture.hdr") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "capture.cursor") == 0) {
-		*example_out = "true|false";
-		*def_out = "true";
-		return 0;
-	}
-	if (strcmp(key, "history.enabled") == 0 || strcmp(key, "history.ocr") == 0 ||
-		strcmp(key, "history.confirm_delete") == 0) {
-		*example_out = "true|false";
-		*def_out = "true";
-		return 0;
-	}
-	if (strcmp(key, "plugins.confirm_remove") == 0) {
-		*example_out = "true|false";
-		*def_out = "true";
-		return 0;
-	}
-	if (strcmp(key, "gui.radius") == 0) {
-		*example_out = "auto|0..100";
-		*def_out = "0";
-		return 0;
-	}
-	if (strcmp(key, "region.snap_animation") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "region.snap_ignore") == 0) {
-		*example_out = "orbolay,neru-overlay";
-		*def_out = "";
-		return 0;
-	}
-	if (strcmp(key, "region.window_radius") == 0) {
-		*example_out = "auto|0..100";
-		*def_out = "auto";
-		return 0;
-	}
-	if (strcmp(key, "region.window_borders") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "region.window_snap") == 0) {
-		*example_out = "true|false";
-		*def_out = "true";
-		return 0;
-	}
-	if (strcmp(key, "region.confirm") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "region.show_coords") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "capture.delay_secs") == 0) {
-		*example_out = "0..3600 (seconds to wait before capturing)";
-		*def_out = "0";
-		return 0;
-	}
-	if (strcmp(key, "region.repeat_last") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "gui.settings_page") == 0) {
-		*example_out = "<page title> (written automatically when the settings window closes)";
-		return 0;
-	}
-	if (strcmp(key, "gui.settings_size") == 0) {
-		*example_out = "<width>x<height> (written automatically when the settings window closes)";
-		return 0;
-	}
-	if (strcmp(key, "region.last") == 0) {
-		*example_out = "<x>,<y>,<w>,<h> (written automatically after each region capture)";
-		return 0;
-	}
-	if (strcmp(key, "edit.smooth") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "edit.multi_select") == 0) {
-		*example_out = "ctrl|shift|alt|super";
-		*def_out = "ctrl";
-		return 0;
-	}
-	if (strcmp(key, "edit.line_style") == 0) {
-		*example_out = "solid|dashed|dotted";
-		*def_out = "solid";
-		return 0;
-	}
-	if (strcmp(key, "services.zipline.chunked") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "services.zipline.chunk_size") == 0) {
-		*example_out = "1-95 (MiB per chunk)";
-		*def_out = "25";
-		return 0;
-	}
-	if (strcmp(key, "translate.target") == 0) {
-		*example_out = "<iso-639-1 code, e.g. en|ja|de|es>";
-		*def_out = "en";
-		return 0;
-	}
-	if (strcmp(key, "translate.backend") == 0) {
-		*example_out = "trans|libretranslate|deepl";
-		*def_out = "trans";
-		return 0;
-	}
-	if (strcmp(key, "translate.url") == 0) {
-		*example_out = "http://localhost:5000";
-		return 0;
-	}
-	if (strcmp(key, "translate.api_key") == 0) {
-		*example_out = "<libretranslate api key, if the server needs one>";
-		return 0;
-	}
-	if (strcmp(key, "text_card.dismiss_secs") == 0) {
-		*example_out = "0-600 (0 = stay until replaced)";
-		*def_out = "8";
-		return 0;
-	}
-	if (strcmp(key, "text_card.position") == 0) {
-		*example_out = "top-left|top-center|top-right|bottom-left|bottom-center|bottom-right|center";
-		*def_out = "top-right";
-		return 0;
-	}
-	if (strcmp(key, "text_card.output") == 0) {
-		*example_out = "<output name, e.g. DP-1, HDMI-A-1; empty = primary>";
-		return 0;
-	}
-	if (strcmp(key, "preview.enabled") == 0) {
-		*example_out = "true|false";
-		*def_out = "false";
-		return 0;
-	}
-	if (strcmp(key, "preview.size") == 0) {
-		*example_out = "100-800";
-		*def_out = "300";
-		return 0;
-	}
-	if (strcmp(key, "preview.position") == 0) {
-		*example_out = "top-left|top-center|top-right|bottom-left|bottom-center|bottom-right|center";
-		*def_out = "bottom-right";
-		return 0;
-	}
-	if (strcmp(key, "preview.output") == 0) {
-		*example_out = "<output name, e.g. DP-1; empty = primary>";
-		return 0;
-	}
-	if (strcmp(key, "preview.dismiss_secs") == 0) {
-		*example_out = "0-600 (0 = stay until next capture)";
-		*def_out = "5";
-		return 0;
-	}
-	if (strcmp(key, "tray.icon") == 0) {
-		*example_out = "<icon name from your icon theme, or /path/to/icon.png|.svg>";
-		*def_out = "hand";
-		return 0;
-	}
-	return -1;
+	return gcfg_help_example_grouped(key, example_out);
 }

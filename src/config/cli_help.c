@@ -62,52 +62,16 @@ static const char *find_default(const char *key) {
 	return NULL;
 }
 
-static const char *const G_TOP[] = {
-	"default_action",
-	"notifications",
-	"log.enabled",
-	"also_save",
-	"save_state",
-	"save_dir",
-	"filename",
-	"filename_preset",
-	"service",
-	"format",
-	NULL,
-};
-static const char *const G_RECORDING[] = {
-	"recording.fps",
-	"recording.format",
-	"recording.crf",
-	"recording.preset",
-	"recording.tune",
-	"recording.pix_fmt",
-	"recording.max_size_mb",
-	"recording.cursor",
-	"recording.show_dimensions",
-	"recording.tray",
-	"recording.ffmpeg",
-	NULL,
-};
+static const char *const G_TOP[] = {"default_action", "notifications", "log.enabled", "also_save", "save_state",
+									"save_dir", "filename", "filename_preset", "service", "format", NULL};
+static const char *const G_RECORDING[] = {"recording.fps", "recording.format", "recording.crf", "recording.preset",
+										  "recording.tune", "recording.pix_fmt", "recording.max_size_mb", "recording.cursor",
+										  "recording.show_dimensions", "recording.tray", "recording.ffmpeg", NULL};
 static const char *const G_SOUND[] = {"sound.enabled", "sound.player", "sound.file", NULL};
-static const char *const G_EDIT[] = {
-	"edit.color",
-	"edit.width",
-	"edit.tool",
-	"edit.always",
-	"edit.mode",
-	"edit.instant_capture",
-	"edit.start_with_tool",
-	"edit.multi_select",
-	"edit.line_style",
-	"edit.smooth",
-	"edit.eyedropper_edits",
-	"edit.swatches",
-	"edit.toolbar_placement",
-	"edit.toolbar_output",
-	"edit.toolbar_pos",
-	NULL,
-};
+static const char *const G_EDIT[] = {"edit.color", "edit.width", "edit.tool", "edit.always", "edit.mode",
+									 "edit.instant_capture", "edit.start_with_tool", "edit.multi_select", "edit.line_style",
+									 "edit.smooth", "edit.eyedropper_edits", "edit.swatches", "edit.toolbar_placement",
+									 "edit.toolbar_output", "edit.toolbar_pos", NULL};
 static const char *const G_ENCODER[] = {"png.level", "jpeg.quality", "webp.quality",
 										"webp.lossless", NULL};
 static const char *const G_OCR[] = {"ocr.tesseract", "ocr.lang", NULL};
@@ -121,77 +85,32 @@ static const char *const G_REGION[] = {"region.window_snap", "region.window_radi
 									   "region.show_coords", "region.magnifier_edits",
 									   "region.repeat_last",
 									   "region.last", NULL};
-static const char *const G_TRANSLATE[] = {
-	"translate.target",
-	"translate.backend",
-	"translate.url",
-	"translate.api_key",
-	NULL,
-};
-static const char *const G_TEXT_CARD[] = {
-	"text_card.dismiss_secs",
-	"text_card.position",
-	"text_card.output",
-	NULL,
-};
+static const char *const G_TRANSLATE[] = {"translate.target", "translate.backend", "translate.url", "translate.api_key", NULL};
+static const char *const G_TEXT_CARD[] = {"text_card.dismiss_secs", "text_card.position", "text_card.output", NULL};
 static const char *const G_PLUGINS[] = {"plugins.confirm_remove", NULL};
-static const char *const G_HISTORY[] = {
-	"history.enabled",
-	"history.ocr",
-	"history.confirm_delete",
-	NULL,
-};
-static const char *const G_TRAY[] = {
-	"tray.icon",
-	NULL,
-};
-static const char *const G_PREVIEW[] = {
-	"preview.enabled",
-	"preview.size",
-	"preview.position",
-	"preview.output",
-	"preview.dismiss_secs",
-	NULL,
-};
+static const char *const G_HISTORY[] = {"history.enabled", "history.ocr", "history.confirm_delete", NULL};
+static const char *const G_TRAY[] = {"tray.icon", NULL};
+static const char *const G_PREVIEW[] = {"preview.enabled", "preview.size", "preview.position", "preview.output",
+										"preview.dismiss_secs", NULL};
 
-static const char *const G_SERVICES[] = {
-	"services.zipline.auth",
-	"services.zipline.domain",
-	"services.zipline.chunked",
-	"services.zipline.chunk_size",
-	"services.nest.auth",
-	"services.nest.folder",
-	"services.fakecrime.auth",
-	"services.ez.auth",
-	"services.guns.auth",
-	"services.pixelvault.auth",
-	NULL,
-};
+static const char *const G_SERVICES[] = {"services.zipline.auth", "services.zipline.domain", "services.zipline.chunked",
+										 "services.zipline.chunk_size", "services.nest.auth", "services.nest.folder",
+										 "services.fakecrime.auth", "services.ez.auth", "services.guns.auth",
+										 "services.pixelvault.auth", NULL};
 
-static const char *const *const KEY_GROUPS[] = {
-	G_TOP,
-	G_RECORDING,
-	G_SOUND,
-	G_EDIT,
-	G_ENCODER,
-	G_OCR,
-	G_CAPTURE,
-	G_REGION,
-	G_GUI,
-	G_TRANSLATE,
-	G_TEXT_CARD,
-	G_PREVIEW,
-	G_TRAY,
-	G_PLUGINS,
-	G_HISTORY,
-	G_SERVICES,
-	NULL,
-};
+static const char *const *const KEY_GROUPS[] = {G_TOP, G_RECORDING, G_SOUND, G_EDIT, G_ENCODER, G_OCR, G_CAPTURE, G_REGION, G_GUI,
+												G_TRANSLATE, G_TEXT_CARD, G_PREVIEW, G_TRAY, G_PLUGINS, G_HISTORY, G_SERVICES, NULL};
 
 void config_each_key(void (*fn)(const char *key, void *data), void *data) {
 	for (size_t g = 0; KEY_GROUPS[g]; g++)
 		for (size_t i = 0; KEY_GROUPS[g][i]; i++)
 			fn(KEY_GROUPS[g][i], data);
+}
+
+bool cfg_help_key_listed(const char *key) {
+	for (size_t g = 0; KEY_GROUPS[g]; g++)
+		if (cfg_in_list(key, KEY_GROUPS[g])) return true;
+	return false;
 }
 
 static bool key_namespace_exists(const char *input) {

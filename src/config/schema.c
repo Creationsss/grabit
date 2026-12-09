@@ -9,7 +9,6 @@
 #include "log.h"
 #include "region/edit_persist.h"
 #include "region/keybinds.h"
-#include "region/region.h"
 #include "upload/upload.h"
 #include "util/util.h"
 
@@ -23,49 +22,18 @@ static const char *VALS_format[] = {"png", "jpeg", "webp", NULL};
 static const struct config_alias ALIAS_format[] = {{"jpg", "jpeg"}, {NULL, NULL}};
 static const char *VALS_translate_backend[] = {"trans", "libretranslate", "deepl", NULL};
 
-static const char *VALS_x264_tune[] = {
-	"film",
-	"animation",
-	"grain",
-	"stillimage",
-	"psnr",
-	"ssim",
-	"fastdecode",
-	"zerolatency",
-	NULL,
-};
+static const char *VALS_x264_tune[] = {"film", "animation", "grain", "stillimage", "psnr", "ssim", "fastdecode", "zerolatency", NULL};
 
-static const char *VALS_pix_fmt[] = {
-	"yuv420p",
-	"yuv422p",
-	"yuv444p",
-	"yuv420p10le",
-	NULL,
-};
+static const char *VALS_pix_fmt[] = {"yuv420p", "yuv422p", "yuv444p", "yuv420p10le", NULL};
 
 static const char *VALS_record_format[] = {"mp4", "webm", "gif", NULL};
 
-static const char *VALS_x264_preset[] = {
-	"ultrafast",
-	"superfast",
-	"veryfast",
-	"faster",
-	"fast",
-	"medium",
-	"slow",
-	"slower",
-	"veryslow",
-	NULL,
-};
+static const char *VALS_x264_preset[] = {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow", NULL};
 
 static int validate_int_in_range(const char *key, const char *value, long lo, long hi) {
-	if (!*value) {
-		log_error("%s must be an integer", key);
-		return -1;
-	}
 	char *end = NULL;
 	long n = strtol(value, &end, 10);
-	if (!end || *end != '\0') {
+	if (!*value || *end != '\0') {
 		log_error("%s must be an integer", key);
 		return -1;
 	}
@@ -81,16 +49,7 @@ static const char *VALS_capture_backend[] = {"auto", "wlr", "ext", "kwin", NULL}
 static const char *VALS_toolbar_placement[] = {"top", "attach", NULL};
 static const char *VALS_edit_mode[] = {"overlay", "window", NULL};
 
-static const char *VALS_show_position[] = {
-	"top-left",
-	"top-center",
-	"top-right",
-	"bottom-left",
-	"bottom-center",
-	"bottom-right",
-	"center",
-	NULL,
-};
+static const char *VALS_show_position[] = {"top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right", "center", NULL};
 
 struct cfg_enum_key {
 	const char *key;
@@ -160,25 +119,12 @@ const char *cfg_canonical_key(const char *key) {
 static const char *const OUTPUT_KEYS[] = {"preview.output", "text_card.output",
 										  "edit.toolbar_output", NULL};
 
-static const char *TRAY_ICONS[] = {
-	"hand",
-	"camera-photo",
-	"camera-photo-symbolic",
-	"applets-screenshooter",
-	"accessories-screenshot",
-	"gnome-screenshot",
-	"org.gnome.Screenshot",
-	"spectacle",
-	"flameshot",
-	"ksnip",
-	"deepin-screenshot",
-	"screenshot",
-	"camera",
-	"camera-web",
-	"media-record",
-	"applications-graphics",
-	NULL,
-};
+static const char *TRAY_ICONS[] = {"hand", "camera-photo", "camera-photo-symbolic",
+								   "applets-screenshooter", "accessories-screenshot",
+								   "gnome-screenshot", "org.gnome.Screenshot", "spectacle",
+								   "flameshot", "ksnip", "deepin-screenshot", "screenshot",
+								   "camera", "camera-web", "media-record",
+								   "applications-graphics", NULL};
 
 static void classify(const char *key, struct config_key_info *out) {
 	*out = (struct config_key_info){.kind = CFG_KIND_TEXT};

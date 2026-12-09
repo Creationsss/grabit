@@ -14,7 +14,7 @@ static const char *VALS_zl_format[] = {"random", "date", "uuid", "name", "gfycat
 static const char *VALS_zl_compress[] = {"jpg", "png", "webp", "jxl", NULL};
 static const char *VALS_zl_true_only[] = {"true", NULL};
 
-const struct zl_hdr gcfg_zl_headers[] = {
+static const struct zl_hdr gcfg_zl_headers[] = {
 	{"x-zipline-deletes-at", ZL_FREE, NULL},
 	{"x-zipline-format", ZL_ENUM, VALS_zl_format},
 	{"x-zipline-image-compression-percent", ZL_INT_PCT, NULL},
@@ -28,12 +28,11 @@ const struct zl_hdr gcfg_zl_headers[] = {
 	{"x-zipline-domain", ZL_FREE, NULL},
 	{"x-zipline-file-extension", ZL_FREE, NULL},
 };
-const size_t gcfg_zl_headers_n = sizeof gcfg_zl_headers / sizeof gcfg_zl_headers[0];
+static const size_t gcfg_zl_headers_n = sizeof gcfg_zl_headers / sizeof gcfg_zl_headers[0];
 
 const struct zl_hdr *gcfg_zl_find(const char *name) {
-	for (size_t i = 0; i < gcfg_zl_headers_n; i++) {
+	for (size_t i = 0; i < gcfg_zl_headers_n; i++)
 		if (strcmp(gcfg_zl_headers[i].name, name) == 0) return &gcfg_zl_headers[i];
-	}
 	return NULL;
 }
 
@@ -55,24 +54,14 @@ int gcfg_validate_zl_header(const char *hdr, const char *value) {
 					  "`grabit unset services.zipline.headers.%s`",
 					  hdr, spec->allowed[0], hdr);
 		} else {
-			struct grabit_buf b = {0};
-			for (size_t i = 0; spec->allowed[i]; i++) {
-				if (i) grabit_buf_putc(&b, '|');
-				grabit_buf_puts(&b, spec->allowed[i]);
-			}
-			log_error("%s must be one of %s", hdr, b.data ? b.data : "(none)");
-			grabit_buf_free(&b);
+			log_error("%s must be one of %s", hdr, grabit_join_names(spec->allowed));
 		}
 		return -1;
 	case ZL_INT:
 	case ZL_INT_PCT: {
-		if (!*value) {
-			log_error("%s must be an integer", hdr);
-			return -1;
-		}
 		char *end = NULL;
 		long n = strtol(value, &end, 10);
-		if (!end || *end != '\0') {
+		if (*end != '\0') {
 			log_error("%s must be an integer", hdr);
 			return -1;
 		}

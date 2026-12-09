@@ -9,7 +9,6 @@
 #include "util/util.h"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 
@@ -20,7 +19,7 @@ static bool path_looks_like_game(const char *path) {
 		   strstr(path, "/tesseract-engine") != NULL;
 }
 
-int grabit_ocr_check(const char *bin) {
+static int grabit_ocr_check(const char *bin) {
 	if (!bin || !bin[0]) return -1;
 
 	char resolved[4096];
@@ -83,11 +82,8 @@ int grabit_ocr_has_lang(const char *bin, const char *lang) {
 	char *argv[] = {(char *)bin, (char *)"--list-langs", NULL};
 	struct grabit_buf buf = {0};
 	int status = 0;
-	if (grabit_spawn_capture(argv, true, 1 << 16, &buf, NULL, &status) != 0) {
-		grabit_buf_free(&buf);
-		return -1;
-	}
-	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0 || !buf.data) {
+	if (grabit_spawn_capture(argv, true, 1 << 16, &buf, NULL, &status) != 0 ||
+		!WIFEXITED(status) || WEXITSTATUS(status) != 0 || !buf.data) {
 		grabit_buf_free(&buf);
 		return -1;
 	}
@@ -128,25 +124,16 @@ static char *run(const char *bin, const char *path, const char *lang, bool tsv, 
 	argv[n] = NULL;
 	struct grabit_buf buf = {0};
 	int status = 0;
-	if (grabit_spawn_capture(argv, false, 0, &buf, NULL, &status) != 0) {
-		grabit_buf_free(&buf);
-		return NULL;
-	}
-	if (!WIFEXITED(status)) {
-		grabit_buf_free(&buf);
+	int sp = grabit_spawn_capture(argv, false, 0, &buf, NULL, &status);
+	if (sp == 0 && !WIFEXITED(status))
 		log_error("ocr: tesseract killed by signal %d", WTERMSIG(status));
-		return NULL;
-	}
-	int code = WEXITSTATUS(status);
-	if (code != 0) {
+	else if (sp == 0 && WEXITSTATUS(status) != 0)
+		log_error("ocr: tesseract exited %d", WEXITSTATUS(status));
+	if (sp != 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
 		grabit_buf_free(&buf);
-		log_error("ocr: tesseract exited %d", code);
 		return NULL;
 	}
-
-	if (!buf.data) {
-		return strdup("");
-	}
+	if (!buf.data) return strdup("");
 
 	if (!tsv) buf.len = grabit_rstrip(buf.data, buf.len);
 	return buf.data;

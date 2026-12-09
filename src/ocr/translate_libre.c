@@ -93,17 +93,8 @@ char *grabit_translate_libre(const char *text, const char *target,
 	struct grabit_buf resp = {0};
 
 	endpoint = grabit_url_with_path(url, "/translate", NULL);
-	if (!endpoint) {
-		log_error("translate: out of memory");
-		goto done;
-	}
-	body = build_body(text, target, api_key);
-	if (!body) {
-		log_error("translate: out of memory");
-		goto done;
-	}
-
-	hdrs = curl_slist_append(hdrs, "Content-Type: application/json");
+	body = endpoint ? build_body(text, target, api_key) : NULL;
+	hdrs = body ? curl_slist_append(hdrs, "Content-Type: application/json") : NULL;
 	if (!hdrs) {
 		log_error("translate: out of memory");
 		goto done;

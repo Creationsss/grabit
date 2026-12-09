@@ -125,17 +125,11 @@ char *grabit_translate_deepl(const char *text, const char *target,
 	char *enc_lang = NULL;
 
 	upper = strdup(target);
-	if (!upper || !enc_text) {
-		log_error("translate: out of memory");
-		goto done;
-	}
+	if (!upper || !enc_text) goto oom;
 	for (char *p = upper; *p; p++)
 		*p = (char)toupper((unsigned char)*p);
 	enc_lang = curl_easy_escape(c, upper, 0);
-	if (!enc_lang) {
-		log_error("translate: out of memory");
-		goto done;
-	}
+	if (!enc_lang) goto oom;
 
 	if (url && url[0]) {
 		endpoint = grabit_url_with_path(url, "/v2/translate", NULL);

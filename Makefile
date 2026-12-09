@@ -311,6 +311,7 @@ GRABIT_SRCS := \
 	src/ocr/translate_libre.c \
 	src/ocr/translate_deepl.c \
 	src/ocr/words.c \
+	src/ocr/merge.c \
 	src/ocr/flatten.c \
 	src/ocr/prune.c \
 	src/sound/sound.c \

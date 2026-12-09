@@ -15,7 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 #define TRANS_BIN "trans"
@@ -37,6 +36,14 @@ static void strip_ansi(char *s) {
 	*w = '\0';
 }
 
+static void close_fds(int a[2], int b[2]) {
+	for (int i = 0; i < 2; i++) {
+		if (a[i] >= 0) close(a[i]);
+		if (b[i] >= 0) close(b[i]);
+		a[i] = b[i] = -1;
+	}
+}
+
 static char *grabit_translate_trans(const char *text, const char *target) {
 	if (!text || !target || !target[0]) return NULL;
 	if (!grabit_in_path(TRANS_BIN)) {
@@ -48,29 +55,17 @@ static char *grabit_translate_trans(const char *text, const char *target) {
 	sigemptyset(&ign.sa_mask);
 	sigaction(SIGPIPE, &ign, &prev_pipe);
 
-	int in_p[2], out_p[2];
-	if (pipe(in_p) != 0) {
+	int in_p[2] = {-1, -1}, out_p[2] = {-1, -1};
+	struct grabit_buf buf = {0};
+	if (pipe(in_p) != 0 || pipe(out_p) != 0) {
 		log_error("translate: pipe: %s", strerror(errno));
-		sigaction(SIGPIPE, &prev_pipe, NULL);
-		return NULL;
-	}
-	if (pipe(out_p) != 0) {
-		log_error("translate: pipe: %s", strerror(errno));
-		close(in_p[0]);
-		close(in_p[1]);
-		sigaction(SIGPIPE, &prev_pipe, NULL);
-		return NULL;
+		goto fail;
 	}
 
 	pid_t pid = fork();
 	if (pid < 0) {
 		log_error("translate: fork: %s", strerror(errno));
-		close(in_p[0]);
-		close(in_p[1]);
-		close(out_p[0]);
-		close(out_p[1]);
-		sigaction(SIGPIPE, &prev_pipe, NULL);
-		return NULL;
+		goto fail;
 	}
 	if (pid == 0) {
 		dup2(in_p[0], STDIN_FILENO);
@@ -79,56 +74,48 @@ static char *grabit_translate_trans(const char *text, const char *target) {
 		close(in_p[1]);
 		close(out_p[0]);
 		close(out_p[1]);
-		char *argv[] = {
-			(char *)TRANS_BIN,
-			(char *)"-b",
-			(char *)"-no-warn",
-			(char *)"-no-ansi",
-			(char *)"-t",
-			(char *)target,
-			NULL,
-		};
+		char *argv[] = {(char *)TRANS_BIN, (char *)"-b", (char *)"-no-warn", (char *)"-no-ansi",
+						(char *)"-t", (char *)target, NULL};
 		execvp(TRANS_BIN, argv);
 		_exit(127);
 	}
 	close(in_p[0]);
 	close(out_p[1]);
+	in_p[0] = out_p[1] = -1;
 
 	int64_t deadline = grabit_now_ms() + TRANSLATE_TIMEOUT_MS;
 	bool timed_out = false;
 
 	int flags = fcntl(in_p[1], F_GETFL, 0);
 	if (flags >= 0) fcntl(in_p[1], F_SETFL, flags | O_NONBLOCK);
-	int in_fd = in_p[1];
 	size_t tlen = strlen(text);
 	const char *p = text;
 	if (tlen == 0) {
-		close(in_fd);
-		in_fd = -1;
+		close(in_p[1]);
+		in_p[1] = -1;
 	}
 
-	struct grabit_buf buf = {0};
 	char chunk[4096];
 	for (;;) {
 		struct pollfd pfds[2] = {
 			{.fd = out_p[0], .events = POLLIN},
-			{.fd = in_fd, .events = POLLOUT},
+			{.fd = in_p[1], .events = POLLOUT},
 		};
-		int pr = grabit_poll_deadline(pfds, in_fd >= 0 ? 2 : 1, deadline);
+		int pr = grabit_poll_deadline(pfds, in_p[1] >= 0 ? 2 : 1, deadline);
 		if (pr == 0) {
 			timed_out = true;
 			break;
 		}
 		if (pr < 0) break;
-		if (in_fd >= 0 && pfds[1].revents) {
-			ssize_t w = write(in_fd, p, tlen);
+		if (in_p[1] >= 0 && pfds[1].revents) {
+			ssize_t w = write(in_p[1], p, tlen);
 			if (w > 0) {
 				p += w;
 				tlen -= (size_t)w;
 			}
 			if (tlen == 0 || (w < 0 && errno != EINTR && errno != EAGAIN)) {
-				close(in_fd);
-				in_fd = -1;
+				close(in_p[1]);
+				in_p[1] = -1;
 			}
 		}
 		if (!pfds[0].revents) continue;
@@ -141,17 +128,14 @@ static char *grabit_translate_trans(const char *text, const char *target) {
 		if (buf.len + (size_t)n > (16u << 20) ||
 			grabit_buf_putn(&buf, chunk, (size_t)n) != 0) {
 			grabit_buf_free(&buf);
-			if (in_fd >= 0) close(in_fd);
-			close(out_p[0]);
+			close_fds(in_p, out_p);
 			kill(pid, SIGTERM);
 			(void)grabit_reap_grace(pid, NULL, 2000);
-			sigaction(SIGPIPE, &prev_pipe, NULL);
 			log_error("translate: output too large or oom");
-			return NULL;
+			goto fail;
 		}
 	}
-	if (in_fd >= 0) close(in_fd);
-	close(out_p[0]);
+	close_fds(in_p, out_p);
 	int status = 0;
 	if (timed_out) {
 		log_error("translate: timed out after %ds; killing `%s`",
@@ -159,9 +143,7 @@ static char *grabit_translate_trans(const char *text, const char *target) {
 		kill(pid, SIGTERM);
 		(void)grabit_reap_grace(pid, &status, 2000);
 	} else if (grabit_waitpid_intr(pid, &status) != 0) {
-		grabit_buf_free(&buf);
-		sigaction(SIGPIPE, &prev_pipe, NULL);
-		return NULL;
+		goto fail;
 	}
 	sigaction(SIGPIPE, &prev_pipe, NULL);
 	if (timed_out || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
@@ -170,13 +152,17 @@ static char *grabit_translate_trans(const char *text, const char *target) {
 		return NULL;
 	}
 
-	if (!buf.data) {
-		return strdup("");
-	}
+	if (!buf.data) return strdup("");
 	buf.data[buf.len] = '\0';
 	strip_ansi(buf.data);
 	grabit_rstrip(buf.data, strlen(buf.data));
 	return buf.data;
+
+fail:
+	close_fds(in_p, out_p);
+	grabit_buf_free(&buf);
+	sigaction(SIGPIPE, &prev_pipe, NULL);
+	return NULL;
 }
 
 char *grabit_translate(const char *text, const char *target,

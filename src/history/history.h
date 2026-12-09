@@ -41,8 +41,6 @@ struct history_list {
 };
 
 const char *history_file(void);
-bool history_enabled(struct config *cfg, enum history_kind kind);
-int history_add(struct config *cfg, struct history_entry *e);
 int history_load(unsigned kinds, struct history_list *out);
 void history_list_free(struct history_list *l);
 const struct history_entry *history_find(const struct history_list *l, const char *ref);
@@ -60,7 +58,6 @@ void history_record_file(struct config *cfg, const char *path, bool video);
 void history_record_ocr(struct config *cfg, const char *text, const char *lang,
 						const char *target);
 
-const char *history_kind_name(enum history_kind kind);
 char *history_entry_json(const struct history_entry *e);
 
 enum {

@@ -118,6 +118,7 @@ GRABIT_SRCS := \
 	src/app/dispatch.c \
 	src/capture/edit_file.c \
 	src/args.c \
+	src/args_names.c \
 	src/log.c \
 	src/paths.c \
 	src/util/util.c \

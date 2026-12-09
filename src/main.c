@@ -8,18 +8,14 @@
 #include <string.h>
 
 #include "args.h"
-#include "capture/freeze.h"
 #include "config/config.h"
 #include "exit.h"
 #include "log.h"
 #include "notify/notify.h"
-#include "paths.h"
 #include "pin/pin.h"
 #include "plugin/dispatch.h"
 #include "record/pid.h"
 #include "record/record.h"
-#include "region/edit_persist.h"
-#include "sound/sound.h"
 #include "tray/apptray.h"
 #include "util/util.h"
 
@@ -37,10 +33,6 @@ static void install_signal_handlers(void) {
 	grabit_install_signal_handler(SIGHUP, on_signal);
 }
 
-static int run_record(struct config *cfg, const struct args *a) {
-	return record_toggle(cfg, a);
-}
-
 static int run(const struct args *a) {
 	struct config cfg;
 	if (config_load_full(&cfg) != 0) return 1;
@@ -54,13 +46,10 @@ static int run(const struct args *a) {
 	if (!eff_a.edit && !a->file &&
 		(eff == ACTION_UPLOAD || eff == ACTION_COPY ||
 		 eff == ACTION_OUTPUT || eff == ACTION_PIN)) {
-		const char *v = config_get(&cfg, "edit.always");
-		if (v && strcmp(v, "true") == 0) eff_a.edit = true;
+		if (config_get_bool(&cfg, "edit.always", false)) eff_a.edit = true;
 	}
-	if (!eff_a.last_region && !eff_a.no_last) {
-		const char *v = config_get(&cfg, "region.repeat_last");
-		if (v && strcmp(v, "true") == 0) eff_a.last_region = true;
-	}
+	if (!eff_a.last_region && !eff_a.no_last && config_get_bool(&cfg, "region.repeat_last", false))
+		eff_a.last_region = true;
 	if (!eff_a.delay_set)
 		eff_a.delay_secs = config_get_int_clamp(&cfg, "capture.delay_secs", 0, 0, 3600);
 	a = &eff_a;
@@ -80,7 +69,7 @@ static int run(const struct args *a) {
 		rc = gapp_run_ocr(&cfg, a);
 		break;
 	case ACTION_RECORD:
-		rc = run_record(&cfg, a);
+		rc = record_toggle(&cfg, a);
 		break;
 	case ACTION_PIN:
 		rc = gapp_run_pin(&cfg, a);

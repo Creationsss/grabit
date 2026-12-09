@@ -58,4 +58,13 @@ void grabit_cursor_apply(struct wl_pointer *p, uint32_t serial,
 						 struct wl_surface *surface, struct wl_cursor *c,
 						 int32_t scale);
 
+struct wl_cursor_theme *grabit_cursor_begin(struct grabit_wl_state *s, struct wl_pointer *p,
+											int32_t scale,
+											struct wp_cursor_shape_device_v1 **shape);
+void grabit_cursor_show(struct wp_cursor_shape_device_v1 *dev, uint32_t shape,
+						struct wl_pointer *p, uint32_t serial, struct wl_surface *surface,
+						struct wl_cursor *c, int32_t scale);
+void grabit_cursor_end(struct wp_cursor_shape_device_v1 *shape, struct wl_surface *surface,
+					   struct wl_cursor_theme *theme);
+
 #endif

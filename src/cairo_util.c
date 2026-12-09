@@ -12,13 +12,10 @@ struct arrow_head {
 };
 
 cairo_surface_t *grabit_cairo_promote_argb32(cairo_surface_t *src) {
-	cairo_surface_t *out = cairo_image_surface_create(
-		CAIRO_FORMAT_ARGB32, cairo_image_surface_get_width(src),
-		cairo_image_surface_get_height(src));
-	if (cairo_surface_status(out) != CAIRO_STATUS_SUCCESS) {
-		cairo_surface_destroy(out);
-		return NULL;
-	}
+	cairo_surface_t *out = grabit_cairo_image_new(CAIRO_FORMAT_ARGB32,
+												  cairo_image_surface_get_width(src),
+												  cairo_image_surface_get_height(src));
+	if (!out) return NULL;
 	cairo_t *cr = cairo_create(out);
 	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
 	cairo_set_source_surface(cr, src, 0, 0);

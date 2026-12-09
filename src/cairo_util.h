@@ -21,14 +21,19 @@ static inline void grabit_cairo_set_source_argb(cairo_t *cr, uint32_t color, dou
 	cairo_set_source_rgba(cr, r, g, b, alpha);
 }
 
+static inline cairo_surface_t *grabit_cairo_ok(cairo_surface_t *s) {
+	if (cairo_surface_status(s) == CAIRO_STATUS_SUCCESS) return s;
+	cairo_surface_destroy(s);
+	return NULL;
+}
+
+static inline cairo_surface_t *grabit_cairo_image_new(cairo_format_t fmt, int32_t w, int32_t h) {
+	return grabit_cairo_ok(cairo_image_surface_create(fmt, w, h));
+}
+
 static inline cairo_surface_t *grabit_cairo_image(void *data, cairo_format_t fmt,
 												  int32_t w, int32_t h, int32_t stride) {
-	cairo_surface_t *s = cairo_image_surface_create_for_data(data, fmt, w, h, stride);
-	if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
-		cairo_surface_destroy(s);
-		return NULL;
-	}
-	return s;
+	return grabit_cairo_ok(cairo_image_surface_create_for_data(data, fmt, w, h, stride));
 }
 
 static inline cairo_surface_t *grabit_cairo_image_argb(void *data, int32_t w, int32_t h,

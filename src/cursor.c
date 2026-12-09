@@ -85,6 +85,33 @@ void grabit_cursor_apply(struct wl_pointer *p, uint32_t serial,
 	wl_surface_commit(surface);
 }
 
+struct wl_cursor_theme *grabit_cursor_begin(struct grabit_wl_state *s, struct wl_pointer *p,
+											int32_t scale,
+											struct wp_cursor_shape_device_v1 **shape) {
+	if (!p) return NULL;
+	if (s->cursor_shape_manager) {
+		*shape = wp_cursor_shape_manager_v1_get_pointer(s->cursor_shape_manager, p);
+		return NULL;
+	}
+	return grabit_cursor_theme_load(s->shm, scale);
+}
+
+void grabit_cursor_show(struct wp_cursor_shape_device_v1 *dev, uint32_t shape,
+						struct wl_pointer *p, uint32_t serial, struct wl_surface *surface,
+						struct wl_cursor *c, int32_t scale) {
+	if (dev)
+		wp_cursor_shape_device_v1_set_shape(dev, serial, shape);
+	else
+		grabit_cursor_apply(p, serial, surface, c, scale);
+}
+
+void grabit_cursor_end(struct wp_cursor_shape_device_v1 *shape, struct wl_surface *surface,
+					   struct wl_cursor_theme *theme) {
+	if (shape) wp_cursor_shape_device_v1_destroy(shape);
+	if (surface) wl_surface_destroy(surface);
+	if (theme) wl_cursor_theme_destroy(theme);
+}
+
 static const char *const CURSOR_NAMES[GCUR_COUNT][5] = {
 	[GCUR_DEFAULT] = {"left_ptr", "default", "arrow", NULL},
 	[GCUR_HAND] = {"pointer", "hand2", "pointing_hand", "hand", NULL},
@@ -165,9 +192,7 @@ void grabit_cursor_set_apply(struct grabit_cursor_set *c, uint32_t serial,
 }
 
 void grabit_cursor_set_finish(struct grabit_cursor_set *c) {
-	if (c->device) wp_cursor_shape_device_v1_destroy(c->device);
-	if (c->surface) wl_surface_destroy(c->surface);
-	if (c->theme) wl_cursor_theme_destroy(c->theme);
+	grabit_cursor_end(c->device, c->surface, c->theme);
 	c->device = NULL;
 	c->surface = NULL;
 	c->theme = NULL;

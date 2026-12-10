@@ -10,12 +10,8 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <sys/mman.h>
-#include <unistd.h>
 
 #include <linux/input-event-codes.h>
-
-#include <xkbcommon/xkbcommon-names.h>
 
 #include "region/keybinds_internal.h"
 
@@ -94,7 +90,7 @@ static bool load(struct config *cfg, const char *key, const char *def,
 	return explicit_bind;
 }
 
-bool region_keybind_eq(const struct keybind *a, const struct keybind *b) {
+static bool region_keybind_eq(const struct keybind *a, const struct keybind *b) {
 	if (a->is_button != b->is_button) return false;
 	if (a->is_button) return a->button == b->button;
 	return a->sym == b->sym && a->mods == b->mods;
@@ -202,76 +198,6 @@ size_t region_keymap_clashes(struct config *cfg, struct region_keybind_clash *ou
 	return n;
 }
 
-static bool list_has_key(const struct keybind_list *list, xkb_keysym_t sym,
-						 uint8_t mods) {
-	xkb_keysym_t ns = gkb_norm_sym(sym);
-	for (uint8_t i = 0; i < list->n; i++) {
-		const struct keybind *b = &list->items[i];
-		if (!b->is_button && b->sym == ns && gkb_mods_match(b->mods, mods))
-			return true;
-	}
-	return false;
-}
-
-static void first_key(const struct keybind_list *list, char *out, size_t n) {
-	out[0] = '\0';
-	for (uint8_t i = 0; i < list->n; i++) {
-		if (list->items[i].is_button) continue;
-		region_keybind_format(&list->items[i], out, n);
-		return;
-	}
-}
-
-void region_keybind_first(const struct region_keymap *km, enum region_action act,
-						  char *out, size_t n) {
-	out[0] = '\0';
-	if (act >= KA_COUNT) return;
-	first_key(&km->actions[act], out, n);
-}
-
-void region_keybind_first_tool(const struct region_keymap *km, int tool, char *out,
-							   size_t n) {
-	out[0] = '\0';
-	if (tool < 0 || tool >= TOOL_COUNT) return;
-	first_key(&km->tools[tool], out, n);
-}
-
-bool region_key_action(const struct region_keymap *km, enum region_action act,
-					   xkb_keysym_t sym, uint8_t mods) {
-	if (act >= KA_COUNT) return false;
-	return list_has_key(&km->actions[act], sym, mods);
-}
-
-bool region_action_matches_sym(const struct region_keymap *km, enum region_action act,
-							   xkb_keysym_t sym) {
-	if (act >= KA_COUNT) return false;
-	xkb_keysym_t ns = gkb_norm_sym(sym);
-	const struct keybind_list *list = &km->actions[act];
-	for (uint8_t i = 0; i < list->n; i++) {
-		if (!list->items[i].is_button && list->items[i].sym == ns) return true;
-	}
-	return false;
-}
-
-bool region_button_action(const struct region_keymap *km, enum region_action act,
-						  uint32_t button) {
-	if (act >= KA_COUNT) return false;
-	const struct keybind_list *list = &km->actions[act];
-	for (uint8_t i = 0; i < list->n; i++) {
-		if (list->items[i].is_button && list->items[i].button == button)
-			return true;
-	}
-	return false;
-}
-
-int32_t region_key_tool(const struct region_keymap *km, xkb_keysym_t sym,
-						uint8_t mods) {
-	for (int t = 0; t < TOOL_COUNT; t++) {
-		if (list_has_key(&km->tools[t], sym, mods)) return t;
-	}
-	return -1;
-}
-
 bool region_keybind_validate(const char *value) {
 	if (!value || !*value) return true;
 	const char *p = value, *tok;
@@ -299,26 +225,19 @@ const char *region_keybind_action_key(enum region_action act) {
 }
 
 const char *region_keybind_default(const char *key) {
-	for (int a = 0; a < KA_COUNT; a++) {
+	for (int a = 0; a < KA_COUNT; a++)
 		if (strcmp(key, ACTION_KEYS[a]) == 0) return ACTION_DEFAULTS[a];
-	}
-	if (strncmp(key, "keys.tool.", 10) == 0) {
-		for (int t = 0; t < TOOL_COUNT; t++) {
-			if (strcmp(key + 10, grabit_tool_names[t]) == 0) return TOOL_DEFAULTS[t];
-		}
-	}
+	for (int t = 0; strncmp(key, "keys.tool.", 10) == 0 && t < TOOL_COUNT; t++)
+		if (strcmp(key + 10, grabit_tool_names[t]) == 0) return TOOL_DEFAULTS[t];
 	return NULL;
 }
 
 void region_keybind_format(const struct keybind *b, char *out, size_t n) {
 	if (b->is_button) {
-		const char *name = NULL;
-		if (b->button == BTN_LEFT)
-			name = "left";
-		else if (b->button == BTN_RIGHT)
-			name = "right";
-		else if (b->button == BTN_MIDDLE)
-			name = "middle";
+		const char *name = b->button == BTN_LEFT	 ? "left"
+						   : b->button == BTN_RIGHT	 ? "right"
+						   : b->button == BTN_MIDDLE ? "middle"
+													 : NULL;
 		if (name)
 			snprintf(out, n, "mouse:%s", name);
 		else

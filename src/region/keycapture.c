@@ -11,10 +11,8 @@
 #include "wm/wm.h"
 
 #include <wayland-client.h>
-#include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "cursor-shape-v1-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 #include "region/keycapture_internal.h"
@@ -61,17 +59,11 @@ int region_keybind_watch(struct grabit_wl_state *s, const char *action_key,
 		st.pointer = wl_seat_get_pointer(s->seat);
 		if (st.pointer) {
 			wl_pointer_add_listener(st.pointer, &gkc_ptr_listener, &st);
-			if (s->cursor_shape_manager) {
-				st.cursor_shape = wp_cursor_shape_manager_v1_get_pointer(
-					s->cursor_shape_manager, st.pointer);
-			} else {
-				st.cursor_theme = grabit_cursor_theme_load(
-					s->shm, grabit_output_scale(st.go));
-				if (st.cursor_theme) {
-					st.cursor = grabit_cursor_load_default(st.cursor_theme);
-					if (st.cursor)
-						st.cursor_surface = wl_compositor_create_surface(s->compositor);
-				}
+			st.cursor_theme = grabit_cursor_begin(s, st.pointer, grabit_output_scale(st.go),
+												  &st.cursor_shape);
+			if (st.cursor_theme) {
+				st.cursor = grabit_cursor_load_default(st.cursor_theme);
+				if (st.cursor) st.cursor_surface = wl_compositor_create_surface(s->compositor);
 			}
 		}
 	}
@@ -82,19 +74,12 @@ int region_keybind_watch(struct grabit_wl_state *s, const char *action_key,
 	while (!st.done && grabit_wl_pump(s, -1) >= 0)
 		;
 
-	int rc;
-	if (st.cancelled || st.caps.n == 0) {
-		rc = 1;
-	} else {
-		region_keybind_list_join(&st.caps, out, out_size);
-		rc = 0;
-	}
+	int rc = st.cancelled || st.caps.n == 0;
+	if (!rc) region_keybind_list_join(&st.caps, out, out_size);
 
 	if (st.pointer) wl_pointer_release(st.pointer);
 	if (st.keyboard) wl_keyboard_release(st.keyboard);
-	if (st.cursor_surface) wl_surface_destroy(st.cursor_surface);
-	if (st.cursor_shape) wp_cursor_shape_device_v1_destroy(st.cursor_shape);
-	if (st.cursor_theme) wl_cursor_theme_destroy(st.cursor_theme);
+	grabit_cursor_end(st.cursor_shape, st.cursor_surface, st.cursor_theme);
 	if (st.xkb_state) xkb_state_unref(st.xkb_state);
 	if (st.xkb_keymap) xkb_keymap_unref(st.xkb_keymap);
 	xkb_context_unref(st.xkb_ctx);

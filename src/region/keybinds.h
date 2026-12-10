@@ -108,7 +108,6 @@ enum region_capture {
 	REGION_CAPTURE_CANCEL,
 };
 
-bool region_keybind_eq(const struct keybind *a, const struct keybind *b);
 bool region_keybind_list_add(struct keybind_list *list, const struct keybind *b);
 void region_keybind_list_join(const struct keybind_list *list, char *out, size_t n);
 enum region_capture region_capture_key(struct keybind_list *list, xkb_keysym_t sym, uint8_t mods);

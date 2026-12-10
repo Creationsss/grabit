@@ -49,7 +49,5 @@ extern const struct zwlr_layer_surface_v1_listener gkc_layer_listener;
 extern const struct wl_keyboard_listener gkc_kb_listener;
 extern const struct wl_pointer_listener gkc_ptr_listener;
 
-struct _cairo;
-void gkc_draw(struct _cairo *cr, struct kc_state *s);
 void gkc_render(struct kc_state *s);
 #endif

@@ -233,6 +233,7 @@ GRABIT_SRCS := \
 	src/region/textsel_strip.c \
 	src/region/magnifier_render.c \
 	src/region/keybinds.c \
+	src/region/keybinds_match.c \
 	src/region/keybinds_parse.c \
 	src/region/keycapture.c \
 	src/region/keycapture_input.c \

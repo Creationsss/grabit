@@ -14,7 +14,7 @@
 #include <cairo/cairo.h>
 #include <wayland-client.h>
 
-void gkc_draw(cairo_t *cr, struct kc_state *s) {
+static void gkc_draw(cairo_t *cr, struct kc_state *s) {
 	grabit_ui_window_panel(cr, s->w, s->h, 1.0, grabit_ui_radius(GUI_R_PANEL));
 	double tw = s->w - KC_PAD * 2;
 

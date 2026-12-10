@@ -11,12 +11,9 @@
 #include "wl/wl.h"
 #include "wl/xkb.h"
 
-#include <unistd.h>
-
 #include <linux/input-event-codes.h>
 
 #include <wayland-client.h>
-#include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include "cursor-shape-v1-client-protocol.h"
@@ -45,10 +42,7 @@ static void layer_configure(void *data, struct zwlr_layer_surface_v1 *ls,
 	s->scale = grabit_output_scale(s->go);
 	s->w = (int32_t)w;
 	s->h = (int32_t)h;
-	int32_t pw = s->w * s->scale;
-	int32_t ph = s->h * s->scale;
-
-	if (grabit_shm_argb_buf(s->wls->shm, "grabit-keycapture", pw, ph, &s->buf) != 0)
+	if (grabit_shm_argb_buf(s->wls->shm, "grabit-keycapture", s->w * s->scale, s->h * s->scale, &s->buf) != 0)
 		return;
 
 	gkc_render(s);
@@ -72,23 +66,6 @@ static void kb_keymap(void *data, struct wl_keyboard *kb, uint32_t format,
 	(void)kb;
 	struct kc_state *s = data;
 	grabit_xkb_keymap_from_fd(s->xkb_ctx, format, fd, size, &s->xkb_keymap, &s->xkb_state);
-}
-
-static void kb_enter(void *d, struct wl_keyboard *kb, uint32_t serial,
-					 struct wl_surface *surf, struct wl_array *keys) {
-	(void)d;
-	(void)kb;
-	(void)serial;
-	(void)surf;
-	(void)keys;
-}
-
-static void kb_leave(void *d, struct wl_keyboard *kb, uint32_t serial,
-					 struct wl_surface *surf) {
-	(void)d;
-	(void)kb;
-	(void)serial;
-	(void)surf;
 }
 
 static void kb_key(void *data, struct wl_keyboard *kb, uint32_t serial,
@@ -127,20 +104,13 @@ static void kb_modifiers(void *data, struct wl_keyboard *kb, uint32_t serial,
 		xkb_state_update_mask(s->xkb_state, depressed, latched, locked, 0, 0, group);
 }
 
-static void kb_repeat(void *d, struct wl_keyboard *kb, int32_t rate, int32_t delay) {
-	(void)d;
-	(void)kb;
-	(void)rate;
-	(void)delay;
-}
-
 const struct wl_keyboard_listener gkc_kb_listener = {
 	.keymap = kb_keymap,
-	.enter = kb_enter,
-	.leave = kb_leave,
+	.enter = gkb_enter_noop,
+	.leave = gkb_leave_noop,
 	.key = kb_key,
 	.modifiers = kb_modifiers,
-	.repeat_info = kb_repeat,
+	.repeat_info = gkb_repeat_noop,
 };
 
 static void ptr_enter(void *data, struct wl_pointer *p, uint32_t serial,
@@ -149,28 +119,8 @@ static void ptr_enter(void *data, struct wl_pointer *p, uint32_t serial,
 	(void)sx;
 	(void)sy;
 	struct kc_state *s = data;
-	if (s->cursor_shape)
-		wp_cursor_shape_device_v1_set_shape(s->cursor_shape, serial,
-											WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
-	else if (s->cursor)
-		grabit_cursor_apply(p, serial, s->cursor_surface, s->cursor, s->scale);
-}
-
-static void ptr_leave(void *d, struct wl_pointer *p, uint32_t serial,
-					  struct wl_surface *surf) {
-	(void)d;
-	(void)p;
-	(void)serial;
-	(void)surf;
-}
-
-static void ptr_motion(void *d, struct wl_pointer *p, uint32_t time,
-					   wl_fixed_t sx, wl_fixed_t sy) {
-	(void)d;
-	(void)p;
-	(void)time;
-	(void)sx;
-	(void)sy;
+	grabit_cursor_show(s->cursor_shape, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT, p, serial,
+					   s->cursor_surface, s->cursor, s->scale);
 }
 
 static void ptr_button(void *data, struct wl_pointer *p, uint32_t serial,
@@ -184,14 +134,13 @@ static void ptr_button(void *data, struct wl_pointer *p, uint32_t serial,
 		log_debug("watch: left mouse is reserved for draw/select");
 		return;
 	}
-	struct keybind b = {.is_button = true, .button = button};
-	gkc_add(s, &b);
+	gkc_add(s, &(struct keybind){.is_button = true, .button = button});
 }
 
 const struct wl_pointer_listener gkc_ptr_listener = {
 	.enter = ptr_enter,
-	.leave = ptr_leave,
-	.motion = ptr_motion,
+	.leave = gptr_leave_noop,
+	.motion = gptr_motion_noop,
 	.button = ptr_button,
 	.axis = gptr_axis_noop,
 };

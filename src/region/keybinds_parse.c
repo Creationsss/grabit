@@ -14,8 +14,6 @@
 
 #include <linux/input-event-codes.h>
 
-#include <xkbcommon/xkbcommon-names.h>
-
 #include "region/keybinds_internal.h"
 
 xkb_keysym_t gkb_norm_sym(xkb_keysym_t s) {
@@ -56,23 +54,16 @@ static bool parse_mouse_button(const char *name, uint32_t *out) {
 		*out = (uint32_t)n;
 		return true;
 	}
-	if (strcasecmp(name, "left") == 0)
-		*out = BTN_LEFT;
-	else if (strcasecmp(name, "right") == 0)
-		*out = BTN_RIGHT;
-	else if (strcasecmp(name, "middle") == 0)
-		*out = BTN_MIDDLE;
-	else if (strcasecmp(name, "back") == 0)
-		*out = BTN_BACK;
-	else if (strcasecmp(name, "forward") == 0)
-		*out = BTN_FORWARD;
-	else if (strcasecmp(name, "side") == 0)
-		*out = BTN_SIDE;
-	else if (strcasecmp(name, "extra") == 0)
-		*out = BTN_EXTRA;
-	else
-		return false;
-	return true;
+	static const struct {
+		const char *name;
+		uint32_t button;
+	} buttons[] = {{"left", BTN_LEFT}, {"right", BTN_RIGHT}, {"middle", BTN_MIDDLE}, {"back", BTN_BACK}, {"forward", BTN_FORWARD}, {"side", BTN_SIDE}, {"extra", BTN_EXTRA}};
+	for (size_t i = 0; i < sizeof buttons / sizeof buttons[0]; i++) {
+		if (strcasecmp(name, buttons[i].name) != 0) continue;
+		*out = buttons[i].button;
+		return true;
+	}
+	return false;
 }
 
 uint8_t gkb_mod_from_name(const char *name) {
@@ -164,10 +155,9 @@ void gkb_parse_list(const char *value, struct keybind_list *list) {
 	size_t len;
 	while (gkb_tok_next(&p, &tok, &len)) {
 		struct keybind kb;
-		if (gkb_parse_bind(tok, len, &kb)) {
+		if (gkb_parse_bind(tok, len, &kb))
 			region_keybind_list_add(list, &kb);
-		} else if (!gkb_tok_blank(tok, len)) {
+		else if (!gkb_tok_blank(tok, len))
 			log_warn("keys: ignoring invalid binding `%.*s`", (int)len, tok);
-		}
 	}
 }

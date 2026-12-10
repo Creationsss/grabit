@@ -11,6 +11,11 @@
 #define UI_THUMB_MIN 28
 #define UI_WHEEL_DETENT 10.0
 
+static double ui_scroll_max(const struct ui_scroll *s) {
+	double over = s->content_h - s->view_h;
+	return over > 0 ? over : 0;
+}
+
 void ui_scroll_set(struct ui_scroll *s, double content_h, double view_h) {
 	s->content_h = content_h;
 	s->view_h = view_h;
@@ -18,12 +23,7 @@ void ui_scroll_set(struct ui_scroll *s, double content_h, double view_h) {
 	if (s->offset > max) s->offset = max;
 }
 
-double ui_scroll_max(const struct ui_scroll *s) {
-	double over = s->content_h - s->view_h;
-	return over > 0 ? over : 0;
-}
-
-bool ui_scroll_thumb(const struct ui_scroll *s, double *y, double *h) {
+static bool ui_scroll_thumb(const struct ui_scroll *s, double *y, double *h) {
 	double max = ui_scroll_max(s);
 	if (max <= 0 || s->view_h <= 0) return false;
 	double th = s->view_h * (s->view_h / s->content_h);

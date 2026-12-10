@@ -6,6 +6,8 @@
 
 #include "cairo_util.h"
 #include "cursor.h"
+#include "ui/settings_events.h"
+#include "ui/settings_view.h"
 #include "ui/widgets.h"
 #include "ui/window.h"
 #include "ui_colors.h"
@@ -17,6 +19,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static void set_dialog_close(struct settings_state *st) {
+	if (st->dialog.open) ui_window_damage(st->win);
+	free(st->dialog.arg);
+	st->dialog = (struct set_dialog){0};
+}
 
 void set_dialog_open(struct settings_state *st, const char *title, const char *text, char *arg) {
 	set_dialog_close(st);
@@ -41,7 +49,8 @@ void set_confirm(struct settings_state *st, const char *skip_key, const char *ti
 	set_dialog_open(st, title, text, dup);
 	set_dialog_button(st, verb, true, fn);
 	set_dialog_button(st, "Cancel", false, NULL);
-	set_dialog_check(st, "Don't ask again", skip_key);
+	st->dialog.check_label = "Don't ask again";
+	st->dialog.check_key = skip_key;
 }
 
 void set_dialog_button(struct settings_state *st, const char *label, bool danger,
@@ -50,17 +59,6 @@ void set_dialog_button(struct settings_state *st, const char *label, bool danger
 	if (d->n_btn == SET_DIALOG_BTNS) return;
 	d->btn[d->n_btn++] = (struct set_dialog_btn){.label = label, .danger = danger, .fn = fn};
 	d->focus = d->n_btn - 1;
-}
-
-void set_dialog_check(struct settings_state *st, const char *label, const char *key) {
-	st->dialog.check_label = label;
-	st->dialog.check_key = key;
-}
-
-void set_dialog_close(struct settings_state *st) {
-	if (st->dialog.open) ui_window_damage(st->win);
-	free(st->dialog.arg);
-	st->dialog = (struct set_dialog){0};
 }
 
 static size_t hit_at(const struct settings_state *st, double x, double y) {
@@ -153,8 +151,7 @@ static void draw_check(cairo_t *cr, double x, double y, double s, bool on, bool 
 	double r = grabit_ui_radius(GUI_R_GLYPH);
 	if (on) {
 		grabit_ui_accent(cr, hover ? 1.0 : 0.88);
-		grabit_cairo_rect_r(cr, x, y, s, s, r);
-		cairo_fill(cr);
+		ui_fill_rect(cr, x, y, s, s, r);
 		cairo_set_source_rgba(cr, GUI_C_SHADE, 0.9);
 		cairo_set_line_width(cr, 2.0);
 		cairo_move_to(cr, x + s * 0.24, y + s * 0.52);

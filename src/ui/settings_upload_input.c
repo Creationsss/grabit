@@ -4,18 +4,15 @@
 #define _GNU_SOURCE
 #include "ui/settings_upload.h"
 
-#include "clipboard/clipboard.h"
 #include "ui/widgets.h"
 #include "ui/window.h"
 #include "util/util.h"
 #include "wl/xkb.h"
 
 #include <linux/input-event-codes.h>
-#include <stdio.h>
-#include <string.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
-size_t upq_hit(struct settings_state *st, const struct set_row *r, double bx, double by) {
+static size_t upq_hit(struct settings_state *st, const struct set_row *r, double bx, double by) {
 	struct set_upq *q = st->upq;
 	struct upq_layout l;
 	upq_layout(ui_measure_cr(), st, r, &l);
@@ -134,14 +131,11 @@ static int motion(struct settings_state *st, struct set_row *r, double bx, doubl
 }
 
 static bool capture(struct settings_state *st, struct set_row *r, double bx, double by) {
-	struct upq_layout l;
-	struct set_rect box, rm;
-	upq_layout(ui_measure_cr(), st, r, &l);
-	return upq_popover(st, &l, &box, &rm) && set_rect_contains(&box, bx, by);
+	size_t h = upq_hit(st, r, bx, by);
+	return h == UH_POP || h == UH_POP_REMOVE;
 }
 
 static bool key(struct settings_state *st, struct set_row *r, xkb_keysym_t sym, uint8_t mods) {
-	(void)r;
 	struct set_upq *q = st->upq;
 	bool ctrl = (mods & KB_MOD_CTRL) != 0;
 	if (ctrl && xkb_keysym_to_lower(sym) == XKB_KEY_v && !q->typing) {

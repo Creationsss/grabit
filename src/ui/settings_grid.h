@@ -4,7 +4,10 @@
 #ifndef GRABIT_SETTINGS_GRID_H
 #define GRABIT_SETTINGS_GRID_H
 
+#include "ui/settings_events.h"
+#include "ui/settings_hist.h"
 #include "ui/settings_internal.h"
+#include "ui/settings_view.h"
 
 #include <pthread.h>
 #include <stdatomic.h>
@@ -24,6 +27,12 @@
 #define GRID_ROW_STEP (GRID_TILE + GRID_CAPTION + GRID_GAP)
 #define GRID_CACHE_PX 512
 #define GRID_PLAY_FPS 30
+
+#define VIEW_CLOSE ((size_t)100)
+#define VIEW_PREV ((size_t)101)
+#define VIEW_NEXT ((size_t)102)
+#define VIEW_PANEL ((size_t)103)
+#define VIEW_MEDIA ((size_t)104)
 
 enum grid_thumb_state { TH_NONE,
 						TH_LOADING,
@@ -123,9 +132,7 @@ struct set_hist_grid {
 	bool dirty;
 
 	double bar_h;
-	double bar_y;
 	struct set_rect stops[GF_COUNT];
-	struct set_rect clear_btn;
 	size_t bar_hover;
 	size_t focus_stop;
 
@@ -164,7 +171,6 @@ struct set_hist_grid {
 };
 
 bool grid_is_image(const char *path);
-cairo_surface_t *grid_fit(cairo_surface_t *src, int max);
 cairo_surface_t *grid_load_fit(const char *path, int max);
 int grid_fetch(atomic_bool *stop, const char *url, const char *dest);
 void grid_temp_path(const char *base, char *out, size_t n);
@@ -173,7 +179,6 @@ void grid_mark_none(const char *id);
 struct grid_thumbs *thumbs_new(const struct history_list *h, struct grid_thumbs *old, int px,
 							   const char *ffmpeg);
 void thumbs_start(struct grid_thumbs *t);
-void grid_thread_enter(void);
 void grid_thread_leave(void);
 bool grid_spawn(void *(*fn)(void *), void *arg);
 void grid_threads_wait(int max_ms);
@@ -186,15 +191,12 @@ bool thumbs_poll(struct grid_thumbs *t);
 bool thumbs_busy(struct grid_thumbs *t);
 int thumbs_secs(struct grid_thumbs *t, size_t i);
 
-bool media_is_url(const char *s);
 bool media_path(const char *path);
 const char *media_source(const struct history_entry *e);
 bool media_entry(const struct history_entry *e);
 bool media_is_gif(const struct history_entry *e);
 char *media_ffmpeg(struct config *cfg);
 void media_secs_text(int secs, char *out, size_t n);
-int media_grab(const char *ffmpeg, const char *src, const char *dest, int max, int timeout_ms,
-			   atomic_bool *stop, struct media_info *info);
 cairo_surface_t *media_poster(const char *ffmpeg, const char *id, const char *src,
 							  atomic_bool *stop, struct media_info *info);
 struct media_job *media_job_start(const char *ffmpeg, const char *path, int max);
@@ -235,11 +237,17 @@ size_t grid_tile_at(struct settings_state *st, const struct set_row *r, double b
 size_t grid_bar_at(struct settings_state *st, const struct set_row *r, double bx, double by);
 bool grid_preview_due(const struct settings_state *st);
 const struct set_row *grid_row(struct settings_state *st, size_t *index);
+void grid_changed(struct settings_state *st);
+void grid_activate_stop(struct settings_state *st, const struct set_row *r, size_t stop);
+bool set_hist_grid_keys(struct settings_state *st, xkb_keysym_t sym, uint8_t mods);
 
 void viewer_show(struct settings_state *st, size_t entry);
 void viewer_close(struct settings_state *st);
 void viewer_free(struct set_hist_grid *g);
 bool viewer_poll(struct settings_state *st);
 bool viewer_busy(const struct settings_state *st);
+size_t viewer_neighbour(const struct settings_state *st, int dir);
+cairo_surface_t *viewer_image(struct set_hist_grid *g, const struct history_entry *e);
+void viewer_play_start(struct settings_state *st, const struct history_entry *e);
 
 #endif

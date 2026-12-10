@@ -4,7 +4,12 @@
 #ifndef GRABIT_SETTINGS_INPUT_H
 #define GRABIT_SETTINGS_INPUT_H
 
+#include "ui/settings_events.h"
+#include "ui/settings_hist.h"
 #include "ui/settings_internal.h"
+#include "ui/settings_jobs.h"
+#include "ui/settings_uploaders.h"
+#include "ui/settings_view.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -15,6 +20,7 @@ void set_hide_tip(struct settings_state *st);
 void set_reveal_focus(struct settings_state *st);
 void set_popup_reveal(struct settings_state *st);
 void set_open_menu(struct settings_state *st, size_t row, double bx, double by);
+void set_begin_edit(struct settings_state *st, struct set_row *r);
 void set_cancel_edit(struct settings_state *st);
 bool set_leave_edit(struct settings_state *st);
 void set_step_int(struct settings_state *st, struct set_row *r, int dir, bool big);

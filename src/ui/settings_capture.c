@@ -4,6 +4,7 @@
 #define _GNU_SOURCE
 #include "ui/settings_internal.h"
 
+#include "ui/settings_events.h"
 #include "ui/window.h"
 
 #include <linux/input-event-codes.h>

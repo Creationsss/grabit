@@ -6,6 +6,8 @@
 
 #include "log.h"
 #include "plugin/plugin.h"
+#include "ui/settings_events.h"
+#include "ui/settings_jobs.h"
 #include "util/util.h"
 
 #include <errno.h>
@@ -61,14 +63,23 @@ static void describe_plugin(struct settings_state *st, struct set_row *r, const 
 	bool off = plugin_is_disabled(name);
 	r->alt[0].label = off ? "Enable" : "Disable";
 	r->alt[1].label = "Update";
-	char *path = plugin_path_for(name, "manifest.toml");
 	struct plugin_manifest m = {0};
-	if (path && plugin_manifest_parse_file(path, &m) == 0) {
+	if (plugin_manifest_load(name, &m) == 0) {
 		const char *desc = m.description && m.description[0] ? m.description : "no description";
 		grabit_xasprintf(&r->owned_hint, "%s%s", off ? "Disabled. " : "", desc);
 		plugin_manifest_free(&m);
 	}
-	free(path);
+}
+
+static void set_remove_plugin_ask(struct settings_state *st, struct set_row *r) {
+	const char *name = name_of(r);
+	char title[96], text[256];
+	snprintf(title, sizeof title, "Uninstall plugin %s?", name);
+	snprintf(text, sizeof text,
+			 "This deletes %s and everything in its folder. To keep it installed but stop "
+			 "grabit %s from running it, use Disable instead.",
+			 name, name);
+	set_confirm(st, CONFIRM_KEY, title, text, "Uninstall", remove_plugin, name);
 }
 
 static void update_one(struct settings_state *st, struct set_row *r);
@@ -90,17 +101,6 @@ void set_refresh_plugins(struct settings_state *st) {
 	if (plugin_list(&names, &n) != 0) return;
 	set_sync_list(st, st->plugins_page, &PLUGIN_LIST, names, n);
 	grabit_strv_free(names, n);
-}
-
-void set_remove_plugin_ask(struct settings_state *st, struct set_row *r) {
-	const char *name = name_of(r);
-	char title[96], text[256];
-	snprintf(title, sizeof title, "Uninstall plugin %s?", name);
-	snprintf(text, sizeof text,
-			 "This deletes %s and everything in its folder. To keep it installed but stop "
-			 "grabit %s from running it, use Disable instead.",
-			 name, name);
-	set_confirm(st, CONFIRM_KEY, title, text, "Uninstall", remove_plugin, name);
 }
 
 static void set_update_label(struct settings_state *st, const char *label) {
@@ -170,11 +170,7 @@ static void start_jobs(struct settings_state *st, bool install, char **args, siz
 }
 
 static bool start_one(struct settings_state *st, bool install, char *arg) {
-	if (!arg || busy(st)) {
-		free(arg);
-		return false;
-	}
-	char **args = calloc(1, sizeof *args);
+	char **args = arg && !busy(st) ? calloc(1, sizeof *args) : NULL;
 	if (!args) {
 		free(arg);
 		return false;

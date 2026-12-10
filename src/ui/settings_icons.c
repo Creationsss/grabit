@@ -4,22 +4,12 @@
 #define _GNU_SOURCE
 #include "ui/settings_internal.h"
 
-#include "capture/backend.h"
-#include "paths.h"
-#include "region/keybinds.h"
-#include "region/region.h"
-#include "upload/sxcu.h"
+#include "ui/settings_view.h"
 #include "util/util.h"
-#include "wl/wl.h"
 
-#include <ctype.h>
-#include <fcntl.h>
-#include <limits.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 bool set_row_has_icons(const struct set_row *r) {
 	return r->info.kind == CFG_KIND_ENUM && r->info.values_src == CFG_VALUES_ICONS;

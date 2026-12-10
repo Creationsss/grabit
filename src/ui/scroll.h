@@ -25,8 +25,6 @@ struct ui_scroll {
 };
 
 void ui_scroll_set(struct ui_scroll *s, double content_h, double view_h);
-double ui_scroll_max(const struct ui_scroll *s);
-bool ui_scroll_thumb(const struct ui_scroll *s, double *y, double *h);
 
 void ui_scroll_to(struct ui_window *w, struct ui_scroll *s, double want);
 void ui_scroll_wheel(struct ui_window *w, struct ui_scroll *s, double units,

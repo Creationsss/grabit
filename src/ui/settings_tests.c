@@ -4,6 +4,8 @@
 #define _GNU_SOURCE
 #include "ui/settings_internal.h"
 
+#include "ui/settings_jobs.h"
+#include "ui/settings_uploaders.h"
 #include "upload/upload.h"
 
 #include <stdlib.h>
@@ -29,6 +31,27 @@ static void free_test(struct set_upload_test *t) {
 	free(t);
 }
 
+bool set_service_ready(struct settings_state *st, const char *service, const char *none,
+					   const char *where) {
+	const char *missing = NULL;
+	switch (upload_test_check(&st->cfg, service, &missing)) {
+	case UPLOAD_TEST_NO_SERVICE:
+		set_toast(st, "%s", none);
+		return false;
+	case UPLOAD_TEST_UNKNOWN:
+		set_toast(st, "%s is not a built-in service or an installed uploader", service);
+		return false;
+	case UPLOAD_TEST_MISSING: {
+		struct set_row *m = set_find_row(st, missing);
+		set_toast(st, "Set %s%s first", m ? m->label : missing, where);
+		return false;
+	}
+	case UPLOAD_TEST_READY:
+		break;
+	}
+	return true;
+}
+
 void set_test_upload(struct settings_state *st, struct set_row *r) {
 	(void)r;
 	if (st->upload_test) {
@@ -36,22 +59,7 @@ void set_test_upload(struct settings_state *st, struct set_row *r) {
 		return;
 	}
 	const char *service = config_get(&st->cfg, "service");
-	const char *missing = NULL;
-	struct set_row *m;
-	switch (upload_test_check(&st->cfg, service, &missing)) {
-	case UPLOAD_TEST_NO_SERVICE:
-		set_toast(st, "Pick an upload service first");
-		return;
-	case UPLOAD_TEST_UNKNOWN:
-		set_toast(st, "%s is not a built-in service or an installed uploader", service);
-		return;
-	case UPLOAD_TEST_MISSING:
-		m = set_find_row(st, missing);
-		set_toast(st, "Set %s first", m ? m->label : missing);
-		return;
-	case UPLOAD_TEST_READY:
-		break;
-	}
+	if (!set_service_ready(st, service, "Pick an upload service first", "")) return;
 	struct set_upload_test *t = calloc(1, sizeof *t);
 	if (!t || config_copy(&t->cfg, &st->cfg) != 0) {
 		free(t);

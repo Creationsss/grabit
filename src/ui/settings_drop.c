@@ -4,14 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "ui/settings_input.h"
 
-#include "clipboard/clipboard.h"
 #include "ui/window.h"
 #include "util/util.h"
-#include "wl/xkb.h"
 
-#include <linux/input-event-codes.h>
-
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

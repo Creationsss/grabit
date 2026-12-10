@@ -160,26 +160,51 @@ GRABIT_SRCS := \
 	src/ui/text.c \
 	src/ui/widgets.c \
 	src/ui/icons.c \
+	src/ui/icon_themes.c \
+	src/ui/icon_render.c \
 	src/ui/settings.c \
+	src/ui/settings_apply.c \
+	src/ui/settings_main.c \
 	src/ui/settings_keys.c \
+	src/ui/settings_values.c \
+	src/ui/settings_lists.c \
 	src/ui/settings_pages.c \
+	src/ui/settings_page_rows.c \
 	src/ui/settings_icons.c \
 	src/ui/settings_render.c \
+	src/ui/settings_layout.c \
+	src/ui/settings_controls.c \
 	src/ui/settings_chrome.c \
+	src/ui/settings_popup.c \
 	src/ui/settings_input.c \
+	src/ui/settings_motion.c \
+	src/ui/settings_actions.c \
 	src/ui/settings_keyboard.c \
 	src/ui/settings_drop.c \
 	src/ui/settings_plugins.c \
 	src/ui/settings_history.c \
+	src/ui/settings_hist_jobs.c \
+	src/ui/settings_hist_actions.c \
 	src/ui/settings_upload.c \
+	src/ui/settings_upload_run.c \
+	src/ui/settings_upload_opts.c \
 	src/ui/settings_upload_draw.c \
+	src/ui/settings_upload_panels.c \
+	src/ui/settings_upload_icons.c \
 	src/ui/settings_upload_input.c \
 	src/ui/settings_grid.c \
+	src/ui/settings_grid_layout.c \
 	src/ui/settings_grid_draw.c \
 	src/ui/settings_grid_input.c \
+	src/ui/settings_grid_keys.c \
 	src/ui/settings_thumbs.c \
+	src/ui/settings_grid_io.c \
 	src/ui/settings_media.c \
+	src/ui/settings_media_ff.c \
+	src/ui/settings_player.c \
 	src/ui/settings_viewer.c \
+	src/ui/settings_viewer_draw.c \
+	src/ui/settings_viewer_input.c \
 	src/ui/settings_dialog.c \
 	src/ui/settings_tests.c \
 	src/ui/settings_capture.c \
@@ -365,7 +390,7 @@ CHECK_OBJS  := $(CHECK_SRCS:%.c=$(BUILDDIR)/%.o)
 CHECK_BIN   := $(BUILDDIR)/check_headers
 DOCS_OBJS   := $(DOCS_SRCS:%.c=$(BUILDDIR)/%.o)
 DOCS_BIN    := $(BUILDDIR)/check_docs
-SETCHK_SRCS := tools/settings_check.c
+SETCHK_SRCS := tools/settings_check.c tools/settings_check_upload.c tools/settings_check_history.c tools/settings_check_media.c
 SETCHK_OBJS := $(SETCHK_SRCS:%.c=$(BUILDDIR)/%.o)
 SETCHK_BIN  := $(BUILDDIR)/settings_check
 

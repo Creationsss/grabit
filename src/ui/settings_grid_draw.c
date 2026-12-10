@@ -10,19 +10,13 @@
 #include "ui/window.h"
 #include "ui_theme.h"
 #include "util/util.h"
-#include "wl/xkb.h"
 
 #include <limits.h>
-#include <linux/input-event-codes.h>
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
-#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#include <xkbcommon/xkbcommon-keysyms.h>
 
 #define PREVIEW_W 380.0
 #define PREVIEW_H 420.0
@@ -34,8 +28,7 @@ static void badge(cairo_t *cr, double x, double y, const char *text, bool right,
 	double tw = ui_text_width(cr, text, 10.5, CAIRO_FONT_WEIGHT_BOLD) + 12 + lead;
 	double bx = right ? x - tw : x;
 	cairo_set_source_rgba(cr, GUI_C_SHADE, 0.7);
-	grabit_cairo_rect_r(cr, bx, y, tw, 18, 9);
-	cairo_fill(cr);
+	ui_fill_rect(cr, bx, y, tw, 18, 9);
 	if (video) grid_play(cr, bx + 10, y + 9, 8, 0.95);
 	ui_draw_text_fit(cr, bx + 6 + lead, y + 2, tw, text, 10.5, CAIRO_FONT_WEIGHT_BOLD, 0.95);
 }
@@ -49,8 +42,7 @@ static void draw_tile(struct settings_state *st, cairo_t *cr, size_t pos, struct
 	bool ring = focused && g->focus_stop == SET_NONE && i == g->sel;
 	double rad = grabit_ui_radius(GUI_R_BTN);
 	cairo_set_source_rgba(cr, GUI_C_INK, 0.05);
-	grabit_cairo_rect_r(cr, t.x, t.y, t.w, t.h, rad);
-	cairo_fill(cr);
+	ui_fill_rect(cr, t.x, t.y, t.w, t.h, rad);
 	cairo_surface_t *s = thumbs_get(g->th, i);
 	bool file = history_has_file(e);
 	if (s)
@@ -73,14 +65,11 @@ static void draw_tile(struct settings_state *st, cairo_t *cr, size_t pos, struct
 		badge(cr, t.x + t.w - 6, t.y + 6, e->service ? e->service : "upload", true, false);
 	if (hot) {
 		cairo_set_source_rgba(cr, GUI_C_INK, 0.10);
-		grabit_cairo_rect_r(cr, t.x, t.y, t.w, t.h, rad);
-		cairo_fill(cr);
+		ui_fill_rect(cr, t.x, t.y, t.w, t.h, rad);
 	}
 	if (ring) {
 		grabit_ui_accent(cr, 0.9);
-		cairo_set_line_width(cr, 2.0);
-		grabit_cairo_rect_r_inset(cr, t.x, t.y, t.w, t.h, rad, 2.0);
-		cairo_stroke(cr);
+		ui_stroke_rect(cr, t.x, t.y, t.w, t.h, rad, 2.0);
 	}
 	char when[32];
 	set_hist_when(e->time, when, sizeof when);
@@ -94,8 +83,7 @@ static void chip(cairo_t *cr, struct set_rect r, const char *label, bool on, boo
 		grabit_ui_accent(cr, hot ? 0.34 : 0.26);
 	else
 		cairo_set_source_rgba(cr, GUI_C_INK, hot ? 0.12 : 0.06);
-	grabit_cairo_rect_r(cr, r.x, r.y, r.w, r.h, grabit_ui_radius(GUI_R_BTN));
-	cairo_fill(cr);
+	ui_fill_rect(cr, r.x, r.y, r.w, r.h, grabit_ui_radius(GUI_R_BTN));
 	grid_centered(cr, r.x, r.y + r.h / 2 + 1, r.w, label, 12.5, on ? 1.0 : 0.85);
 }
 
@@ -268,11 +256,9 @@ void set_hist_overlay_draw(struct settings_state *st, cairo_t *cr) {
 	if (y < top) y = top;
 	double rad = grabit_ui_radius(GUI_R_BTN);
 	cairo_set_source_rgba(cr, GUI_C_SHADE, 0.35);
-	grabit_cairo_rect_r(cr, x + 1, y + 3, pw, ph, rad);
-	cairo_fill(cr);
+	ui_fill_rect(cr, x + 1, y + 3, pw, ph, rad);
 	cairo_set_source_rgba(cr, GUI_C_SURFACE, 1.0);
-	grabit_cairo_rect_r(cr, x, y, pw, ph, rad);
-	cairo_fill(cr);
+	ui_fill_rect(cr, x, y, pw, ph, rad);
 	double cy = y;
 	if (img) {
 		cairo_save(cr);
@@ -283,9 +269,7 @@ void set_hist_overlay_draw(struct settings_state *st, cairo_t *cr) {
 		cy += ih;
 	}
 	cairo_set_source_rgba(cr, GUI_C_INK, 0.14);
-	cairo_set_line_width(cr, 1.0);
-	grabit_cairo_rect_r_inset(cr, x, y, pw, ph, rad, 1.0);
-	cairo_stroke(cr);
+	ui_stroke_rect(cr, x, y, pw, ph, rad, 1.0);
 	cy += pad;
 	ui_draw_text_fit(cr, x + pad, cy, tw, set_hist_name(e), 13, CAIRO_FONT_WEIGHT_BOLD, 0.95);
 	cy += 20;

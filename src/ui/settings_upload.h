@@ -5,6 +5,9 @@
 #define GRABIT_SETTINGS_UPLOAD_H
 
 #include "ui/settings_internal.h"
+#include "ui/settings_jobs.h"
+#include "ui/settings_uploaders.h"
+#include "ui/settings_view.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -22,6 +25,7 @@
 #define UPQ_SHOWN 24
 #define UPQ_POP_W 380.0
 #define UPQ_POP_PREVIEW 220.0
+#define UPQ_SERVICE_KEY "grabit -f <file> --<service>"
 
 enum upq_state {
 	UQ_READY,
@@ -47,6 +51,16 @@ enum upq_hit {
 	UH_CARD = 1000,
 	UH_RES_OPEN = 100000,
 	UH_RES_COPY = 200000,
+};
+
+enum upq_glyph {
+	UG_NONE,
+	UG_UPLOAD,
+	UG_TRASH,
+	UG_GEAR,
+	UG_OPEN,
+	UG_COPY,
+	UG_CLOSE,
 };
 
 #define UH_IN(h, base) ((h) >= (base) && (h) < (base) + 90000)
@@ -135,16 +149,23 @@ bool upq_popover(const struct settings_state *st, const struct upq_layout *l, st
 				 struct set_rect *remove);
 void upq_res_icons(const struct upq_layout *l, size_t i, struct set_rect *open,
 				   struct set_rect *copy);
-size_t upq_hit(struct settings_state *st, const struct set_row *r, double bx, double by);
-void upq_go_label(const struct set_upq *q, char *buf, size_t n);
 size_t upq_changes(const struct set_upq *q);
 int64_t upq_total(const struct set_upq *q);
 bool upq_busy(const struct set_upq *q);
 double upq_progress(const struct set_upq *q);
 bool upq_finalizing(const struct set_upq *q);
 
+void upq_glyph(cairo_t *cr, enum upq_glyph g, double cx, double cy);
+void upq_files_icon(cairo_t *cr, double cx, double cy, double s);
+void upq_upload_icon(cairo_t *cr, double cx, double cy, double s);
+void upq_file_upload_icon(cairo_t *cr, double cx, double cy, double s);
 void upq_draw(struct settings_state *st, cairo_t *cr, struct set_row *r, bool focused);
 void upq_draw_overlay(struct settings_state *st, cairo_t *cr, struct set_row *r);
+void upq_draw_zone(struct settings_state *st, cairo_t *cr, const struct upq_layout *l,
+				   bool focused);
+void upq_draw_progress(struct settings_state *st, cairo_t *cr, const struct upq_layout *l);
+void upq_draw_card(struct settings_state *st, cairo_t *cr, const struct upq_layout *l,
+				   size_t i);
 
 size_t upq_add_text(struct settings_state *st, const char *text, char *err, size_t n);
 void upq_remove_at(struct settings_state *st, size_t i);
@@ -156,5 +177,7 @@ void upq_paste(struct settings_state *st, struct set_row *r);
 void upq_set_options(struct settings_state *st, bool open);
 void upq_close_results(struct settings_state *st);
 void upq_copy_all(struct settings_state *st);
+void upq_free_file(struct upq_file *f);
+void upq_clear_results(struct set_upq *q);
 
 #endif

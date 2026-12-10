@@ -4,19 +4,14 @@
 #define _XOPEN_SOURCE 700
 #include "ui/settings_input.h"
 
-#include "clipboard/clipboard.h"
 #include "ui/window.h"
 #include "util/util.h"
 #include "wl/xkb.h"
 
 #include <linux/input-event-codes.h>
 
-#include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <strings.h>
-#include <unistd.h>
+
 static bool popup_filter_key(struct settings_state *st, xkb_keysym_t sym, uint8_t mods) {
 	switch (sym) {
 	case XKB_KEY_Return: {
@@ -263,10 +258,7 @@ bool set_on_key(struct ui_window *w, xkb_keysym_t sym, uint8_t mods) {
 			return true;
 		}
 		set_close_popup(st);
-		if (redo)
-			set_redo(st);
-		else
-			set_undo(st);
+		(redo ? set_redo : set_undo)(st);
 		return true;
 	}
 	if (ctrl && lower == XKB_KEY_f && st->search.len == 0 && st->page == st->history_page &&

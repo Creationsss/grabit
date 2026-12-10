@@ -5,6 +5,8 @@
 
 #include "region/annotate_internal.h"
 
+#include "util/rect.h"
+
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -12,15 +14,14 @@
 #include <cairo/cairo.h>
 
 static cairo_surface_t *ganno_snap_region(cairo_t *cr, cairo_surface_t *backdrop,
-										  double x, double y, double w, double h,
-										  int32_t *psx0, int32_t *psy0,
-										  int32_t *psx1, int32_t *psy1) {
+										  double x, double y, double w, double h, struct rect *out) {
+	cairo_save(cr);
+	cairo_rectangle(cr, x, y, w, h);
+	cairo_clip(cr);
 	cairo_surface_t *target = backdrop ? backdrop : cairo_get_target(cr);
 	cairo_surface_flush(target);
-	int32_t tw = cairo_image_surface_get_width(target);
-	int32_t th = cairo_image_surface_get_height(target);
 	cairo_format_t fmt = cairo_image_surface_get_format(target);
-	if (fmt != CAIRO_FORMAT_ARGB32 && fmt != CAIRO_FORMAT_RGB24) return NULL;
+	if (fmt != CAIRO_FORMAT_ARGB32 && fmt != CAIRO_FORMAT_RGB24) goto fail;
 
 	cairo_surface_t *layer = cairo_get_group_target(cr);
 	if (layer == target || cairo_surface_get_type(layer) != CAIRO_SURFACE_TYPE_IMAGE)
@@ -29,97 +30,69 @@ static cairo_surface_t *ganno_snap_region(cairo_t *cr, cairo_surface_t *backdrop
 	double bx0 = x, by0 = y, bx1 = x + w, by1 = y + h;
 	cairo_user_to_device(cr, &bx0, &by0);
 	cairo_user_to_device(cr, &bx1, &by1);
-	int32_t sx0 = (int32_t)floor(bx0 < bx1 ? bx0 : bx1);
-	int32_t sy0 = (int32_t)floor(by0 < by1 ? by0 : by1);
-	int32_t sx1 = (int32_t)ceil(bx0 > bx1 ? bx0 : bx1);
-	int32_t sy1 = (int32_t)ceil(by0 > by1 ? by0 : by1);
-	if (sx0 < 0) sx0 = 0;
-	if (sy0 < 0) sy0 = 0;
-	if (sx1 > tw) sx1 = tw;
-	if (sy1 > th) sy1 = th;
-	if (sx1 <= sx0 || sy1 <= sy0) return NULL;
+	struct rect s = rect_intersect(
+		rect_from_corners((int32_t)floor(fmin(bx0, bx1)), (int32_t)floor(fmin(by0, by1)),
+						  (int32_t)ceil(fmax(bx0, bx1)), (int32_t)ceil(fmax(by0, by1))),
+		(struct rect){0, 0, cairo_image_surface_get_width(target), cairo_image_surface_get_height(target)});
+	if (s.w <= 0 || s.h <= 0) goto fail;
 
-	cairo_surface_t *snap = cairo_image_surface_create(fmt, sx1 - sx0, sy1 - sy0);
+	cairo_surface_t *snap = cairo_image_surface_create(fmt, s.w, s.h);
 	cairo_t *cr2 = cairo_create(snap);
 	cairo_set_operator(cr2, CAIRO_OPERATOR_SOURCE);
-	cairo_set_source_surface(cr2, target, -sx0, -sy0);
+	cairo_set_source_surface(cr2, target, -s.x, -s.y);
 	cairo_paint(cr2);
 	if (layer) {
 		cairo_surface_flush(layer);
 		cairo_set_operator(cr2, CAIRO_OPERATOR_OVER);
-		cairo_set_source_surface(cr2, layer, -sx0, -sy0);
+		cairo_set_source_surface(cr2, layer, -s.x, -s.y);
 		cairo_paint(cr2);
 	}
 	cairo_destroy(cr2);
 	cairo_surface_flush(snap);
 	if (!cairo_image_surface_get_data(snap)) {
 		cairo_surface_destroy(snap);
-		return NULL;
+		goto fail;
 	}
-	*psx0 = sx0;
-	*psy0 = sy0;
-	*psx1 = sx1;
-	*psy1 = sy1;
+	*out = s;
 	return snap;
+fail:
+	cairo_restore(cr);
+	return NULL;
 }
 
 void ganno_paint_pixelate(cairo_t *cr, double x, double y, double w, double h,
 						  double scale, int32_t strength, cairo_surface_t *backdrop) {
 	if (strength < 1) strength = 1;
-	double cell = strength * 4.0 * scale;
-	if (cell < 6.0) cell = 6.0;
-	cairo_save(cr);
-	cairo_rectangle(cr, x, y, w, h);
-	cairo_clip(cr);
-
-	int32_t sx0, sy0, sx1, sy1;
-	cairo_surface_t *snap = ganno_snap_region(cr, backdrop, x, y, w, h,
-											  &sx0, &sy0, &sx1, &sy1);
-	if (!snap) {
-		cairo_restore(cr);
-		return;
-	}
+	double cell = fmax(strength * 4.0 * scale, 6.0);
+	struct rect s;
+	cairo_surface_t *snap = ganno_snap_region(cr, backdrop, x, y, w, h, &s);
+	if (!snap) return;
 	const uint8_t *snap_data = cairo_image_surface_get_data(snap);
 	int snap_stride = cairo_image_surface_get_stride(snap);
 
 	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
 	for (double cy = y; cy < y + h; cy += cell) {
 		for (double cx = x; cx < x + w; cx += cell) {
-			double cw = (cx + cell > x + w) ? (x + w - cx) : cell;
-			double ch = (cy + cell > y + h) ? (y + h - cy) : cell;
-
-			double dx0 = cx, dy0 = cy;
-			double dx1 = cx + cw, dy1 = cy + ch;
+			double cw = fmin(cell, x + w - cx), ch = fmin(cell, y + h - cy);
+			double dx0 = cx, dy0 = cy, dx1 = cx + cw, dy1 = cy + ch;
 			cairo_user_to_device(cr, &dx0, &dy0);
 			cairo_user_to_device(cr, &dx1, &dy1);
-			int32_t px0 = (int32_t)dx0;
-			int32_t py0 = (int32_t)dy0;
-			int32_t px1 = (int32_t)dx1;
-			int32_t py1 = (int32_t)dy1;
-			if (px0 < sx0) px0 = sx0;
-			if (py0 < sy0) py0 = sy0;
-			if (px1 > sx1) px1 = sx1;
-			if (py1 > sy1) py1 = sy1;
-			if (px1 <= px0 || py1 <= py0) continue;
+			struct rect p = rect_intersect(
+				(struct rect){(int32_t)dx0, (int32_t)dy0, (int32_t)dx1 - (int32_t)dx0, (int32_t)dy1 - (int32_t)dy0}, s);
+			if (p.w <= 0 || p.h <= 0) continue;
 
 			uint64_t sr = 0, sg = 0, sb = 0;
-			uint64_t count = 0;
-			for (int32_t py = py0; py < py1; py++) {
-				const uint32_t *row = (const uint32_t *)(snap_data +
-														 (size_t)(py - sy0) * snap_stride);
-				for (int32_t px = px0; px < px1; px++) {
-					uint32_t p = row[px - sx0];
-					sr += (p >> 16) & 0xff;
-					sg += (p >> 8) & 0xff;
-					sb += p & 0xff;
-					count++;
+			for (int32_t py = p.y; py < p.y + p.h; py++) {
+				const uint32_t *row = (const uint32_t *)(snap_data + (size_t)(py - s.y) * snap_stride);
+				for (int32_t px = p.x; px < p.x + p.w; px++) {
+					uint32_t c = row[px - s.x];
+					sr += (c >> 16) & 0xff;
+					sg += (c >> 8) & 0xff;
+					sb += c & 0xff;
 				}
 			}
-			if (count == 0) continue;
-			double rb = (double)sr / count / 255.0;
-			double gb = (double)sg / count / 255.0;
-			double bb = (double)sb / count / 255.0;
-			cairo_set_source_rgba(cr, rb, gb, bb, 1.0);
+			double n = (double)p.w * p.h;
+			cairo_set_source_rgba(cr, sr / n / 255.0, sg / n / 255.0, sb / n / 255.0, 1.0);
 			cairo_rectangle(cr, cx, cy, cw, ch);
 			cairo_fill(cr);
 		}
@@ -188,17 +161,9 @@ static void ganno_box_blur(cairo_surface_t *s, int radius, int passes) {
 
 void ganno_paint_blur(cairo_t *cr, double x, double y, double w, double h,
 					  double scale, int32_t strength, cairo_surface_t *backdrop) {
-	cairo_save(cr);
-	cairo_rectangle(cr, x, y, w, h);
-	cairo_clip(cr);
-
-	int32_t sx0, sy0, sx1, sy1;
-	cairo_surface_t *snap = ganno_snap_region(cr, backdrop, x, y, w, h,
-											  &sx0, &sy0, &sx1, &sy1);
-	if (!snap) {
-		cairo_restore(cr);
-		return;
-	}
+	struct rect s;
+	cairo_surface_t *snap = ganno_snap_region(cr, backdrop, x, y, w, h, &s);
+	if (!snap) return;
 
 	if (strength < 1) strength = 1;
 	int radius = (int)(strength * 2.5 * scale + 0.5);
@@ -208,7 +173,7 @@ void ganno_paint_blur(cairo_t *cr, double x, double y, double w, double h,
 
 	cairo_identity_matrix(cr);
 	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
-	cairo_set_source_surface(cr, snap, sx0, sy0);
+	cairo_set_source_surface(cr, snap, s.x, s.y);
 	cairo_paint(cr);
 
 	cairo_surface_destroy(snap);

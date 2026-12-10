@@ -219,6 +219,7 @@ GRABIT_SRCS := \
 	src/capture/region_plan.c \
 	src/region/annotate.c \
 	src/region/annotate_paint.c \
+	src/region/annotate_stroke.c \
 	src/region/annotate_blur.c \
 	src/region/toolbar.c \
 	src/region/toolbar_tooltip.c \

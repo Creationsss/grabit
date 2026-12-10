@@ -13,8 +13,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <cairo/cairo.h>
-
 const char *const grabit_tool_names[] = {
 	"pen",
 	"marker",
@@ -159,49 +157,27 @@ static int32_t annotation_paint_extent(const struct annotation *a) {
 }
 
 void annotation_update_bbox(struct annotation *a) {
-	int32_t minx, miny, maxx, maxy;
+	struct rect r;
 	if (tool_uses_points(a->tool) && a->n_points > 0) {
-		minx = maxx = a->points[0];
-		miny = maxy = a->points[1];
-		for (size_t i = 1; i < a->n_points; i++) {
-			minx = i32min(minx, a->points[i * 2]);
-			maxx = i32max(maxx, a->points[i * 2]);
-			miny = i32min(miny, a->points[i * 2 + 1]);
-			maxy = i32max(maxy, a->points[i * 2 + 1]);
-		}
+		r = (struct rect){a->points[0], a->points[1], 0, 0};
+		for (size_t i = 1; i < a->n_points; i++)
+			r = rect_union(r, (struct rect){a->points[i * 2], a->points[i * 2 + 1], 0, 0});
 	} else if (tool_types_text(a->tool)) {
-		struct rect t = annotation_text_box(a);
-		minx = t.x, maxx = t.x + t.w, miny = t.y, maxy = t.y + t.h;
-		if (a->tool == TOOL_CALLOUT) {
-			minx = i32min(minx, a->x1), maxx = i32max(maxx, a->x1);
-			miny = i32min(miny, a->y1), maxy = i32max(maxy, a->y1);
-		}
+		r = annotation_text_box(a);
+		if (a->tool == TOOL_CALLOUT) r = rect_union(r, (struct rect){a->x1, a->y1, 0, 0});
 	} else if (a->tool == TOOL_COUNTER) {
-		int32_t r = annotation_counter_radius(a);
-		minx = a->x0 - r;
-		maxx = a->x0 + r;
-		miny = a->y0 - r;
-		maxy = a->y0 + r;
+		r = rect_inflate((struct rect){a->x0, a->y0, 0, 0}, annotation_counter_radius(a));
 	} else {
-		minx = i32min(a->x0, a->x1);
-		maxx = i32max(a->x0, a->x1);
-		miny = i32min(a->y0, a->y1);
-		maxy = i32max(a->y0, a->y1);
+		r = rect_from_corners(a->x0, a->y0, a->x1, a->y1);
 	}
-	int32_t pad = annotation_paint_extent(a) + 2;
-	a->bbox.x = minx - pad;
-	a->bbox.y = miny - pad;
-	a->bbox.w = maxx - minx + pad * 2;
-	a->bbox.h = maxy - miny + pad * 2;
+	a->bbox = rect_inflate(r, annotation_paint_extent(a) + 2);
 }
 
 static double seg_dist2(double px, double py, double x0, double y0,
 						double x1, double y1) {
 	double dx = x1 - x0, dy = y1 - y0;
 	double len2 = dx * dx + dy * dy;
-	double t = len2 > 0.0 ? ((px - x0) * dx + (py - y0) * dy) / len2 : 0.0;
-	if (t < 0.0) t = 0.0;
-	if (t > 1.0) t = 1.0;
+	double t = len2 > 0.0 ? fmin(fmax(((px - x0) * dx + (py - y0) * dy) / len2, 0.0), 1.0) : 0.0;
 	double cx = x0 + t * dx, cy = y0 + t * dy;
 	return (px - cx) * (px - cx) + (py - cy) * (py - cy);
 }
@@ -218,9 +194,7 @@ int annotation_corner_mask(const struct annotation *a) {
 bool annotation_hit(const struct annotation *a, int32_t x, int32_t y, int32_t slack) {
 	int32_t tol = a->width + slack;
 	double tol2 = (double)tol * (double)tol;
-	struct rect ebb = {a->bbox.x - tol, a->bbox.y - tol,
-					   a->bbox.w + tol * 2, a->bbox.h + tol * 2};
-	if (!rect_contains(ebb, x, y)) return false;
+	if (!rect_contains(rect_inflate(a->bbox, tol), x, y)) return false;
 	switch (a->tool) {
 	case TOOL_LINE:
 	case TOOL_ARROW:
@@ -229,13 +203,10 @@ bool annotation_hit(const struct annotation *a, int32_t x, int32_t y, int32_t sl
 	case TOOL_MARKER:
 	case TOOL_ARROW_PEN:
 	case TOOL_ERASER:
-		if (a->n_points == 0) return false;
-		if (a->n_points == 1)
-			return seg_dist2(x, y, a->points[0], a->points[1],
-							 a->points[0], a->points[1]) <= tol2;
-		for (size_t i = 0; i + 1 < a->n_points; i++) {
+		for (size_t i = 0; i < a->n_points; i++) {
+			size_t j = i + 1 < a->n_points ? i + 1 : i;
 			if (seg_dist2(x, y, a->points[i * 2], a->points[i * 2 + 1],
-						  a->points[i * 2 + 2], a->points[i * 2 + 3]) <= tol2)
+						  a->points[j * 2], a->points[j * 2 + 1]) <= tol2)
 				return true;
 		}
 		return false;

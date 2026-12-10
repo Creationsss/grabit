@@ -2,7 +2,7 @@
 
 screenshot, screen-recording, ocr, and uploader for wlroots wayland compositors.
 
-works on hyprland, sway, niri, umbriel, aqueous and river (window snapping and `-w` need the ipc of the first five). kde plasma screenshots through kwin's ScreenShot2 and records through kwin's screencast protocol; gnome is recording only (mutter's screencast d-bus api). both use pipewire with no portal dialog. no x11.
+works on hyprland, sway, niri, umbriel, aqueous and river. kde plasma can screenshot and record, gnome can record, both without a portal dialog (on kde, install `grabit.desktop` and log in again, or kwin refuses both). no x11.
 
 ## install
 
@@ -19,8 +19,8 @@ each release ships four x86_64 binaries:
 | file | adds | also needs |
 |---|---|---|
 | `grabit-x86_64-linux` | | glibc 2.36 |
-| `grabit-full-x86_64-linux` | jpeg/webp output, kde/gnome recording, right-to-left ocr text | glibc 2.36, `libjpeg`, `libwebp`, `libpipewire-0.3`, `libfribidi` |
-| `grabit-hdr-x86_64-linux` | hdr capture | glibc 2.41, `libpng` 1.6.45 |
+| `grabit-full-x86_64-linux` | jpeg/webp output, kde/gnome recording, right-to-left text | glibc 2.36, `libjpeg`, `libwebp`, `libpipewire-0.3`, `libfribidi` |
+| `grabit-hdr-x86_64-linux` | hdr png metadata (cICP/mDCV/cLLI) for `capture.hdr` | glibc 2.41, `libpng` 1.6.45 |
 | `grabit-hdr-full-x86_64-linux` | both of the above | glibc 2.41, `libpng` 1.6.45, `libjpeg`, `libwebp`, `libpipewire-0.3`, `libfribidi` |
 
 all of them need the base libraries below.
@@ -32,9 +32,9 @@ make
 sudo make install
 ```
 
-build deps: `json-c` `libcurl` `libmagic` `wayland-client` `wayland-cursor` `cairo` `fontconfig` `libpng` `libxkbcommon` `libdbus-1`
+build deps: `json-c` `libcurl` `libmagic` `wayland-client` `wayland-cursor` `cairo` `fontconfig` `libpng` `libxkbcommon` `libdbus-1`, plus `pkg-config` and `wayland-scanner`
 
-optional: `libjpeg` `libwebp` for jpeg/webp output, `libpipewire-0.3` for recording on kde/gnome, `fribidi` for right-to-left text (arabic, hebrew) in ocr text.
+optional: `libjpeg` `libwebp` for jpeg/webp output, `libpipewire-0.3` for recording on kde/gnome, `fribidi` for right-to-left text (arabic, hebrew) in grabit's windows and cards, `libpng` 1.6.45+ for hdr png metadata.
 runtime: `ffmpeg` for `--record`, `tesseract` for `--tesseract`; see [OPTIONS.md](OPTIONS.md) for the rest (`trans`, `git`, `xdg-open`, a sound player).
 
 ## demo
@@ -45,13 +45,13 @@ runtime: `ffmpeg` for `--record`, `tesseract` for `--tesseract`; see [OPTIONS.md
   <img src="https://atums.world/u/eb03253f-9e88-4703-aed2-afa7eca2377a.png" width="220" alt="color picker">
 </p>
 
-- region selector on a frozen screen: drag, click a window to snap to it, or adjust before capturing
+- region selector on a frozen screen: drag, click a window to snap to it, or adjust first
 - **`-F`** a whole monitor or all of them, **`-w`** the active window, **`-L`** the last region, **`--delay`** to open a menu first
 - hdr outputs tone mapped to srgb, or kept as 16-bit png with `capture.hdr`
-- **`-e`** annotator: pens, shapes, arrows, blur, pixelate, spotlight, text, counters, callouts, an eraser and a color picker; also on an existing file with `-f`. `--edit-window` (or `edit.mode = window`) annotates in a normal, zoomable window instead of on the frozen screen
+- **`-e`** annotator: pens, shapes, arrows, blur, pixelate, spotlight, text, counters, callouts, an eraser and a color picker; also on an existing file with `-f`, or in a window with `--edit-window`
 - **`--record`** region recording to mp4, webm or gif, with pause ([demo](https://atums.world/u/7598183f-c502-4c4e-9c51-6f167473a8fb.mp4))
 - **`--pin`** pins captures to the desktop
-- **`--tesseract`** OCR to the clipboard, with **`--translate`**
+- **`--tesseract`** OCR to the clipboard, with **`--translate`** and an on-screen card with **`--show`**; in the editor, `g` selects, copies and translates text in place
 - uploads to six built-in services or any sharex `.sxcu` uploader
 - **`grabit settings`** for every option, a searchable history of uploads, files and OCR text, and an upload page for any file
 - **`--tray`** tray icon with every action in its menu

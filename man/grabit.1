@@ -16,8 +16,8 @@ grabit \- screenshot, recording, OCR, and upload for Wayland compositors
 .RI [ key "] [" value ]
 .br
 .B grabit
-.RB [ \-p ]
 .I plugin
+.RB [ \-\-pin ]
 .RI [ args ...]
 .br
 .B grabit
@@ -45,46 +45,34 @@ grabit \- screenshot, recording, OCR, and upload for Wayland compositors
 .SH DESCRIPTION
 .B grabit
 captures region screenshots, records the screen, performs OCR, and uploads the
-result, with a native freeze + region selector. It uses
-.B zwlr_screencopy_manager_v1
-when advertised, otherwise
-.B ext_image_copy_capture_manager_v1
-with
-.BR ext_output_image_capture_source_manager_v1 ,
-otherwise the
-.B org.kde.KWin.ScreenShot2
-dbus service on KDE Plasma.
+result, with a native freeze + region selector.
 .PP
 Supported compositors: Hyprland, sway, niri, Umbriel, Aqueous, river. KDE
-Plasma: screenshots via
-ScreenShot2, recording via zkde_screencast_unstable_v1 (see
+Plasma: screenshots and recording (see
 .BR NOTES ).
-GNOME: recording only, via org.gnome.Mutter.ScreenCast. X11 is not supported.
+GNOME: recording only. X11 is not supported.
 .PP
 With no action flag, grabit performs the configured
-.BR default_action ,
-except that
-.BI \-\- service
-implies
-.B \-\-upload
-on its own
+.B default_action
 (seeded to
 .B copy
-on first run, which also writes a default config to
-.IR ~/.config/grabit/config.toml ).
+on first run, which also writes a default config). A
+.BI \-\- service
+flag alone implies
+.BR \-\-upload .
 .SH ACTIONS
 .TP
 .BR \-c ", " \-\-copy
 Copy the screenshot to the clipboard.
 .TP
 .BR \-u ", " \-\-upload
-Upload the screenshot to the default service (the
+Upload to the default service (the
 .B service
-config key). On success the resulting URL is copied to the clipboard and
-printed to standard output. Uploaded recordings do the same.
+config key), then copy the URL to the clipboard and print it. Recordings
+upload the same way.
 .TP
 .BI \-\- service
-Upload to a specific built-in service
+Upload to a built-in service
 .RB ( zipline ,
 .BR nest ,
 .BR fakecrime ,
@@ -96,407 +84,234 @@ or a registered
 uploader. Only valid with
 .BR \-u ,
 .BR \-\-record ,
-or no action flag; any other action is an error.
+or no action flag.
 .TP
 .BR \-o ", " \-\-output " [" \fIpath\fR "], " \-\-save
-Capture, save to disk, and print the path to standard output. With a
+Save to disk and print the path. A
 .I path
-the capture is written there instead of the configured directory, and a
-recognised extension
+overrides the configured directory, and its extension
 .RI ( .png ", " .jpg ", " .jpeg ", " .webp )
 selects the format.
 .TP
 .B \-\-record
-Toggle screen recording (run again to stop). Records a region to MP4/H.264,
-or WebM/GIF via
-.BR "grabit set recording.format webm|gif" .
-Shows a border overlay, an on-screen control bar (start, pause, stop, abort)
-and a tray icon. See the recording section of OPTIONS.md for backends and
-pause/segment behaviour.
+Toggle screen recording (run again to stop). Records to MP4, or WebM/GIF via
+.BR recording.format ,
+with a border overlay, a control bar (start, pause, stop, abort) and a tray
+icon.
 .TP
 .B \-\-pause
-Pause or resume the running recording, for compositor keybinds. Equivalent to
-sending
+Pause or resume the running recording (same as sending
 .B SIGUSR1
-to the recording process. Exits 1 when no recording is running.
+to it). Exits 1 when no recording is running.
 .TP
 .B \-\-pin
-Capture a region and pin it to the desktop as a click-through overlay. Pins
-stack and persist as long-lived processes.
+Pin a captured region to the desktop as a click-through overlay.
 .TP
 .BR \-\-grab ", " \-\-release ", " \-\-close\-all
-Make existing pins interactive (clickable close button + draggable), restore
-them to click-through, or dismiss every pin. Intended to be wired to a
-compositor hold-bind.
+Make pins interactive (close button, draggable), restore them to
+click-through, or dismiss every pin.
 .TP
 .B \-\-tray
-Toggle a persistent tray icon that runs as a background process. Left click
-takes a region screenshot; the context menu has screenshot, record, OCR, pin
-and history submenus, plus upload files and settings. Run again to stop it. The recording tray icon
-is separate and appears only while recording (see
-.BR \-\-no\-tray " and " recording.tray ).
+Toggle a persistent tray icon. Left click takes a region screenshot; the menu
+has screenshot, record, OCR, pin, history, upload and settings entries.
 .TP
 .B \-\-tesseract
-Capture a region, OCR it via
+OCR a region with
 .BR tesseract ,
-print the text to standard output and copy it to the clipboard. Requires
-.B tesseract
-on
-.B $PATH
-plus the traineddata for the language being read
-.RB ( eng
-by default). When
-.B ocr.tesseract
-is unset, grabit probes
-.B tesseract\-ocr
-before
-.B tesseract
-on
-.BR $PATH .
-Set
+print the text and copy it. Needs the traineddata for each language in
 .B ocr.lang
-to OCR another language, combining several with
-.RB \(dq + \(dq
-.RB ( "grabit set ocr.lang eng+deu" ).
+(default
+.BR eng ;
+combine with
+.BR + ,
+e.g.\&
+.BR eng+deu ).
 .TP
 .BI \-\-translate [=lang]
 With
 .BR \-\-tesseract :
-translate the OCR text and copy the translation instead.
+translate the text to
 .I lang
-is the target language (default
-.BR en ;
-source auto-detected). Falls back to raw OCR if the call fails (20s cap for
-.BR trans ,
-30s for libretranslate and deepl).
+(default
+.BR translate.target ,
+else
+.BR en )
+and copy that instead, falling back to the raw text on failure. The backend is
 .B translate.backend
-picks the translator:
-.BR trans " (default), " libretranslate ", or " deepl .
-See
-.B OPTIONS.md
-for backend setup and DeepL target codes.
-.PP
-Translating sends the OCR'd text to a third-party server unless you use a
-self-hosted LibreTranslate instance.
+.RB ( trans ,
+.BR libretranslate ,
+or
+.BR deepl ).
+Unless self-hosted, this sends the text to a third-party server.
 .TP
 .B \-\-show
 With
 .BR \-\-tesseract :
-also render the OCR/translate result on screen as a transient click-through
-text card. The text is still copied to the clipboard; add
-.B \-\-no\-copy
-to show without copying. Auto-dismisses after
+also show the result on screen as a click-through card that dismisses after
 .B text_card.dismiss_secs
-(default 8s).
+(default 8).
 .TP
 .B \-\-no\-copy
 With
-.BR \-\-tesseract " " \-\-show :
-do not copy the text, only show it.
+.BR \-\-tesseract :
+do not copy; the text still goes to standard output (and on screen with
+.BR \-\-show ).
 .TP
 .BR \-e ", " \-\-edit
-Open the in-tree annotation editor before the action. Pairs with
+Open the annotation editor before the action. Pairs with
 .BR \-c ,
 .BR \-u ,
 .BR \-o ,
 .B \-\-pin
 and
-.BR \-\-tesseract ;
-ignored for
-.BR \-\-record ,
-.B \-\-tray
-and the pin-management flags.
+.BR \-\-tesseract .
 Make it the default with
-.BR "grabit set edit.always true" .
-A toolbar opens at the top of the primary monitor (override with
-.BR edit.toolbar_output );
-drag it by its background to park it anywhere, including onto another
-monitor unless
-.B edit.toolbar_output
-pins it to one; the parked spot is remembered across runs
-.RB ( edit.toolbar_pos )
-as long as that output is still connected. Setting
-.B edit.toolbar_placement
-to
-.B attach
-leaves the toolbar hidden until a region exists, then places it against the
-selection instead of at the top, and ignores the parked spot. It hides again
-while you drag, move, or resize the region, and settles at the new spot on
-release. Keys still work while it is hidden. The editor starts in
-region-select mode, but picking any tool switches to drawing immediately, so
-the frozen screen can be annotated before a region exists; the select-region
-button (or key
-.BR q )
-drags out (or replaces) the capture area, and Save stays disabled
-until one is set. Tools: pen, marker, line, rect, rounded rect, ellipse, arrow,
-freehand arrow, blur, pixelate, spotlight, text, counter, callout, eraser (keys
-.BR 0\-9 ,
-the keypad equivalents, or letters
-.BR p / m / l / r / o / a / b / x / h / t / c / k / e ).
-Four buttons hold a group of tools, and pressing that group's own key again
-cycles it:
-.B p
-steps pen, marker, line;
-.B r
-steps rect, rounded rect, ellipse;
-.B a
-steps arrow, freehand arrow;
-.B b
-steps blur, pixelate, spotlight. Clicking a group button opens a list of its
-tools instead, which together with cycling is the only route to rounded rect
-and freehand arrow, the two tools with no key of their own. That list also
-offers the line style
-.RB ( edit.line_style :
-solid, dashed or dotted) for the pen and shape groups.
-The freehand arrow draws like the pen but always finishes with an arrow head on
-the end of the stroke, so it can curve around whatever it points at.
-The spotlight tool dims everything outside the rectangle you drag, with the
-width slider setting how dark the surround goes.
-The callout tool draws a speech bubble: click what it should point at, type the
-text, and the bubble appears offset from that spot with a tail leading back to
-it; in the move/resize tool both the bubble and the tail tip are draggable.
-The six color buttons can be repointed at any colors with
-.B edit.swatches
-(a comma separated list of six
-.IR #rrggbb ,
-.I #rgb
-or named colors), or one at a time with
-.BR "grabit set edit.swatches " <n> " " <color> ,
-where
-.I <color>
-may be
-.B default
-to restore that one.
-Clicking a swatch that is already selected opens the color
-picker on that swatch and repoints it in place, with a reset button beside the
-eyedropper to restore that one to its built-in color; either way the row is
-remembered across runs.
-The move/resize tool
-.RB ( s )
-repositions drawn annotations: shapes and redactions get four corner handles,
-lines, arrows and callouts get two, and everything else moves only. Ctrl+click
-adds another annotation to the selection
-.RB ( edit.multi_select ),
-and
-.B Delete
-removes the selected ones. There is also an HSL color picker with an eyedropper
-and a width slider (or the scroll wheel, which sizes the font instead for text,
-counter and callout).
-Undo
-.RB ( u
+.BR edit.always .
+.IP
+Tools: pen, marker, line, rect, rounded rect, ellipse, arrow, freehand arrow,
+blur, pixelate, spotlight, text, counter, callout, eraser (keys
+.BR 0\-9
 or
-.BR Ctrl+Z ,
-hold to repeat) steps back through annotations, annotation moves/resizes,
-and region changes alike. Redo is
+.BR p / m / l / r / o / a / b / x / h / t / c / k / e ).
+Pressing a group key again cycles the group
+.RB ( p ,
+.BR r ,
+.BR a ,
+.BR b ),
+and clicking a group button lists its tools and line styles.
+.B q
+selects the capture region,
+.B s
+moves and resizes annotations (Ctrl+click adds to the selection,
+.B Delete
+removes).
+.B u
+or
+.B Ctrl+z
+undoes,
 .B Ctrl+y
 or
-.BR Ctrl+Shift+z .
-Last-used color, width, tool and swatch row persist across runs.
+.B Ctrl+Shift+z
+redoes. Clicking the selected swatch opens a color picker; set the swatches
+with
+.BR edit.swatches .
+The toolbar can be dragged anywhere; see the
+.B edit.toolbar_*
+keys.
 .IP
-The text button
-.RB ( keys.text_select ,
-default
-.BR g )
-reads the selection with tesseract, using the same
+The text tool
+.RB ( g )
+OCRs the selection with the
 .B ocr.*
-settings as
-.BR \-\-tesseract ,
-outlines found text phrase by phrase and dims the rest. Drag to select text
-character by character, double-click picks a word, triple-click the phrase,
-Shift+click extends;
+settings and lets you select text by drag, double-click (word) or
+triple-click (phrase);
 .B Ctrl+c
-copies the selection, or all text when nothing is selected.
-Translate, in the toolbar, sends the selected text, or all text when nothing
-is selected, through the
+copies it, Translate shows it through the
 .B translate.*
-backend and shows the result on a card whose text can also be selected
-and copied.
-Recheck area, then a drag over part of the selection, reads just that part
-again at a higher zoom and replaces the text found there; Recheck all reads
-the whole selection again.
-Resizing the selection keeps what was already read: shrinking drops the
-words outside it, growing reads only the new part, and selected text stays
-selected.
-.B Esc
-stops a drag, closes the card, then clears the selection, then leaves
-text mode.
+backend, and Recheck reads an area again at higher zoom.
 .TP
 .B \-\-edit\-window
 Like
 .BR \-e ,
-but after the region is picked the editor opens in a normal window instead of
-on the frozen screen, so other windows stay usable while you annotate. Set
-.B edit.mode
-to
-.B window
-to make this the default, and use
+but the editor opens in a normal window after the region is picked. Make it
+the default with
+.BR "edit.mode window" ,
+and use
 .B \-\-edit\-overlay
-to force the overlay for one run. The overlay toolbar's pop-out button
-.RB ( keys.pop_out ,
-default
-.BR w )
-moves an edit in progress into a window. The image starts fitted to the
-window; Ctrl+wheel zooms at the pointer, a middle-button drag pans, and
+to force the overlay for one run. The overlay's pop-out button
+.RB ( w )
+moves an edit in progress into a window. Ctrl+wheel zooms, a middle drag
+pans,
 .BR Ctrl+plus ", " Ctrl+minus ", " Ctrl+0 " and " Ctrl+1
-zoom in, zoom out, fit and show actual size
-.RB ( keys.zoom_in ", " keys.zoom_out ", " keys.zoom_fit ", " keys.zoom_actual ).
-The selection handles crop. With annotations present, cancel must be pressed
-twice before they are discarded.
+zoom in, out, to fit and to actual size.
 .SH NOTES
 .SS Touchscreen
-The region selector, the recording control bar and pinned captures all accept
-touch as well as pointer input: a tap acts as a left click and a drag works the
-same as dragging with a mouse. Only one finger is tracked at a time, and there
-is no cursor to hover with, so tooltips and hover highlights only appear under
-a real pointer.
+The region selector, recording control bar and pins accept touch: a tap is a
+left click and a drag is a drag. Only one finger is tracked.
 .SS HDR
-On an output using the PQ or HLG transfer function, grabit reads the
-colorimetry the compositor publishes over
-.B color\-management\-v1
-and tone maps the capture to sRGB, so a screenshot looks the way the screen
-does. Diffuse white as defined by ITU\-R BT.2408 (203 nits) becomes
-sRGB white, and anything brighter is rolled off and clipped.
-.PP
-Set
+On PQ or HLG outputs, captures are tone mapped to sRGB. Set
 .B capture.hdr
 to
 .B true
-to keep the full range instead. A plain
+to keep the full range: a plain
 .BR \-F ,
 .BR \-w ,
 or
-.BR \-L
-capture to PNG then keeps its 10 bits and is written as a 16\-bit file with the
-.BR cICP ,
-.BR mDCV ,
-and
-.B cLLI
-chunks describing it. Every other path still tone maps, because the editor,
-previews, JPEG and WebP all go through an 8\-bit pipeline. Without
-.B color\-management\-v1
-grabit cannot know the transfer function and falls back to dropping the extra
-bits, which looks flat.
-.SS KDE Plasma recording
-KWin keeps
-.B zkde_screencast_unstable_v1
-on an interface blacklist and only exposes it to programs whose installed
+.B \-L
+capture to PNG is then written as a 16\-bit HDR PNG (its cICP/mDCV/cLLI
+metadata needs libpng 1.6.45 or newer at build time). Every other path still
+tone maps.
+.SS KDE Plasma and GNOME
+KWin only allows screenshots and screen recording for programs with an
+installed
 .I .desktop
-file declares
-.BR X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1 .
-grabit ships that key, so recording on Plasma requires an installed grabit
-.RB ( make
-.BR install ),
-not one run from a build tree. Starting KWin with
-.B KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
-bypasses the check for testing.
+file that requests them, so Plasma needs an installed grabit
+.RB ( "make install" )
+and a re-login, not one run from a build tree. KDE and GNOME recording need a
+build with
+.BR libpipewire\-0.3 .
 .SH MODIFIERS
 .TP
 .BR \-F ", " \-\-fullscreen
-Capture a whole monitor instead of dragging a region. With one monitor it is
-grabbed directly. With several, the selector opens dimmed and snaps to whole
-monitors: hover a monitor to highlight it and click to grab it (dragging
-still works for a custom region). Pairs with any capture action, including
-.BR \-\-record ,
-and with
+Capture a whole monitor. With several monitors, click one to pick it
+(dragging still selects a region). Works with any capture action, including
+.B \-\-record
+and
 .BR \-e ;
-cannot be combined with
+not with
 .BR \-f .
 .TP
 .BI \-\-fullscreen= monitor
-As above, but capture a specific monitor directly (no picker).
-.I monitor
-is a 1-based number or an output name (e.g.
-.BR \-\-fullscreen=DP\-1 ).
-Use
-.B \-\-fullscreen=all
-to capture every monitor stitched into one image. An unknown value lists the
-available monitors and exits.
+Capture a specific monitor by 1-based number or output name (e.g.\&
+.BR DP\-1 ),
+or
+.B all
+for every monitor stitched together. An unknown value lists the monitors.
 .TP
 .BR \-w ", " \-\-window
-Capture the focused window instead of dragging a region. Pairs with the same
-actions as
-.BR \-F ;
-cannot be combined with
+Capture the focused window. Not with
 .BR \-f ,
 .BR \-F ,
 or
 .BR \-\-record .
-On Hyprland, sway, Umbriel and Aqueous the window's geometry is read over IPC
-and the screen is cropped to it, so
-.B \-e
-works and anything overlapping the window is included. On sway the rectangle
-covers the window and its border but not its title bar, matching what sway's own
-IPC reports. On niri, geometry is only
-published for floating windows; a floating window takes the same crop path,
-while a tiled window is rendered by niri itself via its
-.B screenshot\-window
-action. That path needs niri 25.11 or newer, captures only the window's own
-contents, cannot be annotated (grabit warns and captures without
-.BR \-e ),
-ignores
-.B png.level
-for PNG output because niri's own file is used as-is,
-and, because niri always copies its window screenshots to the clipboard,
-replaces the clipboard contents as a side effect. Other compositors cannot
-report the active window and
-.B \-w
-fails there.
+Works on Hyprland, sway, Umbriel, Aqueous and niri. On niri, tiled windows
+need niri 25.11+, cannot be annotated, and overwrite the clipboard as a side
+effect.
 .TP
 .BR \-L ", " \-\-last
-Reuse the region from the previous capture instead of opening the selector.
-The rect is recorded after every region capture and kept in the state file as
-.BR region.last .
-Works for screenshots and
+Reuse the previous capture region, for screenshots and
 .BR \-\-record .
-With
-.BR \-e
-the region is applied and locked, so the editor opens on the last-used tool
-rather than in region-select mode. Set
+Set
 .B region.repeat_last
-to
-.B true
-to make this the default without passing the flag.
+to make this the default.
 .B \-F
-takes precedence, and the flag is ignored when no region has been recorded yet.
+takes precedence.
 .TP
 .BI \-\-delay " secs"
 Wait
 .I secs
-seconds before capturing, so a menu or tooltip can be opened first (0\-3600).
-For screenshots the wait happens before the screen is frozen, so anything
-opened during it is captured; for
+(0\-3600) before capturing; for
 .B \-\-record
-it happens after the region is picked, immediately before recording starts.
-Set
-.B capture.delay_secs
-for a default without passing the flag.
+the wait comes after the region is picked. Default:
+.BR capture.delay_secs .
 .TP
 .B \-\-no\-last
-Force the region selector for this run even when
+Show the region selector even when
 .B region.repeat_last
-is
-.BR true .
-Ignored if
-.B \-L
-is also given.
+is set. Cannot be combined with
+.BR \-L .
 .TP
 .B \-\-cursor
-Include the mouse pointer in the screenshot for this run even if
+Include the pointer even if
 .B capture.cursor
 is
 .BR false .
-The pointer is included by default; hide it with
-.BR "grabit set capture.cursor false" .
 .TP
 .B \-\-chunked
-Upload to Zipline in chunks via its partial-upload API (useful behind
-Cloudflare's upload size limit). Make it permanent with
-.B "grabit set services.zipline.chunked true"
-and tune the chunk size (MiB) with
-.BR services.zipline.chunk_size .
-Plain uploads rejected with HTTP 413 (e.g. Cloudflare's 100MB cap) retry in
-chunks automatically, halving the chunk size if needed. Zipline only; other
-services ignore it.
+Upload to Zipline in chunks (for proxies with an upload size limit). Make it
+permanent with
+.BR services.zipline.chunked .
+HTTP 413 responses retry in chunks automatically.
 .TP
 .BR \-f ", " \-\-file " " \fIfile\fR
 Use an existing
@@ -504,44 +319,40 @@ Use an existing
 instead of capturing.
 .TP
 .BI \-\-filename " tpl"
-Per-run filename template (overrides the
-.B filename
-config key). See
+Per-run filename template; see
 .BR "FILENAME TEMPLATES" .
 .TP
 .BI \-\-format " fmt"
 Per-run output format:
-.BR png ,
-.BR jpeg ,
+.BR png " (default), " jpeg ,
 or
-.B webp
-(default
-.BR png ).
-JPEG/WebP must have been compiled in.
+.BR webp .
 .TP
 .B \-\-no\-upload
 With
 .BR \-\-record :
-skip the auto-upload after recording even if
+skip the auto-upload even if
 .BR default_action=upload .
 .TP
 .B \-\-no\-tray
-Suppress the SNI tray icon during recording for one run. Set
-.B recording.tray
-to
-.B false
-to disable it permanently.
+Hide the recording tray icon for one run (permanently:
+.BR recording.tray ).
 .TP
 .BR \-\-silent ", " \-q ", " \-\-quiet
-Suppress info logging, desktop notifications, and the shutter sound (errors
-still print). Failure notifications are forced and still appear.
+Suppress info logging, notifications and the shutter sound. Errors and
+failure notifications still appear.
 .TP
 .BR \-d ", " \-\-debug
-Enable debug logging to standard error (same as
-.BR GRABIT_DEBUG=1 ).
+Debug logging to standard error.
+.TP
+.BR \-\-no\-color ", " \-\-no\-colour
+No ANSI color on standard error (also
+.B NO_COLOR
+or
+.BR TERM=dumb ).
 .TP
 .B \-\-
-End of options; the following argument is treated as
+End of options; the next argument is treated as
 .BI \-f " file" .
 .TP
 .BR \-V ", " \-\-version
@@ -550,65 +361,55 @@ Print version and exit.
 .BR \-h ", " \-\-help
 Print help and exit.
 .SH SUBCOMMANDS
+Every subcommand accepts
+.BR \-h / \-\-help ,
+same as
+.BR "grabit help " \fIsubcommand\fR .
 .SS Configuration
-Every subcommand below also accepts
-.B \-\-help
-.RB ( \-h )
-directly, equivalent to
-.BR "grabit help " subcommand .
 .TP
 .BI "settings " "\fR[\fPpage\fR|\fPsearch\fR]\fP"
-Open the settings ui.
+Open the settings window at
 .I page
-opens that section (general, capture, region, editor, recording, uploads,
-plugins, ocr, cards, appearance, keybinds, upload, history); any other word is
-searched. With no page it opens the last one used. Also in the
-.B \-\-tray
-menu and the desktop file's actions.
+(general, capture, region, editor, recording, uploads, plugins, ocr, cards,
+appearance, keybinds, upload, history), or search for any other word.
 .TP
 .BI "set " "key value"
-Write a config key (schema-validated). The
-.BI "set " key = value
-form is accepted too.
-.TP
-.BI "set " "edit.swatches n color"
-Set one of the six editor color swatches
-.RI ( n
-is 1-6);
-.I color
-may be
+Write a config key (validated);
+.IB key = value
+works too, and a value of
+.B \-
+is read from standard input.
+.BI "set edit.swatches " "n color"
+sets one swatch (1-6,
 .B default
-to restore that one.
+restores it).
 .TP
-.BI "set " "key \-\-watch"
+.BI "set " "key \fR[\fP\-\-watch\fR|\fP\-\-reset\fR]\fP"
 Bind a
-.BR keys.* \ action
-by pressing the key or button. Aliased
-.BR \-w .
-.TP
-.BI "set " "key \-\-reset"
-Restore a
-.BR keys.* \ default.
-.B "set keys \-\-reset"
-restores every binding, and
+.B keys.*
+action by pressing it
+.RB ( \-w ),
+or restore its default.
 .B "set keys"
-lists them all.
+lists bindings,
+.B "set keys \-\-reset"
+restores all.
 .TP
-.BI "set " key
-Print the example/default value for that key.
+.BR set " [" \fIkey\fR ]
+List settable keys, or print a key's default.
 .TP
-.B set
-List all settable keys.
-.TP
-.BI "get " [key]
-Print one config key, or dump every set key.
+.BI "get " "\fR[\fPkey\fR] [\fB\-\-show\-secrets\fR]"
+Print one key, or every set key. Secrets print as
+.B <hidden>
+unless
+.B \-\-show\-secrets
+is given.
 .TP
 .BI "unset " key
-Remove a config key. Also removes a key grabit does not know, such as an
-old or misspelled one, when it is in config.toml.
+Remove a key, including unknown or misspelled ones.
 .TP
 .BI "help " [topic]
-Print help for a topic:
+Help for
 .BR settings ,
 .BR set ,
 .BR get ,
@@ -619,136 +420,123 @@ Print help for a topic:
 .BR plugin ,
 .BR filename ,
 .BR env ,
-.BR ocr
-(aliased
-.BR tesseract )
+.BR ocr ,
 or
 .BR examples .
-.B grabit \-\-help
-.I topic
-works too.
 .SS Custom uploaders (ShareX .sxcu)
 .TP
 .BI "sxcu add " "file " [ \-\-force ]
-Parse, sanitize, and register a
+Register a
 .B .sxcu
-uploader; use it as
+uploader, then use it as
 .BI \-\- name
-(alias:
+(alias
 .BR install ).
 .TP
 .B sxcu list
-Show registered uploaders (alias:
+List uploaders (alias
 .BR ls ).
 .TP
 .BI "sxcu show " "name " [ \-\-show\-secrets ]
-Print parsed fields; secrets are redacted unless
-.B \-\-show\-secrets
-is given.
+Print its fields, secrets redacted unless
+.BR \-\-show\-secrets .
 .TP
-.BI "sxcu remove " name
-Remove an uploader (alias:
+.BI "sxcu remove " name " \fR[\fB\-y\fR]"
+Remove an uploader (alias
 .BR rm ).
+Asks first unless
+.B \-y
+is given.
 .SS Testing uploads
 .TP
 .BI "upload test " [service]
-Upload a small generated image to
+Upload a small image to
 .I service
 (default: the
 .B service
-setting), print its link, then delete it again.
-Deleting works on zipline v4 and on
-.B .sxcu
-uploaders with a
-.BR DeletionURL ;
-other services keep the image.
-Exits 0 when the upload works.
+key), print the link, and delete it where the host supports deletion. Exits 0
+on success.
 .SS History
-grabit remembers each upload, saved screenshot, recording and OCR text in
-.IR ~/.local/state/grabit/history.jsonl .
-Entries are numbered newest first, and
+Uploads, saved files, recordings and OCR text are listed newest first;
 .I n
-may also be an entry id.
+is that number or an entry id.
 .TP
 .B history list \fR[\fB\-\-ocr\fR] [\fB\-\-json\fR]
-List uploads and saved files, or OCR text with
+List entries, or OCR text with
 .BR \-\-ocr .
 .TP
 .BI "history copy " n " \fR[\fB\-\-ocr\fR]"
-Copy the link, file path or OCR text again;
-.B \-\-ocr
-numbers the OCR entries instead.
+Copy the link, path or OCR text again.
 .TP
 .BI "history open " n
-Open the saved file, or the link when the file is gone.
+Open the file, or the link when the file is gone.
 .TP
 .BI "history delete " n " \fR[\fB\-y\fR] [\fB\-\-host\-only\fR|\fB\-\-file\-only\fR]"
-Delete the upload from its host (zipline and
-.B .sxcu
-uploaders with a
-.BR DeletionURL )
-and the saved file, then forget the entry.
-Asks first unless
+Delete the upload from its host (where supported) and the saved file, then
+forget the entry. Asks first unless
 .B \-y
-is given or
-.B history.confirm_delete
-is false.
+or
+.BR "history.confirm_delete false" .
 .TP
 .BI "history remove " n " \fR[\fB\-\-ocr\fR]"
-Forget an entry, leaving the upload and file alone.
+Forget an entry, keeping the upload and file.
 .TP
 .B history clear \fR[\fB\-\-ocr\fR|\fB\-\-all\fR] [\fB\-y\fR]
-Forget every entry.
+Forget the upload and file entries,
+.B \-\-ocr
+the OCR entries, or
+.B \-\-all
+both. Asks first unless
+.B \-y
+is given.
 .SS Plugins
 .TP
 .BI "plugin install " git\-url
-Clone, build, and install a plugin (alias:
+Clone, build and install a plugin (alias
 .BR add ).
 .TP
 .B plugin list
-List installed plugins (alias:
+List plugins (alias
 .BR ls ).
 .TP
 .BI "plugin show " name
-Print the parsed manifest.
+Print the manifest.
 .TP
 .BI "plugin update " [name]
-Update one plugin, or all of them.
+Update one plugin, or all.
 .TP
-.BI "plugin remove " name
-Uninstall a plugin (alias:
+.BI "plugin remove " name " \fR[\fB\-y\fR]"
+Uninstall a plugin (alias
 .BR rm ).
+Asks first unless
+.B \-y
+is given.
 .TP
-.BI "plugin disable " name
-Keep a plugin installed but stop
+.BR "plugin disable" | enable " \fIname\fR"
+Stop or allow
 .BI "grabit " name
-from running it.
-.TP
-.BI "plugin enable " name
-Undo
-.BR "plugin disable" .
+running it, keeping it installed.
 .TP
 .BI name " ..."
-Run the installed plugin
-.BI grabit\- name
-(auto-updates in the background per its manifest). With
-.BI \-p " name"
-the plugin's last stdout line is pinned to the desktop as a file.
-Plugins with
-.B capture.auto
-receive a fresh screenshot path as their first argument;
+Run the plugin
+.BI grabit\- name .
+With
+.BR \-\-pin ,
+its last output line is pinned to the desktop as a file
+.RB ( \-p
+.I name
+still works but is deprecated).
 .B \-\-capture
 and
 .B \-\-no\-capture
-override that per call. See
-.B PLUGINS.md
-for the manifest format.
+override whether it gets a fresh screenshot path. See
+.BR PLUGINS.md .
 .SH FILENAME TEMPLATES
-Tokens accepted by
+Tokens for
 .B \-\-filename
 and the
 .B filename
-config key:
+key:
 .TP
 .B %Y %m %d %H %M %S
 strftime date/time fields.
@@ -760,355 +548,160 @@ Unix timestamp.
 Milliseconds, three digits.
 .TP
 .BR %r [ N ]
-Random alphanumeric,
 .I N
-characters (default 12).
+random alphanumerics (default 12).
 .TP
 .B %u
 UUID v4.
 .TP
-.B %w
-Window class / app ID.
-.TP
-.B %t
-Window title.
-.PP
-.RB ( %w
-and
-.B %t
-name the window clicked when a region selection snaps to one; otherwise,
-including a manual drag, they name the window focused when the capture
-started, read over the compositor's IPC or
-.BR wlr\-foreign\-toplevel\-management\-unstable\-v1 .
-They resolve to empty where neither is available.)
+.BR %w ", " %t
+Window class and title (the snapped window, else the focused one; empty when
+unknown).
 .TP
 .B %%
 Literal
 .BR % .
 .PP
-Presets via the
 .B filename_preset
-key:
+offers
 .B date
 .RB ( %Y\-%m\-%d\-%H\-%M\-%S ,
 default),
 .B random
 .RB ( %r12 ),
 .B uuid
-.RB ( %u ),
+.RB ( %u )
+and
 .B timestamp
 .RB ( %s ).
 .SH CONFIGURATION
-The config lives at
-.B $XDG_CONFIG_HOME/grabit/config.toml
-(else
-.IR ~/.config/grabit/config.toml ),
-written with mode 0600. Manage it with
+The config is
+.I $XDG_CONFIG_HOME/grabit/config.toml
+(mode 0600), managed with
 .BR "grabit settings" ,
-.B grabit set/get/unset
-or edit the TOML directly. Per-service auth tokens go under
-.BI services. name .auth
-or, preferred, the
-.BI GRABIT_ SERVICE _AUTH
-environment variable.
-.PP
-See
+.BR set / get / unset ,
+or by hand. See
 .B OPTIONS.md
-for the full key reference.
+for every key.
 .SH ENVIRONMENT
 .TP
-.B GRABIT_DEBUG
-If set to
-.BR 1 ,
-enable debug logging (same as
-.BR \-d ).
-.TP
 .BI GRABIT_ SERVICE _AUTH
-Per-service auth token, overriding config.
+Upload token for
 .I SERVICE
-is one of
-.BR ZIPLINE ,
+.RB ( ZIPLINE ,
 .BR NEST ,
 .BR FAKECRIME ,
 .BR EZ ,
 .BR GUNS ,
-.BR PIXELVAULT .
+.BR PIXELVAULT ),
+overriding
+.BI services. name .auth
+in the config.
 .TP
-.B GRABIT_BIN
-Set by plugin dispatch; absolute path to the grabit binary.
-.TP
-.BR GRABIT_PLUGIN_NAME ", " GRABIT_PLUGIN_DIR ", " GRABIT_CACHE_DIR
-Also set by plugin dispatch: the plugin's name, install directory, and
-per-plugin cache directory. See
-.BR PLUGINS.md .
-.TP
-.B GRABIT_LOG_FILE
-Set to
-.B 0
-to disable the log file and log to stderr only; any other value forces it on.
-Takes precedence over the
-.B log.enabled
-config key.
-.TP
-.B GRABIT_RECORD_ENC_DELAY_US
-Test hook: artificially delay every encoder write by this many microseconds to
-reproduce a slow encoder and exercise the frame-drop path. Not a tuning knob;
-setting it makes recording worse.
+.B GRABIT_TRANSLATE_KEY
+DeepL or LibreTranslate API key, overriding
+.BR translate.api_key .
 .TP
 .B GRABIT_CONFIG
-Colon-separated config files applied after
-.I config.toml
-and
-.IR config.d ;
-a later file wins.
+Colon-separated extra config files, applied last; a later file wins.
 .TP
-.B GRABIT_CAPTURE_BACKEND
-Force the capture backend:
-.BR auto ,
+.B GRABIT_DEBUG
+Set to anything but
+.B 0
+for debug logging (like
+.BR \-d ).
+.TP
+.B GRABIT_LOG_FILE
+.B 0
+disables the log file, any other value enables it (overrides
+.BR log.enabled ).
+.TP
+.BR GRABIT_CAPTURE_BACKEND ", " GRABIT_CLIPBOARD_BACKEND
+Force the capture backend
+.RB ( auto ,
 .BR wlr ,
 .BR ext ,
-or
-.BR kwin .
-Takes precedence over the
-.B capture.backend
-config key.
-.TP
-.B GRABIT_CLIPBOARD_BACKEND
-Force the clipboard protocol:
-.BR auto ,
+.BR kwin )
+or clipboard backend
+.RB ( auto ,
 .BR ext ,
-or
-.BR wlr .
-.B auto
-prefers
-.B ext_data_control_v1
-and falls back to the deprecated
-.BR zwlr_data_control_manager_v1 .
+.BR wlr ).
 .TP
-.B WAYLAND_DISPLAY
-Wayland socket to connect to. Named in the connection-failure message when
-grabit cannot reach a compositor.
+.BR NO_COLOR ", " TERM=dumb
+Disable color in log output.
 .TP
-.B HOME
-Required when
-.B XDG_CONFIG_HOME
-or
-.B XDG_STATE_HOME
-is unset: grabit exits with
-.RB \(dq "HOME is not set" \(dq
-if neither is present. Also backs the
-.IR ~/Pictures ,
-.IR ~/Videos ,
+.BR XDG_CONFIG_HOME ", " XDG_STATE_HOME ", " XDG_CACHE_HOME ", " XDG_RUNTIME_DIR
+Base directories for config, state and history, caches, and runtime files
+(see
+.BR FILES ).
+.TP
+.BR XDG_PICTURES_DIR ", " XDG_VIDEOS_DIR
+Screenshot and recording directories when
+.B save_dir
+is unset (else
+.I ~/Pictures
 and
-.I ~/.cache
-fallbacks.
-.TP
-.B XDG_STATE_HOME
-Base for
-.I grabit/state.toml
-and
-.IR grabit/history.jsonl ,
-default
-.IR ~/.local/state .
-.TP
-.B XDG_CACHE_HOME
-Base for history thumbnails and plugin caches,
-default
-.IR ~/.cache .
-.TP
-.B HYPRLAND_INSTANCE_SIGNATURE
-Set by Hyprland; with
-.B XDG_RUNTIME_DIR
-it locates the Hyprland IPC socket that powers window snapping and
-.BR \-w / \-\-window .
-.TP
-.B NIRI_SOCKET
-Set by niri; locates the niri IPC socket that powers
-.BR \-w / \-\-window
-and window snapping.
-.TP
-.B SWAYSOCK
-Set by sway; locates the sway IPC socket that powers
-.BR \-w / \-\-window
-and window snapping. Sway's IPC does not list layer surfaces, so bars and
-panels are absent from window snapping there.
-.TP
-.B UMBRIEL_SOCKET
-Set by Umbriel; locates the Umbriel IPC socket that powers
-.BR \-w / \-\-window
-and window snapping. Falls back to
-.IR $XDG_RUNTIME_DIR/umbriel\-$WAYLAND_DISPLAY.sock .
-.TP
-.B AQUEOUS_SOCKET
-Set by Aqueous; locates the Aqueous IPC socket that powers
-.BR \-w / \-\-window
-and window snapping. There is no fallback path.
-Absent elsewhere, all of this degrades gracefully.
-.TP
-.BR XCURSOR_THEME ", " XCURSOR_SIZE
-Cursor theme and size for the region selector and overlays
-.RI ( XCURSOR_SIZE
-is clamped to 8..256, default 24).
-.TP
-.B XDG_RUNTIME_DIR
-Holds the recording pid file and per-pin IPC sockets (falls back to
-.IR /tmp ).
-.TP
-.B XDG_PICTURES_DIR
-Screenshot save dir. The
-.B save_dir
-config key takes precedence; otherwise this, else
-.IR ~/Pictures .
-.TP
-.B XDG_VIDEOS_DIR
-Recording save directory. The
-.B save_dir
-config key takes precedence; otherwise this variable is used, falling back to
-.IR ~/Videos .
-Screenshots use
-.B save_dir
-else
-.IR ~/Pictures .
+.IR ~/Videos ).
 .TP
 .B TESSDATA_PREFIX
 Tesseract language-data directory.
 .TP
-.B GRABIT_TRANSLATE_KEY
-API key for the
-.B deepl
+.BR XCURSOR_THEME ", " XCURSOR_SIZE
+Cursor theme and size.
+.PP
+Plugins are run with
+.BR GRABIT_BIN ,
+.BR GRABIT_PLUGIN_NAME ,
+.B GRABIT_PLUGIN_DIR
 and
-.B libretranslate
-backends, overriding the
-.B translate.api_key
-config key.
-.TP
-.B NO_COLOR
-If set to any value, disable ANSI color in log output.
+.B GRABIT_CACHE_DIR
+set; see
+.BR PLUGINS.md .
 .SH FILES
 .TP
-.I ~/.cache/grabit/history/
-Thumbnails of uploaded images, fetched once from their links for the settings History tab.
-.TP
-.I ~/.local/state/grabit/history.jsonl
-Upload, saved file and OCR history, mode 0600
-.RB ( $XDG_STATE_HOME/grabit/history.jsonl ).
-See
-.BR history.enabled .
+.I ~/.config/grabit/config.toml
+User configuration. It may hold upload tokens; prefer the
+.BI GRABIT_ SERVICE _AUTH
+variables if you track it in version control.
 .TP
 .I ~/.config/grabit/config.d/*.toml
-Overrides read after config.toml in name order; a later file wins. Never written by grabit.
-.TP
-.I ~/.config/grabit/config.toml
-User configuration (TOML), mode 0600. Only written by
-.BR "grabit set" / unset
-and the settings window.
-It may hold upload tokens under
-.BR services. \fIname\fB .auth ,
-so use the
-.B GRABIT_ \fISERVICE\fB _AUTH
-environment variables instead if you track it in version control.
-.TP
-.I $XDG_STATE_HOME/grabit/state.toml
-Machine-local state grabit writes on its own: the last-used
-.BR edit.color ", " edit.width ", " edit.tool ,
-the editor color swatches
-.RB ( edit.swatches ),
-the editor toolbar position
-.RB ( edit.toolbar_pos ),
-the settings window size
-.RB ( gui.settings_size ),
-the settings page it was last on
-.RB ( gui.settings_page )
-and the last captured region
-.RB ( region.last ,
-used by
-.BR \-L / \-\-last ).
-Falls back to
-.IR ~/.local/state/grabit/state.toml .
-These override the matching keys in config.toml, which then act only as an
-initial value. Set
-.B save_state
-to
-.B false
-to stop reading and writing this file entirely.
+Overrides read after config.toml in name order.
 .TP
 .I ~/.config/grabit/uploaders/<name>.sxcu
 Registered ShareX uploaders.
 .TP
+.I ~/.config/grabit/plugins/<name>/
+Installed plugins.
+.TP
+.I ~/.local/state/grabit/state.toml
+Last-used editor settings, window sizes and the last region, overriding
+config.toml. Disable with
+.BR "save_state false" .
+.TP
+.I ~/.local/state/grabit/history.jsonl
+History (see
+.BR history.enabled ).
+.TP
+.I ~/.cache/grabit/
+History thumbnails and plugin caches.
+.TP
 .I $XDG_RUNTIME_DIR/grabit.log
-Every message grabit emits, with a timestamp and pid, including info and debug
-lines. Falls back to
-.IR /tmp/grabit- <uid> /grabit.log .
-Notifications that say
-.B check the log file
-mean this one, since grabit is usually run from a keybind with no terminal
-attached. That line is added only while the log file is enabled. It is
-truncated once it grows past 1 MiB. On by default; turn it off
-with
-.B grabit set log.enabled false
+Full log, including debug lines; what notifications mean by
+.BR "check the log file" .
+Disable with
+.B log.enabled false
 or
 .BR GRABIT_LOG_FILE=0 .
 .TP
-.I $XDG_RUNTIME_DIR/grabit-show.pid
-PID file for the on-screen text/preview card.
-.TP
-.I $XDG_RUNTIME_DIR/grabit_recording.pid
-PID file for the active recording (falls back to
-.IR /tmp/grabit- <uid> /grabit_recording.pid ).
-.TP
-.I $XDG_RUNTIME_DIR/grabit/
-Temporary captures for the clipboard and upload flows, removed after use
-(falls back to
-.IR /tmp/grabit- <uid> /grabit/ ;
-grabit refuses a world-writable directory rather than using
-.I /tmp
-itself).
-.TP
-.I $XDG_RUNTIME_DIR/grabit-tray.pid
-Tray process pid file.
-.TP
-.I ~/.config/grabit/plugins/<name>/
-Installed plugins (binaries symlinked from
-.IR plugins/.bin/ ;
-per-plugin cache under
-.IR ~/.cache/grabit/plugins/<name>/ ).
-Plugin bookkeeping lives alongside them:
-.I plugins/.lock
-(install/update lock) and per-plugin
-.IR .source ,
-.IR .last_check ,
-.I .update.log
-files.
+.I $XDG_RUNTIME_DIR/grabit*.pid
+Pid files for the recording, tray and text card.
 .SH EXAMPLES
-.TP
-.B grabit \-c
-Region screenshot to the clipboard.
-.TP
-.B grabit \-u
-Upload using the
-.B service
-config key.
-.TP
-.B grabit \-\-zipline
-Upload to a specific service.
-.TP
-.B grabit \-o > shot.txt
-Save and capture the path.
 .TP
 .B grabit \-F \-o
 Save a whole-monitor screenshot.
 .TP
-.B grabit \-\-fullscreen=DP\-1 \-c
-Copy monitor DP-1 to the clipboard.
-.TP
 .B grabit \-e \-u
 Annotate, then upload.
-.TP
-.B grabit \-\-record
-Start recording (re-run to stop).
-.TP
-.B grabit \-\-pin
-Pin a region to the desktop.
 .TP
 .B grabit \-f shot.png \-\-zipline
 Upload an existing file.
@@ -1121,26 +714,24 @@ OCR a region and copy the Japanese translation.
 Success.
 .TP
 .B 1
-Runtime failure (capture, upload, clipboard, plugin, or subcommand error).
+Runtime failure.
 .TP
 .B 2
-Command-line parse or usage error.
+Usage error.
 .TP
 .B 3
-Cancelled by the user: the selection was dismissed with
-.BR Escape ,
-an empty region was dragged, or a recording was cancelled. Nothing is written
-and no error notification is sent.
+Cancelled by the user (nothing is written).
 .TP
 .B 4
-The environment cannot do it: no wayland session, or the compositor implements
-none of the capture protocols grabit can use.
+No Wayland session, or the compositor supports no usable capture method.
+.PP
+.BI "grabit " plugin
+exits with the plugin's own status.
 .SH SEE ALSO
 .BR ffmpeg (1),
 .BR tesseract (1),
 .BR trans (1)
 .PP
-Project documentation:
 .B OPTIONS.md
 and
 .B PLUGINS.md

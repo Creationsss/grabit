@@ -66,6 +66,8 @@
             libpng
             pipewire
             cairo
+            fontconfig
+            fribidi
             libxkbcommon
             dbus
             libjpeg

@@ -43,9 +43,7 @@ void sxcu_free(struct sxcu_uploader *u) {
 	sxcu_kv_free(u->params, u->n_params);
 	sxcu_kv_free(u->headers, u->n_headers);
 	sxcu_kv_free(u->args, u->n_args);
-	for (size_t i = 0; i < u->n_regex_list; i++)
-		free(u->regex_list[i]);
-	free(u->regex_list);
+	grabit_strv_free(u->regex_list, u->n_regex_list);
 	memset(u, 0, sizeof *u);
 }
 

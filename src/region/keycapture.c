@@ -66,7 +66,7 @@ int region_keybind_watch(struct grabit_wl_state *s, const char *action_key,
 					s->cursor_shape_manager, st.pointer);
 			} else {
 				st.cursor_theme = grabit_cursor_theme_load(
-					s->shm, st.go->scale > 0 ? st.go->scale : 1);
+					s->shm, grabit_output_scale(st.go));
 				if (st.cursor_theme) {
 					st.cursor = grabit_cursor_load_default(st.cursor_theme);
 					if (st.cursor)

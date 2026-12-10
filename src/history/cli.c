@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "history/history.h"
 
+#include "args.h"
 #include "clipboard/clipboard.h"
 #include "config/config.h"
 #include "log.h"
@@ -80,7 +81,7 @@ static void when(int64_t t, char *out, size_t n) {
 
 static void first_line(const char *text, char *out, size_t n) {
 	size_t len = strcspn(text ? text : "", "\n");
-	if (len >= n) len = n - 1;
+	if (len >= n) len = grabit_utf8_valid_prefix(text, n - 1);
 	memcpy(out, text ? text : "", len);
 	out[len] = '\0';
 }
@@ -280,9 +281,7 @@ static int do_clear(const struct opts *o) {
 }
 
 int cmd_history(int argc, char **argv) {
-	for (int i = 0; i < argc; i++)
-		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0)
-			return subcmd_help(SUBCMDS, N_SUBCMDS, "history");
+	if (args_wants_help(argc, argv)) return subcmd_help(SUBCMDS, N_SUBCMDS, "history");
 	const char *sub = argc > 0 && argv[0][0] != '-' ? argv[0] : "list";
 	int skip = argc > 0 && argv[0][0] != '-' ? 1 : 0;
 	struct opts o;

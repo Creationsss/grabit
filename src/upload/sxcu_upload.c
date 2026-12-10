@@ -217,7 +217,6 @@ int sxcu_upload(const struct sxcu_uploader *u, const char *file_path,
 	curl_easy_setopt(c, CURLOPT_WRITEDATA, &w.body);
 	curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, on_header);
 	curl_easy_setopt(c, CURLOPT_HEADERDATA, &w);
-	curl_easy_setopt(c, CURLOPT_MAXREDIRS, 8L);
 	upload_curl_common(c);
 
 	log_info("uploading %s to %s ...", grabit_basename(file_path), u->name);

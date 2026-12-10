@@ -29,6 +29,21 @@ void set_dialog_open(struct settings_state *st, const char *title, const char *t
 	ui_window_damage(st->win);
 }
 
+void set_confirm(struct settings_state *st, const char *skip_key, const char *title, const char *text,
+				 const char *verb, set_toast_action fn, const char *arg) {
+	struct set_row *c = set_find_row(st, skip_key);
+	if (c && strcmp(set_effective(st, c), "false") == 0) {
+		fn(st, arg);
+		return;
+	}
+	char *dup = strdup(arg);
+	if (!dup) return;
+	set_dialog_open(st, title, text, dup);
+	set_dialog_button(st, verb, true, fn);
+	set_dialog_button(st, "Cancel", false, NULL);
+	set_dialog_check(st, "Don't ask again", skip_key);
+}
+
 void set_dialog_button(struct settings_state *st, const char *label, bool danger,
 					   set_toast_action fn) {
 	struct set_dialog *d = &st->dialog;

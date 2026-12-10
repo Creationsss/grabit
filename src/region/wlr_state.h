@@ -17,6 +17,7 @@
 
 #include "region/keybinds.h"
 #include "region/region.h"
+#include "region/textsel.h"
 #include "util/util.h"
 #include "wm/wm.h"
 
@@ -311,6 +312,8 @@ struct ro_state {
 	cairo_pattern_t *picker_bot_pat;
 	int32_t picker_pat_dw;
 	int32_t picker_pat_dh;
+
+	struct ro_textsel ts;
 };
 
 static inline const struct rect *region_snap_window(const struct ro_state *st, int idx) {
@@ -336,6 +339,10 @@ static inline bool region_multi_select_held(const struct ro_state *st) {
 
 static inline bool region_anno_dragging(const struct ro_state *st) {
 	return st->anno_drag >= 0;
+}
+
+static inline struct rect region_sel_rect(const struct ro_state *st) {
+	return (struct rect){st->sel_x, st->sel_y, st->sel_w, st->sel_h};
 }
 
 #endif

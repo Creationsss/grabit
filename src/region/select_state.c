@@ -30,6 +30,7 @@ void gregion_apply_config(struct ro_state *st, struct config *cfg, bool annotate
 						  struct grabit_wl_state *s, const struct rect *snap_rects,
 						  size_t n_snap_rects) {
 	bool snap_enabled = true;
+	st->ts.cfg = cfg;
 	edit_swatches_default(st->swatches);
 	if (cfg) {
 		const char *v = config_get(cfg, "region.window_snap");
@@ -199,6 +200,7 @@ void gregion_select_teardown(struct ro_state *st, struct grabit_wl_state *s) {
 
 	free(st->pen_points);
 	region_undo_free(st);
+	textsel_free(&st->ts);
 	if (st->undo_timer_fd >= 0) close(st->undo_timer_fd);
 	if (st->tooltip_timer_fd >= 0) close(st->tooltip_timer_fd);
 	if (st->nudge_timer_fd >= 0) close(st->nudge_timer_fd);

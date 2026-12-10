@@ -34,8 +34,8 @@ static void win_relayout(struct ro_state *st, int32_t w, int32_t h) {
 	struct ro_window *win = st->win;
 	win->go.logical_width = w;
 	win->go.logical_height = h;
-	win->go.width = w * (win->go.scale > 0 ? win->go.scale : 1);
-	win->go.height = h * (win->go.scale > 0 ? win->go.scale : 1);
+	win->go.width = w * grabit_output_scale(&win->go);
+	win->go.height = h * grabit_output_scale(&win->go);
 	win->frame.width = w;
 	win->frame.height = h;
 	st->ui_bounds = (struct rect){0, UI_TITLE_H, w, h - UI_TITLE_H};
@@ -140,7 +140,7 @@ static void apply_scale(struct ro_state *st) {
 		for (size_t i = 0; i < st->wls->n_outputs; i++) {
 			struct grabit_output *go = st->wls->outputs[i];
 			if (go->wl_output != win->entered[k]) continue;
-			int32_t s = go->scale > 0 ? go->scale : 1;
+			int32_t s = grabit_output_scale(go);
 			if (s > scale) scale = s;
 		}
 	if (scale <= 0 || scale == win->go.scale) return;
@@ -185,7 +185,7 @@ static const struct wl_surface_listener surface_listener_g = {
 static void initial_size(const struct ro_state *st, const struct rect *area,
 						 int32_t *out_w, int32_t *out_h, int32_t *min_w, int32_t *min_h) {
 	int32_t tw, th;
-	region_toolbar_size(&tw, &th);
+	region_toolbar_size(st, &tw, &th);
 	*min_w = tw + 2 * TB_GAP > UI_MIN_W ? tw + 2 * TB_GAP : UI_MIN_W;
 	*min_h = UI_MIN_H;
 	int32_t top = UI_TITLE_H + 2 * TB_GAP + th;
@@ -267,7 +267,7 @@ void region_window_destroy(struct ro_state *st) {
 void region_window_canvas(const struct ro_state *st, struct rect *out) {
 	const struct ro_window *win = st->win;
 	int32_t tw, th;
-	region_toolbar_size(&tw, &th);
+	region_toolbar_size(st, &tw, &th);
 	int32_t top = UI_TITLE_H + 2 * TB_GAP + th;
 	int32_t w = win->frame.width - 2 * RWIN_PAD;
 	int32_t h = win->frame.height - top - RWIN_PAD;
@@ -362,7 +362,7 @@ void region_window_fit(struct ro_state *st) {
 static bool pointer_busy(const struct ro_state *st) {
 	return st->dragging || st->drawing || st->tb_dragging || st->slider_dragging ||
 		   st->color_picker_dragging || st->moving_region ||
-		   st->handle_dragging != HANDLE_NONE || region_anno_dragging(st);
+		   st->handle_dragging != HANDLE_NONE || region_anno_dragging(st) || textsel_dragging(&st->ts);
 }
 
 static enum ui_hit frame_hit(const struct ro_state *st) {

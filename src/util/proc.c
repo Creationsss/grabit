@@ -13,6 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -66,15 +69,6 @@ int grabit_self_exe(char *out, size_t cap) {
 	size_t g = sizeof gone - 1;
 	if ((size_t)n > g && strcmp(out + n - g, gone) == 0) out[n - g] = '\0';
 	return 0;
-}
-
-void grabit_redirect_stdio_devnull(void) {
-	int fd = open("/dev/null", O_RDWR);
-	if (fd < 0) return;
-	dup2(fd, STDIN_FILENO);
-	dup2(fd, STDOUT_FILENO);
-	dup2(fd, STDERR_FILENO);
-	if (fd > STDERR_FILENO) close(fd);
 }
 
 int grabit_waitpid_intr(pid_t pid, int *status) {
@@ -271,4 +265,70 @@ int grabit_fork_detached(void) {
 	if (grabit_waitpid_intr(pid, &status) != 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
 		return -1;
 	return 1;
+}
+
+static void job_kill(pid_t pid) {
+	if (kill(-pid, SIGKILL) != 0) kill(pid, SIGKILL);
+}
+
+int grabit_job_start(struct grabit_job *j, int (*fn)(int fd, void *arg), void *arg, bool own_group) {
+	int p[2];
+	if (pipe2(p, O_CLOEXEC) != 0) return -1;
+	pid_t parent = getpid();
+	pid_t pid = fork();
+	if (pid < 0) {
+		close(p[0]);
+		close(p[1]);
+		return -1;
+	}
+	if (pid == 0) {
+		if (own_group) setpgid(0, 0);
+		close(p[0]);
+		grabit_install_signal_handler(SIGINT, SIG_DFL);
+		grabit_install_signal_handler(SIGTERM, SIG_DFL);
+		grabit_install_signal_handler(SIGHUP, SIG_DFL);
+#ifdef __linux__
+		prctl(PR_SET_PDEATHSIG, SIGTERM);
+#endif
+		if (getppid() != parent) _exit(1);
+		_exit(fn(p[1], arg));
+	}
+	if (own_group) setpgid(pid, pid);
+	close(p[1]);
+	fcntl(p[0], F_SETFL, fcntl(p[0], F_GETFL) | O_NONBLOCK);
+	*j = (struct grabit_job){.pid = pid, .fd = p[0]};
+	return 0;
+}
+
+bool grabit_job_feed(struct grabit_job *j, int *status) {
+	char chunk[8192];
+	for (;;) {
+		ssize_t n = read(j->fd, chunk, sizeof chunk);
+		if (n > 0) {
+			if (grabit_buf_putn(&j->out, chunk, (size_t)n) != 0) {
+				job_kill(j->pid);
+				break;
+			}
+			continue;
+		}
+		if (n < 0 && errno == EINTR) continue;
+		if (n < 0 && errno == EAGAIN) return false;
+		break;
+	}
+	*status = 0;
+	(void)grabit_waitpid_intr(j->pid, status);
+	close(j->fd);
+	j->fd = -1;
+	j->pid = 0;
+	return true;
+}
+
+void grabit_job_stop(struct grabit_job *j) {
+	if (j->pid > 0) {
+		job_kill(j->pid);
+		(void)grabit_waitpid_intr(j->pid, NULL);
+	}
+	if (j->fd >= 0) close(j->fd);
+	grabit_buf_free(&j->out);
+	*j = (struct grabit_job){.fd = -1};
 }

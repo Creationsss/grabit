@@ -6,6 +6,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/types.h>
 
 #define GRABIT_MAX_PIXEL_SIDE 16384
@@ -30,6 +31,8 @@ const char *grabit_basename(const char *path);
 int grabit_runtime_dir(char *out, size_t cap);
 int grabit_runtime_file(const char *name, char *out, size_t cap);
 int grabit_write_all(int fd, const void *buf, size_t n);
+void grabit_timer_arm_ms(int fd, long delay_ms, long interval_ms);
+void grabit_timer_drain(int fd);
 bool grabit_process_alive(pid_t pid);
 int grabit_self_exe(char *out, size_t cap);
 int grabit_lock_acquire(const char *path);
@@ -50,9 +53,13 @@ int grabit_cmp_str(const void *a, const void *b);
 void grabit_strv_free(char **v, size_t n);
 void grabit_redact_url(const char *url, char *out, size_t cap);
 size_t grabit_utf8_valid_prefix(const char *s, size_t n);
+void grabit_utf8_repair(char *s);
 size_t grabit_utf8_prev(const char *s, size_t at);
 size_t grabit_utf8_next(const char *s, size_t len, size_t at);
+size_t grabit_utf8_count(const char *s);
+size_t grabit_utf8_decode(const char *s, size_t n, size_t i, uint32_t *cp);
 size_t grabit_text_one_line(char *s, size_t max);
+void grabit_tilde_path(const char *path, char *out, size_t n);
 const char *grabit_join_names(const char *const *names);
 bool grabit_confirm(bool assume_yes, const char *action);
 char *grabit_url_with_path(const char *base, const char *path,
@@ -61,7 +68,7 @@ bool grabit_join_appendf(char *out, size_t cap, size_t *off, const char *sep,
 						 const char *fmt, ...)
 	__attribute__((format(printf, 5, 6)));
 
-#include <stdint.h>
+int grabit_hex_nybble(char c);
 bool grabit_parse_hex_color(const char *s, uint32_t *out);
 
 struct wl_shm;
@@ -96,8 +103,6 @@ void grabit_shm_pool_finish(struct grabit_shm_pool *p);
 struct wl_surface;
 void grabit_shm_slot_attach(struct wl_surface *surface, struct grabit_shm_slot *slot);
 
-void grabit_redirect_stdio_devnull(void);
-
 bool grabit_desktop_is(const char *needle);
 
 struct grabit_buf {
@@ -111,6 +116,16 @@ int grabit_buf_putn(struct grabit_buf *b, const void *s, size_t n);
 int grabit_buf_puts(struct grabit_buf *b, const char *s);
 int grabit_buf_putc(struct grabit_buf *b, char c);
 void grabit_buf_free(struct grabit_buf *b);
+
+struct grabit_job {
+	pid_t pid;
+	int fd;
+	struct grabit_buf out;
+};
+
+int grabit_job_start(struct grabit_job *j, int (*fn)(int fd, void *arg), void *arg, bool own_group);
+bool grabit_job_feed(struct grabit_job *j, int *status);
+void grabit_job_stop(struct grabit_job *j);
 
 int grabit_read_random(unsigned char *out, size_t n);
 bool grabit_same_file(const char *a, const char *b);

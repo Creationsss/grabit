@@ -16,7 +16,7 @@ enum kb_mod {
 	KB_MOD_SUPER = 1u << 3,
 };
 
-bool grabit_xkb_keymap_from_fd(struct xkb_context *ctx, int fd, uint32_t size,
+bool grabit_xkb_keymap_from_fd(struct xkb_context *ctx, uint32_t format, int fd, uint32_t size,
 							   struct xkb_keymap **km, struct xkb_state **state);
 uint8_t grabit_xkb_mods(struct xkb_state *state);
 xkb_keysym_t grabit_xkb_unkeypad(xkb_keysym_t sym);

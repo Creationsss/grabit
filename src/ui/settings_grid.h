@@ -175,6 +175,7 @@ struct grid_thumbs *thumbs_new(const struct history_list *h, struct grid_thumbs 
 void thumbs_start(struct grid_thumbs *t);
 void grid_thread_enter(void);
 void grid_thread_leave(void);
+bool grid_spawn(void *(*fn)(void *), void *arg);
 void grid_threads_wait(int max_ms);
 void thumbs_release(struct grid_thumbs *t);
 int thumbs_px(const struct grid_thumbs *t);

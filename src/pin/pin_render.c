@@ -259,7 +259,7 @@ static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *ls
 	zwlr_layer_surface_v1_ack_configure(ls, serial);
 	if (w > 0) o->width = (int32_t)w;
 	if (h > 0) o->height = (int32_t)h;
-	o->scale = o->go->scale > 0 ? o->go->scale : 1;
+	o->scale = grabit_output_scale(o->go);
 	o->configured = true;
 	pin_render_output_redraw(o);
 }

@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/timerfd.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -150,6 +151,20 @@ int grabit_runtime_file(const char *name, char *out, size_t cap) {
 	return (n > 0 && (size_t)n < cap) ? 0 : -1;
 }
 
+void grabit_timer_arm_ms(int fd, long delay_ms, long interval_ms) {
+	struct itimerspec it = {
+		.it_value = {.tv_sec = delay_ms / 1000, .tv_nsec = delay_ms % 1000 * 1000000L},
+		.it_interval = {.tv_sec = interval_ms / 1000, .tv_nsec = interval_ms % 1000 * 1000000L},
+	};
+	timerfd_settime(fd, 0, &it, NULL);
+}
+
+void grabit_timer_drain(int fd) {
+	uint64_t n;
+	ssize_t r = read(fd, &n, sizeof n);
+	(void)r;
+}
+
 int grabit_write_all(int fd, const void *buf, size_t n) {
 	const uint8_t *p = buf;
 	while (n > 0) {
@@ -165,7 +180,7 @@ int grabit_write_all(int fd, const void *buf, size_t n) {
 	return 0;
 }
 
-static int hex_nybble(char c) {
+int grabit_hex_nybble(char c) {
 	if (c >= '0' && c <= '9') return c - '0';
 	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
 	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
@@ -179,7 +194,7 @@ bool grabit_parse_hex_color(const char *s, uint32_t *out) {
 	uint32_t v = 0;
 	if (len == 6) {
 		for (int i = 0; i < 6; i++) {
-			int d = hex_nybble(s[i]);
+			int d = grabit_hex_nybble(s[i]);
 			if (d < 0) return false;
 			v = (v << 4) | (uint32_t)d;
 		}
@@ -188,7 +203,7 @@ bool grabit_parse_hex_color(const char *s, uint32_t *out) {
 	}
 	if (len == 3) {
 		for (int i = 0; i < 3; i++) {
-			int d = hex_nybble(s[i]);
+			int d = grabit_hex_nybble(s[i]);
 			if (d < 0) return false;
 			uint32_t dd = ((uint32_t)d << 4) | (uint32_t)d;
 			v = (v << 8) | dd;
@@ -326,6 +341,37 @@ size_t grabit_utf8_next(const char *s, size_t len, size_t at) {
 	return i;
 }
 
+size_t grabit_utf8_decode(const char *s, size_t n, size_t i, uint32_t *cp) {
+	unsigned char c = (unsigned char)s[i];
+	size_t len = c < 0xC0 ? 1 : c >= 0xF0 ? 4
+							: c >= 0xE0	  ? 3
+										  : 2;
+	if (i + len > n) len = 1;
+	uint32_t v = len == 1 ? c : len == 2 ? c & 0x1F
+							: len == 3	 ? c & 0x0F
+										 : c & 0x07;
+	for (size_t k = 1; k < len; k++)
+		v = v << 6 | ((unsigned char)s[i + k] & 0x3F);
+	*cp = v;
+	return len;
+}
+
+size_t grabit_utf8_count(const char *s) {
+	size_t n = 0;
+	for (; *s; s++)
+		n += ((unsigned char)*s & 0xC0) != 0x80;
+	return n;
+}
+
+void grabit_tilde_path(const char *path, char *out, size_t n) {
+	const char *home = getenv("HOME");
+	size_t hl = home ? strlen(home) : 0;
+	if (path && hl > 1 && strncmp(path, home, hl) == 0 && path[hl] == '/')
+		snprintf(out, n, "~%s", path + hl);
+	else
+		snprintf(out, n, "%s", path ? path : "");
+}
+
 size_t grabit_text_one_line(char *s, size_t max) {
 	size_t n = 0;
 	for (size_t i = 0; s[i] && n < max; i++) {
@@ -371,6 +417,14 @@ size_t grabit_utf8_valid_prefix(const char *s, size_t n) {
 		ok = i;
 	}
 	return ok;
+}
+
+void grabit_utf8_repair(char *s) {
+	size_t n = strlen(s), i = 0;
+	while (i < n) {
+		i += grabit_utf8_valid_prefix(s + i, n - i);
+		if (i < n) s[i++] = '?';
+	}
 }
 
 void grabit_redact_url(const char *url, char *out, size_t cap) {

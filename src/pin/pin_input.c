@@ -10,7 +10,6 @@
 #include "wl/wl.h"
 
 #include <math.h>
-#include <sys/timerfd.h>
 #include <unistd.h>
 
 #include <linux/input-event-codes.h>
@@ -66,8 +65,7 @@ static struct pin_output *output_for_surface(struct pin_state *st,
 
 static void pin_dismiss_rearm(struct pin_state *st) {
 	if (!st->transient || st->dismiss_timer_fd < 0 || st->dismiss_secs <= 0) return;
-	struct itimerspec it = {.it_value = {.tv_sec = st->dismiss_secs}};
-	timerfd_settime(st->dismiss_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->dismiss_timer_fd, st->dismiss_secs * 1000L, 0);
 }
 
 static bool enter_output(struct pin_state *st, struct wl_surface *surface,
@@ -214,20 +212,12 @@ static const struct wl_touch_listener touch_listener_g = {
 	.cancel = touch_cancel,
 };
 
-static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
-						 uint32_t axis, wl_fixed_t value) {
-	(void)data;
-	(void)p;
-	(void)time;
-	(void)axis;
-	(void)value;
-}
 static const struct wl_pointer_listener pointer_listener_g = {
 	.enter = pointer_enter,
 	.leave = pointer_leave,
 	.motion = pointer_motion,
 	.button = pointer_button,
-	.axis = pointer_axis,
+	.axis = gptr_axis_noop,
 };
 
 void pin_input_attach(struct pin_state *st) {

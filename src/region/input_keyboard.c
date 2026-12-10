@@ -30,11 +30,7 @@ static void keyboard_keymap(void *data, struct wl_keyboard *kb,
 							uint32_t format, int32_t fd, uint32_t size) {
 	(void)kb;
 	struct ro_state *st = data;
-	if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) {
-		close(fd);
-		return;
-	}
-	grabit_xkb_keymap_from_fd(st->xkb_ctx, fd, size, &st->xkb_keymap, &st->xkb_state);
+	grabit_xkb_keymap_from_fd(st->xkb_ctx, format, fd, size, &st->xkb_keymap, &st->xkb_state);
 }
 
 static void keyboard_enter(void *data, struct wl_keyboard *kb, uint32_t serial,
@@ -215,6 +211,10 @@ static void keyboard_key(void *data, struct wl_keyboard *kb, uint32_t serial,
 
 	uint8_t mods = grabit_xkb_mods(st->xkb_state);
 
+	if (!region_drag_active(st) && textsel_key(st, sym, mods)) {
+		if (!grabit_xkb_is_modifier(sym)) st->discard_armed = false;
+		return;
+	}
 	if (region_key_action(&st->keys, KA_CANCEL, sym, mods)) {
 		if (!ginp_region_abort_active(st)) ginp_request_cancel(st);
 		region_render_request_redraw_all(st);
@@ -247,6 +247,14 @@ static void keyboard_key(void *data, struct wl_keyboard *kb, uint32_t serial,
 			   region_key_action(&st->keys, KA_POP_OUT, sym, mods) &&
 			   region_key_tool(&st->keys, sym, mods) < 0) {
 		ginp_popout(st);
+		return;
+	}
+	if (region_editing(st) && !region_drag_active(st) &&
+		region_key_action(&st->keys, KA_TEXT_SELECT, sym, mods) &&
+		region_key_tool(&st->keys, sym, mods) < 0) {
+		textsel_toggle(st);
+		ginp_refresh_cursor(st);
+		region_render_request_redraw_all(st);
 		return;
 	}
 	if (region_key_action(&st->keys, KA_CONFIRM, sym, mods)) {

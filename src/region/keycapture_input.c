@@ -7,6 +7,7 @@
 #include "cursor.h"
 #include "log.h"
 #include "util/util.h"
+#include "wl/touch.h"
 #include "wl/wl.h"
 #include "wl/xkb.h"
 
@@ -41,7 +42,7 @@ static void layer_configure(void *data, struct zwlr_layer_surface_v1 *ls,
 	zwlr_layer_surface_v1_ack_configure(ls, serial);
 	if (s->mapped) return;
 
-	s->scale = s->go->scale > 0 ? s->go->scale : 1;
+	s->scale = grabit_output_scale(s->go);
 	s->w = (int32_t)w;
 	s->h = (int32_t)h;
 	int32_t pw = s->w * s->scale;
@@ -70,11 +71,7 @@ static void kb_keymap(void *data, struct wl_keyboard *kb, uint32_t format,
 					  int32_t fd, uint32_t size) {
 	(void)kb;
 	struct kc_state *s = data;
-	if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1) {
-		close(fd);
-		return;
-	}
-	grabit_xkb_keymap_from_fd(s->xkb_ctx, fd, size, &s->xkb_keymap, &s->xkb_state);
+	grabit_xkb_keymap_from_fd(s->xkb_ctx, format, fd, size, &s->xkb_keymap, &s->xkb_state);
 }
 
 static void kb_enter(void *d, struct wl_keyboard *kb, uint32_t serial,
@@ -191,19 +188,10 @@ static void ptr_button(void *data, struct wl_pointer *p, uint32_t serial,
 	gkc_add(s, &b);
 }
 
-static void ptr_axis(void *d, struct wl_pointer *p, uint32_t time, uint32_t axis,
-					 wl_fixed_t value) {
-	(void)d;
-	(void)p;
-	(void)time;
-	(void)axis;
-	(void)value;
-}
-
 const struct wl_pointer_listener gkc_ptr_listener = {
 	.enter = ptr_enter,
 	.leave = ptr_leave,
 	.motion = ptr_motion,
 	.button = ptr_button,
-	.axis = ptr_axis,
+	.axis = gptr_axis_noop,
 };

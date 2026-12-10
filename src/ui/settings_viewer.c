@@ -91,15 +91,11 @@ static void job_start(struct set_hist_grid *g, const struct history_entry *e) {
 	j->id = strdup(e->id);
 	j->path = local ? strdup(e->path) : NULL;
 	j->url = link ? strdup(e->url) : NULL;
-	pthread_t th;
-	grid_thread_enter();
-	if (!j->id || pthread_create(&th, NULL, view_thread, j) != 0) {
-		grid_thread_leave();
+	if (!j->id || !grid_spawn(view_thread, j)) {
 		atomic_store(&j->refs, 1);
 		job_unref(j);
 		return;
 	}
-	pthread_detach(th);
 	g->job = j;
 }
 
@@ -276,7 +272,7 @@ void set_hist_view_draw(struct settings_state *st, cairo_t *cr, double w, double
 		count[0] = '\0';
 	double cw = ui_text_width(cr, count, 11.5, CAIRO_FONT_WEIGHT_NORMAL);
 	set_hist_when(e->time, when, sizeof when);
-	set_hist_tilde(e->path, where, sizeof where);
+	grabit_tilde_path(e->path, where, sizeof where);
 	if (g->view < g->n_sizes && g->sizes[g->view] >= 0) grid_size_text(g->sizes[g->view], size, sizeof size);
 	char len[24];
 	int secs = g->player ? player_secs(g->player) : -1;
@@ -396,10 +392,10 @@ void set_hist_view_draw(struct settings_state *st, cairo_t *cr, double w, double
 
 static size_t view_hit(const struct set_hist_grid *g, double x, double y) {
 	for (size_t i = 0; i < g->n_acts; i++)
-		if (g->btn[i].w > 0 && set_rect_contains(&g->btn[i], x, y)) return i;
+		if (set_rect_contains(&g->btn[i], x, y)) return i;
 	if (set_rect_contains(&g->close, x, y)) return VIEW_CLOSE;
-	if (g->prev.w > 0 && set_rect_contains(&g->prev, x, y)) return VIEW_PREV;
-	if (g->next.w > 0 && set_rect_contains(&g->next, x, y)) return VIEW_NEXT;
+	if (set_rect_contains(&g->prev, x, y)) return VIEW_PREV;
+	if (set_rect_contains(&g->next, x, y)) return VIEW_NEXT;
 	if (g->player && g->frame && set_rect_contains(&g->img, x, y)) return VIEW_MEDIA;
 	if (set_rect_contains(&g->panel, x, y)) return VIEW_PANEL;
 	return SET_NONE;

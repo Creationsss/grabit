@@ -11,7 +11,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/timerfd.h>
 
 #define TOOLTIP_DELAY_MS 1000
 
@@ -19,17 +18,12 @@
 
 void region_tooltip_arm(struct ro_state *st) {
 	if (st->tooltip_timer_fd < 0) return;
-	struct itimerspec it = {
-		.it_value = {.tv_sec = TOOLTIP_DELAY_MS / 1000,
-					 .tv_nsec = (TOOLTIP_DELAY_MS % 1000) * 1000000L},
-	};
-	timerfd_settime(st->tooltip_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->tooltip_timer_fd, TOOLTIP_DELAY_MS, 0);
 }
 
 static void region_tooltip_disarm(struct ro_state *st) {
 	if (st->tooltip_timer_fd < 0) return;
-	struct itimerspec it = {0};
-	timerfd_settime(st->tooltip_timer_fd, 0, &it, NULL);
+	grabit_timer_arm_ms(st->tooltip_timer_fd, 0, 0);
 }
 
 void region_drag_start(struct ro_state *st) {
@@ -38,11 +32,14 @@ void region_drag_start(struct ro_state *st) {
 	region_tooltip_disarm(st);
 }
 
-bool region_drag_active(const struct ro_state *st) {
+bool region_gesture_active(const struct ro_state *st) {
 	return st->drawing || st->slider_dragging || st->moving_region ||
 		   st->tb_dragging || st->handle_dragging != HANDLE_NONE ||
-		   region_anno_dragging(st) ||
-		   st->eyedropper_mode || st->color_picker_open ||
+		   region_anno_dragging(st);
+}
+
+bool region_drag_active(const struct ro_state *st) {
+	return region_gesture_active(st) || st->eyedropper_mode || st->color_picker_open ||
 		   st->color_picker_dragging || st->color_input_active ||
 		   st->picker_group != TB_NONE;
 }
@@ -125,19 +122,16 @@ void region_update_selection(struct ro_state *st) {
 		x1 = i32min(i32max(x1, b->x), b->x + b->w);
 		y1 = i32min(i32max(y1, b->y), b->y + b->h);
 	}
-	int32_t l = x0 < x1 ? x0 : x1;
-	int32_t t = y0 < y1 ? y0 : y1;
-	int32_t r = x0 > x1 ? x0 : x1;
-	int32_t b = y0 > y1 ? y0 : y1;
-	st->sel_x = l;
-	st->sel_y = t;
-	st->sel_w = r - l;
-	st->sel_h = b - t;
+	struct rect r = rect_from_corners(x0, y0, x1, y1);
+	st->sel_x = r.x;
+	st->sel_y = r.y;
+	st->sel_w = r.w;
+	st->sel_h = r.h;
 	st->has_selection = (st->sel_w > 0 && st->sel_h > 0);
 }
 
 bool region_inside_selection(const struct ro_state *st, int32_t x, int32_t y) {
-	return rect_contains((struct rect){st->sel_x, st->sel_y, st->sel_w, st->sel_h},
+	return rect_contains(region_sel_rect(st),
 						 x, y);
 }
 

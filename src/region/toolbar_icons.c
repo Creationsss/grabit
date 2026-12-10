@@ -493,3 +493,26 @@ void toolbar_color_current(cairo_t *cr, double cx, double cy, double s,
 	}
 	cairo_stroke(cr);
 }
+
+void toolbar_icon_text_select(cairo_t *cr, double cx, double cy, double s) {
+	double w = 2.2 * (s / 24.0);
+	cairo_set_line_width(cr, w);
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+	double h = s * 0.38;
+	double c = s * 0.12;
+	for (int i = 0; i < 4; i++) {
+		double sx = (i & 1) ? 1.0 : -1.0;
+		double sy = (i & 2) ? 1.0 : -1.0;
+		cairo_move_to(cr, cx + sx * h, cy + sy * (h - c));
+		cairo_line_to(cr, cx + sx * h, cy + sy * h);
+		cairo_line_to(cr, cx + sx * (h - c), cy + sy * h);
+	}
+	cairo_stroke(cr);
+	double tw = s * 0.22, th = s * 0.22;
+	cairo_move_to(cr, cx - tw, cy - th);
+	cairo_line_to(cr, cx + tw, cy - th);
+	cairo_move_to(cr, cx, cy - th);
+	cairo_line_to(cr, cx, cy + th);
+	cairo_stroke(cr);
+}

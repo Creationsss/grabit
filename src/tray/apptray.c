@@ -302,7 +302,7 @@ int tray_app_run(struct config *cfg) {
 	}
 
 	if (write_tray_pid() != 0) _exit(0);
-	grabit_redirect_stdio_devnull();
+	grabit_quiet_stdio();
 	grabit_install_signal_handler(SIGTERM, app_stop_signal);
 	grabit_install_signal_handler(SIGINT, app_stop_signal);
 	grabit_install_signal_handler(SIGHUP, app_stop_signal);

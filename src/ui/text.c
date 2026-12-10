@@ -224,16 +224,6 @@ static size_t display_text(const char *src, size_t len, bool masked, char *out,
 	return n;
 }
 
-static double advance(cairo_t *cr, const char *s, size_t n) {
-	char tmp[UI_TEXT_MAX * 3 + 4];
-	if (n >= sizeof tmp) n = sizeof tmp - 1;
-	memcpy(tmp, s, n);
-	tmp[n] = '\0';
-	cairo_text_extents_t ext;
-	cairo_text_extents(cr, tmp, &ext);
-	return ext.x_advance;
-}
-
 void ui_text_click(struct ui_text *t, double x, bool masked, bool extend) {
 	cairo_t *cr = ui_measure_cr();
 	ui_set_font(cr, UI_TEXT_SIZE, CAIRO_FONT_WEIGHT_NORMAL);
@@ -245,7 +235,7 @@ void ui_text_click(struct ui_text *t, double x, bool masked, bool extend) {
 	for (size_t i = 0; i < t->len;) {
 		i = grabit_utf8_next(t->buf, t->len, i);
 		cps++;
-		double d = advance(cr, shown, masked ? cps * 3 : i) - want;
+		double d = ui_text_advance_n(cr, shown, masked ? cps * 3 : i) - want;
 		if (d < 0) d = -d;
 		if (d < best_d) {
 			best_d = d;
@@ -279,12 +269,12 @@ void ui_text_draw(cairo_t *cr, struct ui_text *t, double x, double y, double w,
 	size_t n = display_text(src, len, masked, shown, sizeof shown, focused ? t->caret : 0,
 							&caret_off);
 
-	double cx = advance(cr, shown, caret_off);
+	double cx = ui_text_advance_n(cr, shown, caret_off);
 	double scroll = 0;
 	if (focused) {
 		if (cx - t->scroll > inner) t->scroll = cx - inner;
 		if (cx - t->scroll < 0) t->scroll = cx;
-		double full = advance(cr, shown, n);
+		double full = ui_text_advance_n(cr, shown, n);
 		if (full - t->scroll < inner && t->scroll > 0) {
 			t->scroll = full - inner;
 			if (t->scroll < 0) t->scroll = 0;
@@ -304,14 +294,14 @@ void ui_text_draw(cairo_t *cr, struct ui_text *t, double x, double y, double w,
 			size_t lo_off = 0, hi_off = 0;
 			display_text(t->buf, t->len, masked, shown, sizeof shown, sel_lo(t), &lo_off);
 			display_text(t->buf, t->len, masked, shown, sizeof shown, sel_hi(t), &hi_off);
-			double sx = advance(cr, shown, lo_off);
+			double sx = ui_text_advance_n(cr, shown, lo_off);
 			grabit_ui_accent(cr, 0.35);
-			cairo_rectangle(cr, tx + sx, y + 5, advance(cr, shown, hi_off) - sx, h - 10);
+			cairo_rectangle(cr, tx + sx, y + 5, ui_text_advance_n(cr, shown, hi_off) - sx, h - 10);
 			cairo_fill(cr);
 		}
 		cairo_set_source_rgba(cr, GUI_C_INK, 0.92);
 		cairo_move_to(cr, tx, base);
-		cairo_show_text(cr, shown);
+		ui_show_text(cr, shown);
 	}
 	if (focused) {
 		cairo_set_source_rgba(cr, GUI_C_INK, 0.9);

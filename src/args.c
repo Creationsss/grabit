@@ -70,6 +70,12 @@ bool args_is_help_flag(const char *a) {
 	return strcmp(a, "--help") == 0 || strcmp(a, "-h") == 0;
 }
 
+bool args_wants_help(int argc, char **argv) {
+	for (int i = 0; i < argc; i++)
+		if (args_is_help_flag(argv[i])) return true;
+	return false;
+}
+
 bool args_is_version_flag(const char *a) {
 	return strcmp(a, "--version") == 0 || strcmp(a, "-V") == 0;
 }

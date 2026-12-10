@@ -99,8 +99,7 @@ struct annotation {
 };
 
 static inline struct rect annotation_norm_rect(const struct annotation *a) {
-	int32_t x = i32min(a->x0, a->x1), y = i32min(a->y0, a->y1);
-	return (struct rect){x, y, i32max(a->x0, a->x1) - x, i32max(a->y0, a->y1) - y};
+	return rect_from_corners(a->x0, a->y0, a->x1, a->y1);
 }
 
 static inline int32_t annotation_corner_x(const struct annotation *a, int c) {

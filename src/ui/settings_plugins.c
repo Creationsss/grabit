@@ -94,23 +94,13 @@ void set_refresh_plugins(struct settings_state *st) {
 
 void set_remove_plugin_ask(struct settings_state *st, struct set_row *r) {
 	const char *name = name_of(r);
-	struct set_row *c = set_find_row(st, CONFIRM_KEY);
-	if (c && strcmp(set_effective(st, c), "false") == 0) {
-		remove_plugin(st, name);
-		return;
-	}
-	char *arg = strdup(name);
-	if (!arg) return;
 	char title[96], text[256];
 	snprintf(title, sizeof title, "Uninstall plugin %s?", name);
 	snprintf(text, sizeof text,
 			 "This deletes %s and everything in its folder. To keep it installed but stop "
 			 "grabit %s from running it, use Disable instead.",
 			 name, name);
-	set_dialog_open(st, title, text, arg);
-	set_dialog_button(st, "Uninstall", true, remove_plugin);
-	set_dialog_button(st, "Cancel", false, NULL);
-	set_dialog_check(st, "Don't ask again", CONFIRM_KEY);
+	set_confirm(st, CONFIRM_KEY, title, text, "Uninstall", remove_plugin, name);
 }
 
 static void set_update_label(struct settings_state *st, const char *label) {

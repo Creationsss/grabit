@@ -4,7 +4,6 @@
 #define _GNU_SOURCE
 #include "ui/settings_internal.h"
 
-#include "clipboard/clipboard.h"
 #include "upload/upload.h"
 
 #include <stdlib.h>
@@ -70,10 +69,7 @@ void set_test_upload(struct settings_state *st, struct set_row *r) {
 }
 
 static void copy_url(struct settings_state *st, const char *url) {
-	if (clipboard_set_text(url) == 0)
-		set_toast(st, "Link copied");
-	else
-		set_toast(st, "Could not copy the link");
+	set_copy_text(st, url, "link");
 }
 
 bool set_tests_poll(struct settings_state *st) {

@@ -34,20 +34,7 @@ static bool node_rect(struct json_object *node, struct rect *out) {
 	if (json_object_get_type(r) != json_type_object) return false;
 
 	static const char *const FIELDS[] = {"x", "y", "width", "height"};
-	int32_t v[4];
-	for (size_t i = 0; i < 4; i++) {
-		struct json_object *f = NULL;
-		if (!json_object_object_get_ex(r, FIELDS[i], &f)) return false;
-		v[i] = (int32_t)json_object_get_int64(f);
-	}
-	if (v[2] < 1 || v[3] < 1) return false;
-	*out = (struct rect){.x = v[0], .y = v[1], .w = v[2], .h = v[3]};
-	return true;
-}
-
-static bool node_flag(struct json_object *node, const char *key) {
-	struct json_object *f = NULL;
-	return json_object_object_get_ex(node, key, &f) && json_object_get_boolean(f);
+	return gwm_json_rect(r, FIELDS, out);
 }
 
 static bool node_is_view(struct json_object *node) {
@@ -75,7 +62,7 @@ static bool walk(struct json_object *node, node_fn fn, void *ctx) {
 }
 
 static bool take_focused(struct json_object *node, void *ctx) {
-	if (!node_is_view(node) || !node_flag(node, "focused")) return false;
+	if (!node_is_view(node) || !grabit_json_get_bool(node, "focused")) return false;
 	return node_rect(node, ctx);
 }
 
@@ -101,7 +88,7 @@ static bool count_node(struct json_object *node, void *ctx) {
 static bool take_view(struct json_object *node, void *ctx) {
 	struct collect *c = ctx;
 	struct rect r;
-	if (node_is_view(node) && node_flag(node, "visible") &&
+	if (node_is_view(node) && grabit_json_get_bool(node, "visible") &&
 		!gwm_snap_ignored(node, "app_id") &&
 		!gwm_snap_ignored(json_object_object_get(node, "window_properties"), "class") &&
 		node_rect(node, &r)) {
@@ -144,7 +131,7 @@ char *grabit_sway_focused_output(void) {
 	for (size_t i = 0; i < n && !name; i++) {
 		struct json_object *o = json_object_array_get_idx(root, i);
 		if (!o || json_object_get_type(o) != json_type_object) continue;
-		if (node_flag(o, "focused")) name = grabit_json_get_string(o, "name");
+		if (grabit_json_get_bool(o, "focused")) name = grabit_json_get_string(o, "name");
 	}
 	json_object_put(root);
 	return name;

@@ -43,7 +43,7 @@ struct overlay_state {
 };
 
 static int alloc_buffer(struct overlay_output *o) {
-	o->scale = o->go->scale > 0 ? o->go->scale : 1;
+	o->scale = grabit_output_scale(o->go);
 	o->pixel_width = o->width * o->scale;
 	o->pixel_height = o->height * o->scale;
 

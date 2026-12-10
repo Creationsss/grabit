@@ -24,7 +24,7 @@ void gren_overlay_view(struct ro_output *o) {
 }
 
 void gren_output_configure(struct ro_output *o) {
-	o->scale = o->go->scale > 0 ? o->go->scale : 1;
+	o->scale = grabit_output_scale(o->go);
 	o->pixel_width = o->width * o->scale;
 	o->pixel_height = o->height * o->scale;
 	if (o->st->win)

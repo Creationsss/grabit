@@ -306,15 +306,11 @@ struct media_job *media_job_start(const char *ffmpeg, const char *path, int max)
 	j->ffmpeg = strdup(ffmpeg);
 	j->path = strdup(path);
 	j->max = max;
-	pthread_t th;
-	grid_thread_enter();
-	if (!j->ffmpeg || !j->path || pthread_create(&th, NULL, job_thread, j) != 0) {
-		grid_thread_leave();
+	if (!j->ffmpeg || !j->path || !grid_spawn(job_thread, j)) {
 		atomic_store(&j->refs, 1);
 		job_unref(j);
 		return NULL;
 	}
-	pthread_detach(th);
 	return j;
 }
 
@@ -518,15 +514,11 @@ struct media_player *player_start(const char *ffmpeg, const char *id, const char
 	p->box_w = box_w > 64 ? box_w : 64;
 	p->box_h = box_h > 64 ? box_h : 64;
 	p->info.secs = -1;
-	pthread_t th;
-	grid_thread_enter();
-	if (!p->ffmpeg || !p->id || !p->src || pthread_create(&th, NULL, play_thread, p) != 0) {
-		grid_thread_leave();
+	if (!p->ffmpeg || !p->id || !p->src || !grid_spawn(play_thread, p)) {
 		atomic_store(&p->refs, 1);
 		player_unref(p);
 		return NULL;
 	}
-	pthread_detach(th);
 	return p;
 }
 

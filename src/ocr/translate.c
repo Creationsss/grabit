@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "ocr/ocr.h"
 
+#include "config/config.h"
 #include "log.h"
 #include "util/util.h"
 
@@ -170,9 +171,7 @@ static char *grabit_translate_trans(const char *text, const char *target) {
 	}
 
 	if (!buf.data) {
-		char *empty = malloc(1);
-		if (empty) empty[0] = '\0';
-		return empty;
+		return strdup("");
 	}
 	buf.data[buf.len] = '\0';
 	strip_ansi(buf.data);
@@ -188,4 +187,23 @@ char *grabit_translate(const char *text, const char *target,
 	if (strcmp(backend, "deepl") == 0)
 		return grabit_translate_deepl(text, target, opts->url, opts->api_key);
 	return grabit_translate_trans(text, target);
+}
+
+const char *grabit_translate_setup(struct config *cfg, const char *target,
+								   struct grabit_translate_opts *opts) {
+	if (!target || !target[0]) target = config_get(cfg, "translate.target");
+	if (!target || !target[0]) target = "en";
+	const char *backend = config_get(cfg, "translate.backend");
+	const char *api_key = getenv("GRABIT_TRANSLATE_KEY");
+	if (!api_key || !api_key[0]) api_key = config_get(cfg, "translate.api_key");
+	*opts = (struct grabit_translate_opts){
+		.backend = backend ? backend : "trans",
+		.url = config_get(cfg, "translate.url"),
+		.api_key = api_key,
+	};
+	return target;
+}
+
+bool grabit_translate_available(const struct grabit_translate_opts *opts) {
+	return strcmp(opts->backend, TRANS_BIN) != 0 || grabit_in_path(TRANS_BIN);
 }

@@ -22,7 +22,6 @@
 #define SXCU_EXT ".sxcu"
 #define SXCU_EXT_LEN (sizeof(SXCU_EXT) - 1)
 #define SXCU_DIR_MODE 0700
-#define SXCU_FILE_MODE 0600
 #define SXCU_DIR_RECURSION_MAX 32
 
 static char g_dir[SXCU_PATH_MAX];
@@ -92,9 +91,7 @@ int sxcu_dir_list(char ***names_out, size_t *n_out) {
 			char **p = realloc(arr, cap * sizeof *p);
 			if (!p) {
 				closedir(d);
-				for (size_t i = 0; i < n; i++)
-					free(arr[i]);
-				free(arr);
+				grabit_strv_free(arr, n);
 				return -1;
 			}
 			arr = p;
@@ -102,9 +99,7 @@ int sxcu_dir_list(char ***names_out, size_t *n_out) {
 		arr[n] = strndup(e->d_name, sxcu_stem_len(e->d_name));
 		if (!arr[n]) {
 			closedir(d);
-			for (size_t i = 0; i < n; i++)
-				free(arr[i]);
-			free(arr);
+			grabit_strv_free(arr, n);
 			return -1;
 		}
 		n++;
@@ -116,33 +111,11 @@ int sxcu_dir_list(char ***names_out, size_t *n_out) {
 	return 0;
 }
 
-static int write_file(const char *dst, const void *buf, size_t len) {
-	char tmpl[SXCU_PATH_MAX];
-	int n = snprintf(tmpl, sizeof tmpl, "%s.XXXXXX", dst);
-	if (n <= 0 || (size_t)n >= sizeof tmpl) return -1;
-	int fd = mkstemp(tmpl);
-	if (fd < 0) return -1;
-	FILE *out = fdopen(fd, "wb");
-	if (!out) {
-		close(fd);
-		unlink(tmpl);
-		return -1;
-	}
-	int rc = len && fwrite(buf, 1, len, out) != len ? -1 : 0;
-	if (fclose(out) != 0) rc = -1;
-	if (rc == 0) {
-		(void)chmod(tmpl, SXCU_FILE_MODE);
-		if (rename(tmpl, dst) != 0) rc = -1;
-	}
-	if (rc != 0) unlink(tmpl);
-	return rc;
-}
-
 static int copy_file(const char *src, const char *dst) {
 	char *buf = NULL;
 	size_t len = 0;
 	if (grabit_read_file(src, SXCU_FILE_MAX, &buf, &len) != 0) return -1;
-	int rc = write_file(dst, buf, len);
+	int rc = paths_atomic_write(dst, buf, len);
 	free(buf);
 	return rc;
 }
@@ -224,7 +197,7 @@ int sxcu_dir_read(const char *name, char **out, size_t *len) {
 int sxcu_dir_write(const char *name, const void *buf, size_t len) {
 	char dst[SXCU_PATH_MAX];
 	if (dest_for(name, dst, sizeof dst) != 0) return -1;
-	if (write_file(dst, buf, len) != 0) {
+	if (paths_atomic_write(dst, buf, len) != 0) {
 		log_error("sxcu: write %s failed", dst);
 		return -1;
 	}

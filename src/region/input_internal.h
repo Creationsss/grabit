@@ -10,6 +10,8 @@
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
 
+#define DOUBLE_CLICK_MS 400
+
 #include "region/region.h"
 #include "region/wlr_state.h"
 
@@ -30,6 +32,8 @@ void ginp_lock_or_finish(struct ro_state *st);
 void ginp_mode_enter_anno_edit(struct ro_state *st);
 void ginp_mode_enter_region(struct ro_state *st);
 void ginp_mode_select_tool(struct ro_state *st, enum tool_kind t);
+void ginp_mode_enter_text_select(struct ro_state *st);
+bool ginp_select_bounds_if_empty(struct ro_state *st);
 void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button, uint32_t state);
 void ginp_refresh_cursor(struct ro_state *st);
 void ginp_region_do_confirm(struct ro_state *st);

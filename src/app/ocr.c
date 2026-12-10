@@ -30,29 +30,18 @@
 #include "app/app.h"
 
 int gapp_run_ocr(struct config *cfg, const struct args *a) {
-	const char *lang = config_get(cfg, "ocr.lang");
-	if (!lang) lang = "eng";
-
-	const char *bin = config_get(cfg, "ocr.tesseract");
-	if (bin && grabit_ocr_check(bin) != 0) {
+	const char *lang = grabit_ocr_lang(cfg);
+	const char *bin = NULL;
+	if (grabit_ocr_find_bin(cfg, &bin) == GRABIT_OCR_CONFIGURED_MISSING) {
 		log_error("ocr: configured ocr.tesseract `%s` not found; "
 				  "unset with: grabit unset ocr.tesseract",
-				  bin);
+				  config_get(cfg, "ocr.tesseract"));
 		notify_send(&(struct notify_opts){
 			.summary = "Tesseract not found",
 			.body = "configured tesseract not found",
 			.log_hint = true,
 		});
 		return 1;
-	}
-	if (!bin || !bin[0]) {
-		static const char *const CANDIDATES[] = {"tesseract-ocr", "tesseract", NULL};
-		for (size_t i = 0; CANDIDATES[i]; i++) {
-			if (grabit_ocr_check(CANDIDATES[i]) == 0) {
-				bin = CANDIDATES[i];
-				break;
-			}
-		}
 	}
 	if (!bin) {
 		log_error("ocr: tesseract not found in $PATH; set one with `grabit set "
@@ -106,19 +95,9 @@ int gapp_run_ocr(struct config *cfg, const struct args *a) {
 	bool translated = false;
 	const char *translated_to = NULL;
 	if (a->translate) {
-		const char *target = a->translate_to;
-		if (!target || !target[0]) target = config_get(cfg, "translate.target");
-		if (!target) target = "en";
-		const char *backend = config_get(cfg, "translate.backend");
-		if (!backend) backend = "trans";
-		const char *api_key = getenv("GRABIT_TRANSLATE_KEY");
-		if (!api_key || !api_key[0]) api_key = config_get(cfg, "translate.api_key");
-		struct grabit_translate_opts topts = {
-			.backend = backend,
-			.url = config_get(cfg, "translate.url"),
-			.api_key = api_key,
-		};
-		if (strcmp(backend, "trans") == 0 && !grabit_in_path("trans")) {
+		struct grabit_translate_opts topts;
+		const char *target = grabit_translate_setup(cfg, a->translate_to, &topts);
+		if (!grabit_translate_available(&topts)) {
 			log_warn("translate: `trans` not in $PATH; copying raw OCR text "
 					 "(or set translate.backend to libretranslate/deepl)");
 			notify_send(&(struct notify_opts){

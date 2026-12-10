@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "config/config.h"
 
+#include "args.h"
 #include "config/internal.h"
 #include "log.h"
 #include "paths.h"
@@ -18,16 +19,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-static bool is_help_arg(const char *s) {
-	return s && (strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0);
-}
-
-static bool wants_help(int argc, char **argv) {
-	for (int i = 0; i < argc; i++)
-		if (is_help_arg(argv[i])) return true;
-	return false;
-}
 
 static char *split_eq(const char *arg, const char **val_out) {
 	const char *eq = strchr(arg, '=');
@@ -190,7 +181,7 @@ static int cmd_set_reset(const char *key, bool yes) {
 }
 
 int cmd_set(int argc, char **argv) {
-	if (wants_help(argc, argv)) {
+	if (args_wants_help(argc, argv)) {
 		puts("Usage: grabit set <key> <value>    write a config key (validated)");
 		puts("       grabit set <key> -          read the value from stdin");
 		puts("       grabit set <key>=<value>    same, single argument");
@@ -313,7 +304,7 @@ int cmd_set(int argc, char **argv) {
 }
 
 int cmd_get(int argc, char **argv) {
-	if (wants_help(argc, argv)) {
+	if (args_wants_help(argc, argv)) {
 		puts("usage: grabit get [<key>] [--show-secrets]");
 		return 0;
 	}
@@ -397,7 +388,7 @@ static int cfg_unset_key(const char *key, const char *given, bool known) {
 }
 
 int cmd_unset(int argc, char **argv) {
-	if (wants_help(argc, argv)) {
+	if (args_wants_help(argc, argv)) {
 		puts("usage: grabit unset <key>");
 		return 0;
 	}

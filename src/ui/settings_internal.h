@@ -534,11 +534,12 @@ bool set_hist_view_motion(struct settings_state *st, double x, double y);
 bool set_hist_view_key(struct settings_state *st, xkb_keysym_t sym);
 const char *set_hist_name(const struct history_entry *e);
 void set_hist_when(int64_t t, char *out, size_t n);
-void set_hist_tilde(const char *path, char *out, size_t n);
 void set_refresh_cfg(struct settings_state *st);
 void set_remove_unknown_ask(struct settings_state *st, struct set_row *r);
 void set_rename_unknown(struct settings_state *st, struct set_row *r);
 void set_dialog_open(struct settings_state *st, const char *title, const char *text, char *arg);
+void set_confirm(struct settings_state *st, const char *skip_key, const char *title, const char *text,
+				 const char *verb, set_toast_action fn, const char *arg);
 void set_dialog_button(struct settings_state *st, const char *label, bool danger,
 					   set_toast_action fn);
 void set_dialog_check(struct settings_state *st, const char *label, const char *key);

@@ -5,6 +5,7 @@
 #define GRABIT_UI_WIDGETS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include <cairo/cairo.h>
 
@@ -31,6 +32,8 @@ double ui_text_width(cairo_t *cr, const char *text, double size,
 					 cairo_font_weight_t weight);
 void ui_draw_text_fit(cairo_t *cr, double x, double y, double max_w, const char *text,
 					  double size, cairo_font_weight_t weight, double alpha);
+double ui_text_advance_n(cairo_t *cr, const char *s, size_t n);
+void ui_show_text(cairo_t *cr, const char *s);
 double ui_text_ellipsize(cairo_t *cr, char *buf, double size, cairo_font_weight_t weight,
 						 double max_w);
 void ui_draw_text_fit_rgba(cairo_t *cr, double x, double y, double max_w,

@@ -185,6 +185,7 @@ void ctl_output_redraw(struct ctl_output *o) {
 		cairo_surface_destroy(surf);
 	}
 
+	grabit_wl_callback_drop(&o->frame_cb);
 	o->frame_cb = wl_surface_frame(o->surface);
 	wl_callback_add_listener(o->frame_cb, &frame_listener_g, o);
 	grabit_shm_slot_attach(o->surface, slot);

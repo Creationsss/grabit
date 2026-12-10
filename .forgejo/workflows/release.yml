@@ -11,7 +11,7 @@ env:
     libwayland-dev libwayland-bin
     libcairo2-dev libxkbcommon-dev libmagic-dev
     libcurl4-openssl-dev libjson-c-dev libdbus-1-dev
-  FULL_DEPS: libjpeg-dev libwebp-dev libpipewire-0.3-dev
+  FULL_DEPS: libjpeg-dev libwebp-dev libpipewire-0.3-dev libfribidi-dev
 
 jobs:
   create-release:
@@ -72,9 +72,9 @@ jobs:
         run: |
           set -eu
           make -j"$(nproc)" release-bin OUT="$PREFIX-x86_64-linux" VERSION="$VERSION" \
-            HAVE_PNG_HDR="$HDR" HAVE_JPEG= HAVE_WEBP= HAVE_PIPEWIRE=
+            HAVE_PNG_HDR="$HDR" HAVE_JPEG= HAVE_WEBP= HAVE_PIPEWIRE= HAVE_FRIBIDI=
           make -j"$(nproc)" release-bin OUT="$PREFIX-full-x86_64-linux" VERSION="$VERSION" \
-            HAVE_PNG_HDR="$HDR" HAVE_JPEG=1 HAVE_WEBP=1 HAVE_PIPEWIRE=1
+            HAVE_PNG_HDR="$HDR" HAVE_JPEG=1 HAVE_WEBP=1 HAVE_PIPEWIRE=1 HAVE_FRIBIDI=1
       - name: upload assets
         env:
           TOKEN: ${{ secrets.FORGEJO_TOKEN || github.token }}

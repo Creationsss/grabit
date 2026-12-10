@@ -5,6 +5,7 @@
 #include "wm/ipc.h"
 
 #include "log.h"
+#include "util/rect.h"
 #include "util/util.h"
 
 #include <errno.h>
@@ -215,4 +216,16 @@ int gwm_ipc_query_i3(const char *path, uint32_t type,
 
 bool gwm_sock_exists(const char *path) {
 	return path && path[0] && access(path, F_OK) == 0;
+}
+
+bool gwm_json_rect(struct json_object *o, const char *const keys[4], struct rect *out) {
+	int32_t v[4];
+	for (size_t i = 0; i < 4; i++) {
+		struct json_object *f = NULL;
+		if (!json_object_object_get_ex(o, keys[i], &f)) return false;
+		v[i] = (int32_t)json_object_get_int64(f);
+	}
+	if (v[2] < 1 || v[3] < 1) return false;
+	*out = (struct rect){.x = v[0], .y = v[1], .w = v[2], .h = v[3]};
+	return true;
 }

@@ -40,21 +40,12 @@ void set_hist_when(int64_t t, char *out, size_t n) {
 	if (!localtime_r(&tt, &tm) || !strftime(out, n, "%b %d %H:%M", &tm)) snprintf(out, n, "?");
 }
 
-void set_hist_tilde(const char *path, char *out, size_t n) {
-	const char *home = getenv("HOME");
-	size_t hl = home ? strlen(home) : 0;
-	if (path && hl > 1 && strncmp(path, home, hl) == 0 && path[hl] == '/')
-		snprintf(out, n, "~%s", path + hl);
-	else
-		snprintf(out, n, "%s", path ? path : "");
-}
-
 static void first_line(const char *text, char *out, size_t n) {
 	const char *s = text ? text : "";
 	while (*s == ' ' || *s == '\n' || *s == '\t')
 		s++;
 	size_t len = strcspn(s, "\n");
-	if (len >= n) len = n - 1;
+	if (len >= n) len = grabit_utf8_valid_prefix(s, n - 1);
 	memcpy(out, s, len);
 	out[len] = '\0';
 }
@@ -389,23 +380,13 @@ static void act_delete(struct settings_state *st, const char *id) {
 		forget(st, e->id);
 		return;
 	}
-	struct set_row *c = set_find_row(st, CONFIRM_KEY);
-	if (c && strcmp(set_effective(st, c), "false") == 0) {
-		delete_now(st, e->id);
-		return;
-	}
-	char *arg = strdup(e->id);
-	if (!arg) return;
 	char what[200], title[96], text[256];
 	history_delete_summary(e, HISTORY_DELETE_BOTH, what, sizeof what);
 	what[0] = (char)(what[0] == 'd' ? 'D' : what[0]);
 	snprintf(title, sizeof title, "Delete %s?", set_hist_name(e));
 	snprintf(text, sizeof text, "%s.%s", what,
 			 history_host_keeps(e) ? " The host has no delete, so the link stays up." : "");
-	set_dialog_open(st, title, text, arg);
-	set_dialog_button(st, "Delete", true, delete_now);
-	set_dialog_button(st, "Cancel", false, NULL);
-	set_dialog_check(st, "Don't ask again", CONFIRM_KEY);
+	set_confirm(st, CONFIRM_KEY, title, text, "Delete", delete_now, e->id);
 }
 
 const char *set_hist_name(const struct history_entry *e) {

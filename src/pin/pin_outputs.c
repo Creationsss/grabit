@@ -31,7 +31,7 @@ static int pin_output_create(struct pin_state *st, struct grabit_output *go) {
 	if (!o) return -1;
 	o->st = st;
 	o->go = go;
-	o->scale = go->scale > 0 ? go->scale : 1;
+	o->scale = grabit_output_scale(go);
 	if (o->scale > st->cursor_scale) st->cursor_scale = o->scale;
 	o->surface = wl_compositor_create_surface(st->wls->compositor);
 	if (!o->surface || pin_render_create_layer(o) != 0) {

@@ -15,40 +15,36 @@
 #include <string.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
-static bool in(const struct set_rect *r, double x, double y) {
-	return r->w > 0 && set_rect_contains(r, x, y);
-}
-
 size_t upq_hit(struct settings_state *st, const struct set_row *r, double bx, double by) {
 	struct set_upq *q = st->upq;
 	struct upq_layout l;
 	upq_layout(ui_measure_cr(), st, r, &l);
 	struct set_rect box, rm;
-	if (upq_popover(st, &l, &box, &rm) && in(&box, bx, by))
-		return in(&rm, bx, by) ? UH_POP_REMOVE : UH_POP;
-	if (in(&l.field, bx, by)) return UH_FIELD;
-	if (in(&l.zone, bx, by)) return UH_ZONE;
-	if (in(&l.res, bx, by)) {
-		if (in(&l.res_close, bx, by)) return UH_RES_CLOSE;
-		if (in(&l.copy_all, bx, by)) return UH_COPY_ALL;
+	if (upq_popover(st, &l, &box, &rm) && set_rect_contains(&box, bx, by))
+		return set_rect_contains(&rm, bx, by) ? UH_POP_REMOVE : UH_POP;
+	if (set_rect_contains(&l.field, bx, by)) return UH_FIELD;
+	if (set_rect_contains(&l.zone, bx, by)) return UH_ZONE;
+	if (set_rect_contains(&l.res, bx, by)) {
+		if (set_rect_contains(&l.res_close, bx, by)) return UH_RES_CLOSE;
+		if (set_rect_contains(&l.copy_all, bx, by)) return UH_COPY_ALL;
 		for (size_t i = 0; i < q->n_res; i++) {
 			if (!q->res[i].url[0]) continue;
 			struct set_rect open, copy;
 			upq_res_icons(&l, i, &open, &copy);
-			if (in(&open, bx, by)) return UH_RES_OPEN + i;
-			if (in(&copy, bx, by)) return UH_RES_COPY + i;
+			if (set_rect_contains(&open, bx, by)) return UH_RES_OPEN + i;
+			if (set_rect_contains(&copy, bx, by)) return UH_RES_COPY + i;
 		}
 		return UH_NONE;
 	}
 	for (size_t i = 0; i < l.shown; i++) {
 		struct set_rect c = upq_card(&l, i);
-		if (in(&c, bx, by)) return UH_CARD + i;
+		if (set_rect_contains(&c, bx, by)) return UH_CARD + i;
 	}
-	if (in(&l.more, bx, by)) return UH_MORE;
-	if (in(&l.all, bx, by)) return UH_ALL;
-	if (in(&l.clear, bx, by)) return UH_CLEAR;
-	if (in(&l.options, bx, by)) return UH_OPTIONS;
-	if (in(&l.go, bx, by)) return UH_GO;
+	if (set_rect_contains(&l.more, bx, by)) return UH_MORE;
+	if (set_rect_contains(&l.all, bx, by)) return UH_ALL;
+	if (set_rect_contains(&l.clear, bx, by)) return UH_CLEAR;
+	if (set_rect_contains(&l.options, bx, by)) return UH_OPTIONS;
+	if (set_rect_contains(&l.go, bx, by)) return UH_GO;
 	return UH_NONE;
 }
 
@@ -141,7 +137,7 @@ static bool capture(struct settings_state *st, struct set_row *r, double bx, dou
 	struct upq_layout l;
 	struct set_rect box, rm;
 	upq_layout(ui_measure_cr(), st, r, &l);
-	return upq_popover(st, &l, &box, &rm) && in(&box, bx, by);
+	return upq_popover(st, &l, &box, &rm) && set_rect_contains(&box, bx, by);
 }
 
 static bool key(struct settings_state *st, struct set_row *r, xkb_keysym_t sym, uint8_t mods) {

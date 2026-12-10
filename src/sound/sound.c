@@ -8,16 +8,13 @@
 #include "log.h"
 #include "util/util.h"
 
-#include <stdbool.h>
-#include <string.h>
 #include <unistd.h>
 
 static const char *find_player(const char *configured) {
 	if (configured && configured[0] && grabit_in_path(configured)) return configured;
 	static const char *const CANDIDATES[] = {"pw-play", "paplay", "play", "aplay", NULL};
-	for (size_t i = 0; CANDIDATES[i]; i++) {
+	for (size_t i = 0; CANDIDATES[i]; i++)
 		if (grabit_in_path(CANDIDATES[i])) return CANDIDATES[i];
-	}
 	return NULL;
 }
 
@@ -30,16 +27,14 @@ static const char *find_sound_file(const char *configured) {
 		"/usr/share/sounds/freedesktop/stereo/message-new-instant.oga",
 		NULL,
 	};
-	for (size_t i = 0; CANDIDATES[i]; i++) {
+	for (size_t i = 0; CANDIDATES[i]; i++)
 		if (access(CANDIDATES[i], R_OK) == 0) return CANDIDATES[i];
-	}
 	return NULL;
 }
 
 void grabit_sound_play(struct config *cfg) {
 	if (log_is_silent()) return;
-	const char *enabled = config_get(cfg, "sound.enabled");
-	if (!enabled || strcmp(enabled, "true") != 0) return;
+	if (!config_get_bool(cfg, "sound.enabled", false)) return;
 
 	const char *player = find_player(config_get(cfg, "sound.player"));
 	if (!player) {

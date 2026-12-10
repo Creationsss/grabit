@@ -20,10 +20,8 @@
 #include <unistd.h>
 
 #include <wayland-client.h>
-#include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "cursor-shape-v1-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 void gregion_apply_config(struct ro_state *st, struct config *cfg, bool annotate_mode,
@@ -34,32 +32,26 @@ void gregion_apply_config(struct ro_state *st, struct config *cfg, bool annotate
 	edit_swatches_default(st->swatches);
 	if (cfg) {
 		const char *v = config_get(cfg, "region.window_snap");
-		if (v && strcmp(v, "false") == 0) snap_enabled = false;
+		snap_enabled = !(v && strcmp(v, "false") == 0);
 		if (snap_enabled && n_snap_rects == 0)
 			st->snap_radius = region_window_outer_radius(cfg, NULL);
-		v = config_get(cfg, "region.snap_animation");
-		st->snap_anim = v && strcmp(v, "true") == 0;
+		st->snap_anim = config_get_bool(cfg, "region.snap_animation", false);
 		if (st->snap_anim && !snap_enabled)
 			log_warn("region.snap_animation needs region.window_snap; ignoring it");
-		v = config_get(cfg, "region.confirm");
-		if (v && strcmp(v, "true") == 0) st->confirm_mode = true;
+		if (config_get_bool(cfg, "region.confirm", false)) st->confirm_mode = true;
 		v = config_get(cfg, "edit.multi_select");
 		st->multi_select_mods = v ? gkb_mod_from_name(v) : 0;
 		if (!st->multi_select_mods) st->multi_select_mods = KB_MOD_CTRL;
-		v = config_get(cfg, "region.show_coords");
-		if (v && strcmp(v, "true") == 0) st->show_coords = true;
+		if (config_get_bool(cfg, "region.show_coords", false)) st->show_coords = true;
 		v = config_get(cfg, "region.magnifier_edits");
 		st->magnifier_edits = !(v && strcmp(v, "false") == 0);
 		v = config_get(cfg, "edit.eyedropper_edits");
 		st->eyedropper_edits = !(v && strcmp(v, "false") == 0);
 		st->current_style =
 			(enum stroke_style)edit_line_style_from_str(config_get(cfg, "edit.line_style"));
-		v = config_get(cfg, "edit.smooth");
-		st->current_smooth = v && strcmp(v, "true") == 0;
-		v = config_get(cfg, "edit.instant_capture");
-		if (v && strcmp(v, "true") == 0) st->edit_instant = true;
-		v = config_get(cfg, "edit.start_with_tool");
-		if (annotate_mode && v && strcmp(v, "true") == 0) st->region_locked = true;
+		st->current_smooth = config_get_bool(cfg, "edit.smooth", false);
+		if (config_get_bool(cfg, "edit.instant_capture", false)) st->edit_instant = true;
+		if (annotate_mode && config_get_bool(cfg, "edit.start_with_tool", false)) st->region_locked = true;
 		v = config_get(cfg, "edit.swatches");
 		if (v) {
 			uint32_t sw[EDIT_SWATCH_COUNT];
@@ -70,8 +62,8 @@ void gregion_apply_config(struct ro_state *st, struct config *cfg, bool annotate
 						 "using the defaults",
 						 EDIT_SWATCH_COUNT);
 		}
-		v = config_get(cfg, "edit.toolbar_placement");
 		if (st->win) annotate_mode = false;
+		v = config_get(cfg, "edit.toolbar_placement");
 		if (annotate_mode && v && strcmp(v, "attach") == 0)
 			st->tb_place = TB_PLACE_ATTACH;
 		v = config_get(cfg, "edit.toolbar_output");
@@ -190,9 +182,7 @@ void gregion_select_teardown(struct ro_state *st, struct grabit_wl_state *s) {
 
 	region_color_picker_release_cache(st);
 
-	if (st->cursor_shape) wp_cursor_shape_device_v1_destroy(st->cursor_shape);
-	if (st->cursor_surface) wl_surface_destroy(st->cursor_surface);
-	if (st->cursor_theme) wl_cursor_theme_destroy(st->cursor_theme);
+	grabit_cursor_end(st->cursor_shape, st->cursor_surface, st->cursor_theme);
 
 	if (st->xkb_state) xkb_state_unref(st->xkb_state);
 	if (st->xkb_keymap) xkb_keymap_unref(st->xkb_keymap);

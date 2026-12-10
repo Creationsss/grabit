@@ -9,6 +9,7 @@
 #include "region/input_internal.h"
 #include "region/render_internal.h"
 #include "region/ui.h"
+#include "ui/widgets.h"
 #include "ui_colors.h"
 #include "ui_theme.h"
 #include "wl/wl.h"
@@ -42,6 +43,12 @@ static void info_coords(const struct ro_output *o, int32_t *x, int32_t *y) {
 	*y = o->st->cursor_y - (o->st->win ? o->area.y : 0);
 }
 
+static double place_beside(double c, double size, double off, double pad, double max) {
+	double v = c + off;
+	if (v + size > max - pad) v = c - off - size;
+	return fmin(fmax(v, pad), max - size - pad);
+}
+
 bool region_magnifier_active(const struct ro_output *o) {
 	return o->st->magnifier_held && output_has_cursor(o) && o->cairo_frozen &&
 		   !o->st->text_input_active;
@@ -64,20 +71,14 @@ void region_coords_render(cairo_t *cr, const struct ro_output *o) {
 	char info[32];
 	snprintf(info, sizeof info, "%d, %d", ix, iy);
 
-	cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL,
-						   CAIRO_FONT_WEIGHT_BOLD);
-	cairo_set_font_size(cr, MAGNIFIER_FONT * S);
+	ui_set_font(cr, MAGNIFIER_FONT * S, CAIRO_FONT_WEIGHT_BOLD);
 	cairo_text_extents_t ext;
 	cairo_text_extents(cr, info, &ext);
 	double pad = MAGNIFIER_PAD * S;
 	double bh = ext.height + MAGNIFIER_BOX_PAD_Y * S;
 	double bw = ext.width + MAGNIFIER_BOX_PAD_X * S;
-	double bx = cx + MAGNIFIER_OFFSET * S;
-	double by = cy + MAGNIFIER_OFFSET * S;
-	if (bx + bw > pw - pad) bx = cx - MAGNIFIER_OFFSET * S - bw;
-	if (by + bh > ph - pad) by = cy - MAGNIFIER_OFFSET * S - bh;
-	bx = fmin(fmax(bx, pad), pw - bw - pad);
-	by = fmin(fmax(by, pad), ph - bh - pad);
+	double bx = place_beside(cx, bw, MAGNIFIER_OFFSET * S, pad, pw);
+	double by = place_beside(cy, bh, MAGNIFIER_OFFSET * S, pad, ph);
 
 	cairo_set_source_rgba(cr, GUI_C_SHADE, 0.78);
 	grabit_cairo_rect_r(cr, bx, by, bw, bh, grabit_ui_radius(GUI_R_TIP) * S);
@@ -114,11 +115,8 @@ static uint32_t surface_rgb_at(cairo_surface_t *s, int x, int y) {
 
 static bool sample_view(const struct ro_output *o, int32_t fx, int32_t fy, uint32_t *out) {
 	if (!o->cairo_frozen) return false;
-	cairo_surface_t *px = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
-	if (cairo_surface_status(px) != CAIRO_STATUS_SUCCESS) {
-		cairo_surface_destroy(px);
-		return false;
-	}
+	cairo_surface_t *px = grabit_cairo_image_new(CAIRO_FORMAT_ARGB32, 1, 1);
+	if (!px) return false;
 	cairo_t *pc = cairo_create(px);
 	cairo_translate(pc, -fx, -fy);
 	paint_view(pc, o, true, NULL);
@@ -154,12 +152,8 @@ void region_magnifier_render(cairo_t *cr, const struct ro_output *o,
 	const double off = MAGNIFIER_OFFSET * S;
 	const double pad = MAGNIFIER_PAD * S;
 
-	double lx = px + off;
-	if (lx + L > pw - pad) lx = px - off - L;
-	double ly = py + off;
-	if (ly + L > ph - pad) ly = py - off - L;
-	lx = fmin(fmax(lx, pad), pw - L - pad);
-	ly = fmin(fmax(ly, pad), ph - L - pad);
+	double lx = place_beside(px, L, off, pad, pw);
+	double ly = place_beside(py, L, off, pad, ph);
 
 	const double lr = grabit_ui_radius(GUI_R_PANEL) * S;
 	cairo_save(cr);
@@ -206,9 +200,7 @@ void region_magnifier_render(cairo_t *cr, const struct ro_output *o,
 	char info[48];
 	snprintf(info, sizeof info, "#%06X  %d, %d", c, ix, iy);
 
-	cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL,
-						   CAIRO_FONT_WEIGHT_BOLD);
-	cairo_set_font_size(cr, MAGNIFIER_FONT * S);
+	ui_set_font(cr, MAGNIFIER_FONT * S, CAIRO_FONT_WEIGHT_BOLD);
 	cairo_text_extents_t ext;
 	cairo_text_extents(cr, info, &ext);
 	double sw = MAGNIFIER_SWATCH * S;

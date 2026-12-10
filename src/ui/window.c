@@ -21,10 +21,6 @@
 
 static void ui_window_render(struct ui_window *w);
 
-static double ui_window_scale(const struct ui_window *w) {
-	return (double)w->scale120 / 120.0;
-}
-
 bool ui_window_snapped(const struct ui_window *w) {
 	return w->maximized || w->fullscreen || w->tiled;
 }
@@ -48,18 +44,23 @@ static const struct wl_callback_listener frame_listener_g = {
 	.done = frame_done,
 };
 
+bool ui_window_pick_size(const struct ui_window *w, int32_t *width, int32_t *height) {
+	bool snapped = ui_window_snapped(w);
+	if (w->pending_w > 0)
+		*width = w->pending_w;
+	else if (!snapped && w->float_w > 0)
+		*width = w->float_w;
+	if (w->pending_h > 0)
+		*height = w->pending_h;
+	else if (!snapped && w->float_h > 0)
+		*height = w->float_h;
+	return snapped;
+}
+
 static void xdg_surface_configure(void *data, struct xdg_surface *xs, uint32_t serial) {
 	struct ui_window *w = data;
 	xdg_surface_ack_configure(xs, serial);
-	bool snapped = ui_window_snapped(w);
-	if (w->pending_w > 0)
-		w->width = w->pending_w;
-	else if (!snapped && w->float_w > 0)
-		w->width = w->float_w;
-	if (w->pending_h > 0)
-		w->height = w->pending_h;
-	else if (!snapped && w->float_h > 0)
-		w->height = w->float_h;
+	bool snapped = ui_window_pick_size(w, &w->width, &w->height);
 	if (w->width < UI_MIN_W) w->width = UI_MIN_W;
 	if (w->height < UI_MIN_H) w->height = UI_MIN_H;
 	if (!snapped) {
@@ -75,10 +76,8 @@ static const struct xdg_surface_listener xdg_surface_listener_g = {
 	.configure = xdg_surface_configure,
 };
 
-static void toplevel_configure(void *data, struct xdg_toplevel *tl, int32_t width,
-							   int32_t height, struct wl_array *states) {
-	(void)tl;
-	struct ui_window *w = data;
+void ui_window_configure_toplevel(struct ui_window *w, int32_t width, int32_t height,
+								  const struct wl_array *states) {
 	w->pending_w = width;
 	w->pending_h = height;
 	w->activated = false;
@@ -86,9 +85,8 @@ static void toplevel_configure(void *data, struct xdg_toplevel *tl, int32_t widt
 	w->fullscreen = false;
 	w->tiled = 0;
 	if (!states) return;
-	uint32_t *st;
-	for (st = states->data;
-		 (const char *)st < (const char *)states->data + states->size; st++) {
+	const uint32_t *st;
+	wl_array_for_each(st, states) {
 		switch (*st) {
 		case XDG_TOPLEVEL_STATE_ACTIVATED:
 			w->activated = true;
@@ -115,6 +113,12 @@ static void toplevel_configure(void *data, struct xdg_toplevel *tl, int32_t widt
 			break;
 		}
 	}
+}
+
+static void toplevel_configure(void *data, struct xdg_toplevel *tl, int32_t width,
+							   int32_t height, struct wl_array *states) {
+	(void)tl;
+	ui_window_configure_toplevel(data, width, height, states);
 }
 
 static void toplevel_close(void *data, struct xdg_toplevel *tl) {
@@ -220,7 +224,7 @@ static void ui_window_render(struct ui_window *w) {
 		return;
 	}
 
-	double scale = ui_window_scale(w);
+	double scale = (double)w->scale120 / 120.0;
 	int32_t pw = (int32_t)lround(w->width * scale);
 	int32_t ph = (int32_t)lround(w->height * scale);
 	if (pw <= 0 || ph <= 0) return;

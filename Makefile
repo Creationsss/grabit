@@ -154,6 +154,7 @@ GRABIT_SRCS := \
 	src/ui/frame.c \
 	src/ui/scroll.c \
 	src/ui/input.c \
+	src/ui/pointer.c \
 	src/ui/dnd.c \
 	src/ui/glyphs.c \
 	src/ui/text.c \
@@ -277,6 +278,7 @@ GRABIT_SRCS := \
 	src/region/render_buffer.c \
 	src/region/wlr_input_state.c \
 	src/region/window.c \
+	src/region/window_view.c \
 	src/record/record.c \
 	src/record/setup.c \
 	src/record/loop.c \

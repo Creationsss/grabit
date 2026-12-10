@@ -113,16 +113,11 @@ void pin_ipc_handle(struct pin_state *st) {
 		buf[n] = '\0';
 		char *nl = strchr(buf, '\n');
 		if (nl) *nl = '\0';
-		if (strcmp(buf, "grab") == 0) {
-			if (!st->input_grabbed) {
-				st->input_grabbed = true;
-				pin_render_redraw_all(st);
-				pin_cursor_refresh(st);
-			}
-		} else if (strcmp(buf, "release") == 0) {
-			if (st->input_grabbed) {
-				st->input_grabbed = false;
-				st->dragging = false;
+		bool grab = strcmp(buf, "grab") == 0;
+		if (grab || strcmp(buf, "release") == 0) {
+			if (st->input_grabbed != grab) {
+				st->input_grabbed = grab;
+				if (!grab) st->dragging = false;
 				pin_render_redraw_all(st);
 				pin_cursor_refresh(st);
 			}
@@ -195,6 +190,15 @@ static int pin_ipc_broadcast(const char *msg) {
 	return sent;
 }
 
+static void notify_pins(const char *summary, const char *body, bool low) {
+	notify_send(&(struct notify_opts){
+		.summary = summary,
+		.body = body,
+		.urgency = low ? NOTIFY_LOW : NOTIFY_URGENCY_AUTO,
+		.transient = low,
+	});
+}
+
 int pin_grab(void) {
 	int n = pin_ipc_broadcast("grab\n");
 	if (n < 0) return 1;
@@ -203,12 +207,7 @@ int pin_grab(void) {
 		char body[96];
 		snprintf(body, sizeof body, "%d pin%s clicks now; drag to move, X to close", n,
 				 n == 1 ? " takes" : "s take");
-		notify_send(&(struct notify_opts){
-			.summary = "Pins grabbed",
-			.body = body,
-			.urgency = NOTIFY_LOW,
-			.transient = true,
-		});
+		notify_pins("Pins grabbed", body, true);
 	}
 	return 0;
 }
@@ -222,12 +221,7 @@ int pin_release(void) {
 		snprintf(body, sizeof body,
 				 "%d pin%s click-through again; `grabit --grab` to take %s back", n,
 				 n == 1 ? " is" : "s are", n == 1 ? "it" : "them");
-		notify_send(&(struct notify_opts){
-			.summary = "Pins released",
-			.body = body,
-			.urgency = NOTIFY_LOW,
-			.transient = true,
-		});
+		notify_pins("Pins released", body, true);
 	}
 	return 0;
 }
@@ -239,10 +233,7 @@ int pin_close_all(void) {
 	if (n > 0) {
 		char body[64];
 		snprintf(body, sizeof body, "%d pin%s closed", n, n == 1 ? "" : "s");
-		notify_send(&(struct notify_opts){
-			.summary = "Pins closed",
-			.body = body,
-		});
+		notify_pins("Pins closed", body, false);
 	}
 	return 0;
 }

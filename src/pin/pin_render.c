@@ -288,6 +288,5 @@ int pin_render_create_layer(struct pin_output *o) {
 		st->wls, o->surface, o->go->wl_output, "grabit-pin",
 		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE,
 		&layer_surface_listener_g, o);
-	if (!o->layer) return -1;
-	return 0;
+	return o->layer ? 0 : -1;
 }

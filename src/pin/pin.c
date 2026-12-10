@@ -2,7 +2,6 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "pin/pin.h"
 
 #include "exit.h"
 #include "log.h"
@@ -13,7 +12,6 @@
 #include "wl/wl.h"
 
 #include <errno.h>
-#include <poll.h>
 #include <signal.h>
 #include <stdint.h>
 #include <string.h>
@@ -30,25 +28,19 @@ static void on_term(int sig) {
 	g_term = 1;
 }
 
+static int32_t clamp0(int32_t v, int32_t hi) {
+	if (hi < 0) hi = 0;
+	return v < 0 ? 0 : (v > hi ? hi : v);
+}
+
 static void compute_centered_jitter(int32_t img_w, int32_t img_h,
 									int32_t out_w, int32_t out_h,
 									int32_t *mx_out, int32_t *my_out) {
-	int32_t cx = (out_w - img_w) / 2;
-	int32_t cy = (out_h - img_h) / 2;
 	uint32_t seed = (uint32_t)getpid() ^ (uint32_t)time(NULL);
 	int32_t jx = (int32_t)((seed * 2654435761u) % 241u) - 120;
 	int32_t jy = (int32_t)((seed * 40503u) % 241u) - 120;
-	int32_t mx = cx + jx;
-	int32_t my = cy + jy;
-	int32_t max_x = out_w - img_w, max_y = out_h - img_h;
-	if (max_x < 0) max_x = 0;
-	if (max_y < 0) max_y = 0;
-	if (mx < 0) mx = 0;
-	if (my < 0) my = 0;
-	if (mx > max_x) mx = max_x;
-	if (my > max_y) my = max_y;
-	*mx_out = mx;
-	*my_out = my;
+	*mx_out = clamp0((out_w - img_w) / 2 + jx, out_w - img_w);
+	*my_out = clamp0((out_h - img_h) / 2 + jy, out_h - img_h);
 }
 
 static void place_transient(struct pin_state *st, const struct grabit_output *o,
@@ -119,16 +111,12 @@ int gpin_main(cairo_surface_t *img, bool have_rect, struct rect r,
 		st.clickable = true;
 	}
 
-	struct grabit_output *target = NULL;
-	if (have_rect) {
-		target = grabit_wl_output_at(&wls, r.x, r.y);
-	}
+	struct grabit_output *target = have_rect ? grabit_wl_output_at(&wls, r.x, r.y) : NULL;
 	if (!target && transient && te && te->output_name && te->output_name[0]) {
 		target = grabit_wl_output_by_name(&wls, te->output_name);
-		if (!target) {
+		if (!target)
 			log_warn("show: output `%s` not found; falling back to primary",
 					 te->output_name);
-		}
 	}
 	if (!target) target = grabit_wl_primary_output(&wls);
 
@@ -136,24 +124,22 @@ int gpin_main(cairo_surface_t *img, bool have_rect, struct rect r,
 	if (have_rect) {
 		st.width = r.w;
 		st.height = r.h;
+		st.px = r.x;
+		st.py = r.y;
 	} else {
 		st.width = st.img_w / tscale;
 		st.height = st.img_h / tscale;
 		if (st.width <= 0) st.width = st.img_w;
 		if (st.height <= 0) st.height = st.img_h;
-	}
-
-	if (have_rect) {
-		st.px = r.x;
-		st.py = r.y;
-	} else if (transient) {
-		place_transient(&st, target, te ? te->position : NULL);
-	} else {
-		int32_t mx = 0, my = 0;
-		compute_centered_jitter(st.width, st.height, target->logical_width,
-								target->logical_height, &mx, &my);
-		st.px = target->x + mx;
-		st.py = target->y + my;
+		if (transient) {
+			place_transient(&st, target, te ? te->position : NULL);
+		} else {
+			int32_t mx = 0, my = 0;
+			compute_centered_jitter(st.width, st.height, target->logical_width,
+									target->logical_height, &mx, &my);
+			st.px = target->x + mx;
+			st.py = target->y + my;
+		}
 	}
 
 	st.target = target;
@@ -182,66 +168,26 @@ int gpin_main(cairo_surface_t *img, bool have_rect, struct rect r,
 	}
 
 	while (!st.finished && !g_term) {
-		while (wl_display_prepare_read(wls.display) != 0) {
-			if (wl_display_dispatch_pending(wls.display) < 0) goto out;
-		}
-		if (wl_display_flush(wls.display) < 0 && errno != EAGAIN) {
-			wl_display_cancel_read(wls.display);
-			goto out;
-		}
-
-		struct pollfd pfds[3];
-		int nfds = 0;
-		pfds[nfds].fd = wl_display_get_fd(wls.display);
-		pfds[nfds].events = POLLIN;
-		nfds++;
-		int ipc_idx = -1, timer_idx = -1;
-		if (st.ipc_fd >= 0) {
-			pfds[nfds].fd = st.ipc_fd;
-			pfds[nfds].events = POLLIN;
-			ipc_idx = nfds++;
-		}
-		if (st.dismiss_timer_fd >= 0) {
-			pfds[nfds].fd = st.dismiss_timer_fd;
-			pfds[nfds].events = POLLIN;
-			timer_idx = nfds++;
-		}
-
-		int pr = poll(pfds, (nfds_t)nfds, -1);
-		if (pr < 0) {
-			wl_display_cancel_read(wls.display);
-			if (errno == EINTR) continue;
+		int fd = st.ipc_fd >= 0 ? st.ipc_fd : st.dismiss_timer_fd;
+		bool fd_ready = false;
+		if (grabit_wl_pump_fd(&wls, -1, fd, &fd_ready) != 0) {
+			log_warn("pin: lost wayland connection");
 			break;
 		}
-
-		if (pfds[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
-			wl_display_cancel_read(wls.display);
-			log_warn("pin: lost wayland connection");
-			goto out;
-		}
-
-		if (pfds[0].revents & POLLIN) {
-			if (wl_display_read_events(wls.display) < 0) goto out;
-		} else {
-			wl_display_cancel_read(wls.display);
-		}
-		if (wl_display_dispatch_pending(wls.display) < 0) goto out;
 
 		if (st.outputs_serial != wls.outputs_serial) {
 			st.outputs_serial = wls.outputs_serial;
 			pin_sync_outputs(&st);
 		}
 
-		if (ipc_idx >= 0 && (pfds[ipc_idx].revents & POLLIN)) {
+		if (fd_ready && fd == st.ipc_fd) {
 			pin_ipc_handle(&st);
-		}
-		if (timer_idx >= 0 && (pfds[timer_idx].revents & POLLIN)) {
+		} else if (fd_ready) {
 			grabit_timer_drain(st.dismiss_timer_fd);
 			st.finished = true;
 		}
 	}
 
-out:
 	if (st.dismiss_timer_fd >= 0) close(st.dismiss_timer_fd);
 	pin_ipc_close(&st);
 	pin_cursor_destroy(&st);

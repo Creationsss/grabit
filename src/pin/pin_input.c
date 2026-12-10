@@ -10,7 +10,6 @@
 #include "wl/wl.h"
 
 #include <math.h>
-#include <unistd.h>
 
 #include <linux/input-event-codes.h>
 
@@ -28,8 +27,7 @@ void pin_input_apply_region(struct pin_output *o) {
 		if (grabit_output_rect_intersect(o->go, &pr, &ix, &iy, &iw, &ih))
 			want = (struct rect){ix - o->go->x, iy - o->go->y, iw, ih};
 	}
-	if (want.x == o->region.x && want.y == o->region.y &&
-		want.w == o->region.w && want.h == o->region.h) {
+	if (rect_equal(want, o->region)) {
 		wl_region_destroy(reg);
 		return;
 	}
@@ -47,11 +45,9 @@ void pin_input_apply_region(struct pin_output *o) {
 static void pin_move_to(struct pin_state *st, int32_t x, int32_t y) {
 	struct rect r = rect_clamp_into((struct rect){x, y, st->width, st->height},
 									st->bounds);
-	x = r.x;
-	y = r.y;
-	if (x == st->px && y == st->py) return;
-	st->px = x;
-	st->py = y;
+	if (r.x == st->px && r.y == st->py) return;
+	st->px = r.x;
+	st->py = r.y;
 	pin_render_redraw_all(st);
 }
 

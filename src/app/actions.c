@@ -7,12 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 #include "args.h"
-#include "capture/capture.h"
-#include "capture/freeze.h"
-#include "capture/save.h"
 #include "clipboard/clipboard.h"
 #include "config/config.h"
 #include "exit.h"
@@ -20,15 +16,11 @@
 #include "log.h"
 #include "mime.h"
 #include "notify/notify.h"
-#include "paths.h"
 #include "pin/pin.h"
-#include "record/record.h"
-#include "region/edit_persist.h"
 #include "sound/sound.h"
 #include "upload/upload.h"
 #include "util/rect.h"
 #include "util/util.h"
-#include "wl/wl.h"
 
 #include "app/app.h"
 
@@ -77,11 +69,7 @@ int gapp_run_upload(struct config *cfg, const struct args *a) {
 			is_temp = false;
 			gapp_clear_tmpfile();
 		}
-		notify_send(&(struct notify_opts){
-			.summary = "Upload failed",
-			.body = kept[0] ? kept : body,
-			.force = true,
-		});
+		gapp_notify_fail("Upload failed", kept[0] ? kept : body);
 	}
 
 	upload_result_free(&r);
@@ -109,11 +97,7 @@ int gapp_run_copy(struct config *cfg, const struct args *a) {
 		grabit_sound_play(cfg);
 		gapp_maybe_show_preview(cfg, path, "Copied", NULL);
 	} else {
-		notify_send(&(struct notify_opts){
-			.summary = "Clipboard write failed",
-			.body = "wayland clipboard rejected the image",
-			.force = true,
-		});
+		gapp_notify_fail("Clipboard write failed", "wayland clipboard rejected the image");
 	}
 
 	gapp_release_source(path, is_temp);
@@ -155,7 +139,7 @@ int gapp_run_pin(struct config *cfg, const struct args *a) {
 	if (!path) return status;
 	bool have_rect = (r.w > 0 && r.h > 0);
 
-	int rc = pin_spawn(cfg, path, have_rect ? &r : NULL);
+	int rc = pin_spawn(path, have_rect ? &r : NULL);
 
 	if (rc == 0) grabit_sound_play(cfg);
 	if (rc == 0 && !is_temp && !a->file) history_record_file(cfg, path, false);

@@ -113,6 +113,8 @@ GRABIT_SRCS := \
 	src/main.c \
 	src/app/help.c \
 	src/app/source.c \
+	src/app/capture.c \
+	src/app/save_opts.c \
 	src/app/actions.c \
 	src/app/ocr.c \
 	src/app/dispatch.c \

@@ -4,10 +4,9 @@
 #ifndef GRABIT_PIN_H
 #define GRABIT_PIN_H
 
-struct config;
 struct rect;
 
-int pin_spawn(struct config *cfg, const char *path, const struct rect *r);
+int pin_spawn(const char *path, const struct rect *r);
 
 struct pin_show_opts {
 	int dismiss_secs;
@@ -17,7 +16,7 @@ struct pin_show_opts {
 	const char *click_open;	   /* if set, click runs xdg-open on this URL or path before dismissing */
 };
 
-int pin_spawn_show(struct config *cfg, const char *path, const struct pin_show_opts *opts);
+int pin_spawn_show(const char *path, const struct pin_show_opts *opts);
 
 int pin_grab(void);
 int pin_release(void);

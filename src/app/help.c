@@ -5,25 +5,10 @@
 
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
-#include "args.h"
-#include "capture/capture.h"
-#include "capture/freeze.h"
-#include "capture/save.h"
-#include "config/config.h"
 #include "exit.h"
 #include "log.h"
-#include "notify/notify.h"
-#include "paths.h"
-#include "pin/pin.h"
-#include "record/record.h"
-#include "region/edit_persist.h"
-#include "sound/sound.h"
-#include "upload/upload.h"
-#include "util/util.h"
 
 #include "app/app.h"
 #include "version.h"
@@ -41,10 +26,73 @@ int gapp_print_version(void) {
 	return 0;
 }
 
+static const char HELP_FILENAME[] =
+	"Filename templates (--filename, or the `filename` config key):\n"
+	"\n"
+	"  %Y %m %d %H %M %S   strftime fields\n"
+	"  %s                  unix timestamp\n"
+	"  %r[N]               random alphanumeric, N chars (default 12)\n"
+	"  %u                  uuid v4\n"
+	"  %w                  active window class / app id\n"
+	"  %t                  active window title\n"
+	"  %%                  a literal percent sign\n"
+	"\n"
+	"`filename_preset` (date|random|uuid|timestamp) sets a ready-made template.\n";
+
+static const char HELP_OCR[] =
+	"Usage: grabit --tesseract [--translate[=<lang>]] [--show] [--no-copy]\n"
+	"\n"
+	"  --tesseract         select a region, OCR it, copy the text\n"
+	"  --translate[=<to>]  translate the text first (default en)\n"
+	"  --show              also show the text on screen as a transient card\n"
+	"  --no-copy           do not copy; the text still goes to stdout\n"
+	"\n"
+	"Config:\n"
+	"\n"
+	"  ocr.tesseract       path to the tesseract binary (default: found on $PATH)\n"
+	"  ocr.lang            language passed to tesseract (default eng)\n"
+	"  translate.backend   trans|libretranslate|deepl (default trans)\n"
+	"  translate.target    default target language\n"
+	"  translate.url       server url for libretranslate/deepl\n"
+	"  translate.api_key   api key; GRABIT_TRANSLATE_KEY overrides it\n"
+	"\n"
+	"Needs tesseract on $PATH plus the training data for the language you OCR.\n"
+	"If translation fails the raw OCR text is copied instead.\n";
+
+static const char HELP_ENV[] =
+	"Environment:\n"
+	"\n"
+	"  GRABIT_DEBUG=1            same as -d\n"
+	"  GRABIT_CONFIG=a:b         extra config files applied after config.d, last wins\n"
+	"  GRABIT_<SERVICE>_AUTH     auth token, overrides config. <SERVICE> is one of\n"
+	"                            ZIPLINE, NEST, FAKECRIME, EZ, GUNS, PIXELVAULT.\n"
+	"  GRABIT_TRANSLATE_KEY      api key for the deepl/libretranslate backends\n"
+	"  GRABIT_LOG_FILE=0         disable the log file (stderr only)\n"
+	"  GRABIT_CAPTURE_BACKEND    force a capture backend (auto|wlr|ext|kwin)\n"
+	"  GRABIT_CLIPBOARD_BACKEND  force a clipboard backend (auto|ext|wlr)\n"
+	"  GRABIT_BIN                set by plugin dispatch; absolute path to grabit\n"
+	"  NO_COLOR                  disable color in logs\n"
+	"\n"
+	"XDG_CONFIG_HOME and XDG_STATE_HOME choose where config.toml, state.toml and\n"
+	"history.jsonl live; XDG_CACHE_HOME holds history thumbnails. man grabit lists\n"
+	"the rest.\n";
+
+static const char HELP_EXAMPLES[] =
+	"Examples:\n"
+	"\n"
+	"  grabit -c                     region screenshot to the clipboard\n"
+	"  grabit -u                     upload using the `service` config key\n"
+	"  grabit -o > shot.txt          save and print the path\n"
+	"  grabit -e -u                  annotate, then upload\n"
+	"  grabit -o -e -f shot.png      annotate an existing image\n"
+	"  grabit -F -o                  capture a whole monitor\n"
+	"  grabit --record               start recording (run again to stop)\n"
+	"  grabit -f shot.png --zipline  upload an existing file\n";
+
 static const struct {
 	const char *names;
 	const char *summary;
-	int (*print)(void);
+	const char *text;
 } TOPICS[] = {
 	{"settings", "the settings ui", NULL},
 	{"set|get|unset", "configuration commands", NULL},
@@ -52,10 +100,10 @@ static const struct {
 	{"upload", "test the upload service", NULL},
 	{"history", "upload, saved file and OCR history", NULL},
 	{"plugin", "plugin management", NULL},
-	{"filename", "filename template tokens", gapp_print_help_filename},
-	{"env", "environment variables", gapp_print_help_env},
-	{"ocr", "ocr and translation", gapp_print_help_ocr},
-	{"examples", "common invocations", gapp_print_help_examples},
+	{"filename", "filename template tokens", HELP_FILENAME},
+	{"env", "environment variables", HELP_ENV},
+	{"ocr", "ocr and translation", HELP_OCR},
+	{"examples", "common invocations", HELP_EXAMPLES},
 };
 #define N_TOPICS (sizeof TOPICS / sizeof *TOPICS)
 
@@ -161,7 +209,10 @@ int gapp_help_topic(const char *name) {
 	if (strcmp(name, "tesseract") == 0) name = "ocr";
 	for (size_t i = 0; i < N_TOPICS; i++) {
 		if (!topic_has(TOPICS[i].names, name)) continue;
-		if (TOPICS[i].print) return TOPICS[i].print();
+		if (TOPICS[i].text) {
+			fputs(TOPICS[i].text, stdout);
+			return 0;
+		}
 		static char *help_argv[] = {(char *)"--help", NULL};
 		gapp_command_fn cmd = gapp_find_command(name);
 		return cmd ? cmd(1, help_argv) : 1;
@@ -169,83 +220,4 @@ int gapp_help_topic(const char *name) {
 	log_error("no help topic for `%s`", name);
 	gapp_print_help_topics();
 	return GRABIT_EXIT_USAGE;
-}
-
-int gapp_print_help_filename(void) {
-	fputs(
-		"Filename templates (--filename, or the `filename` config key):\n"
-		"\n"
-		"  %Y %m %d %H %M %S   strftime fields\n"
-		"  %s                  unix timestamp\n"
-		"  %r[N]               random alphanumeric, N chars (default 12)\n"
-		"  %u                  uuid v4\n"
-		"  %w                  active window class / app id\n"
-		"  %t                  active window title\n"
-		"  %%                  a literal percent sign\n"
-		"\n"
-		"`filename_preset` (date|random|uuid|timestamp) sets a ready-made template.\n",
-		stdout);
-	return 0;
-}
-
-int gapp_print_help_ocr(void) {
-	fputs(
-		"Usage: grabit --tesseract [--translate[=<lang>]] [--show] [--no-copy]\n"
-		"\n"
-		"  --tesseract         select a region, OCR it, copy the text\n"
-		"  --translate[=<to>]  translate the text first (default en)\n"
-		"  --show              also show the text on screen as a transient card\n"
-		"  --no-copy           do not copy; the text still goes to stdout\n"
-		"\n"
-		"Config:\n"
-		"\n"
-		"  ocr.tesseract       path to the tesseract binary (default: found on $PATH)\n"
-		"  ocr.lang            language passed to tesseract (default eng)\n"
-		"  translate.backend   trans|libretranslate|deepl (default trans)\n"
-		"  translate.target    default target language\n"
-		"  translate.url       server url for libretranslate/deepl\n"
-		"  translate.api_key   api key; GRABIT_TRANSLATE_KEY overrides it\n"
-		"\n"
-		"Needs tesseract on $PATH plus the training data for the language you OCR.\n"
-		"If translation fails the raw OCR text is copied instead.\n",
-		stdout);
-	return 0;
-}
-
-int gapp_print_help_env(void) {
-	fputs(
-		"Environment:\n"
-		"\n"
-		"  GRABIT_DEBUG=1            same as -d\n"
-		"  GRABIT_CONFIG=a:b         extra config files applied after config.d, last wins\n"
-		"  GRABIT_<SERVICE>_AUTH     auth token, overrides config. <SERVICE> is one of\n"
-		"                            ZIPLINE, NEST, FAKECRIME, EZ, GUNS, PIXELVAULT.\n"
-		"  GRABIT_TRANSLATE_KEY      api key for the deepl/libretranslate backends\n"
-		"  GRABIT_LOG_FILE=0         disable the log file (stderr only)\n"
-		"  GRABIT_CAPTURE_BACKEND    force a capture backend (auto|wlr|ext|kwin)\n"
-		"  GRABIT_CLIPBOARD_BACKEND  force a clipboard backend (auto|ext|wlr)\n"
-		"  GRABIT_BIN                set by plugin dispatch; absolute path to grabit\n"
-		"  NO_COLOR                  disable color in logs\n"
-		"\n"
-		"XDG_CONFIG_HOME and XDG_STATE_HOME choose where config.toml, state.toml and\n"
-		"history.jsonl live; XDG_CACHE_HOME holds history thumbnails. man grabit lists\n"
-		"the rest.\n",
-		stdout);
-	return 0;
-}
-
-int gapp_print_help_examples(void) {
-	fputs(
-		"Examples:\n"
-		"\n"
-		"  grabit -c                     region screenshot to the clipboard\n"
-		"  grabit -u                     upload using the `service` config key\n"
-		"  grabit -o > shot.txt          save and print the path\n"
-		"  grabit -e -u                  annotate, then upload\n"
-		"  grabit -o -e -f shot.png      annotate an existing image\n"
-		"  grabit -F -o                  capture a whole monitor\n"
-		"  grabit --record               start recording (run again to stop)\n"
-		"  grabit -f shot.png --zipline  upload an existing file\n",
-		stdout);
-	return 0;
 }

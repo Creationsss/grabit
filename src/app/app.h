@@ -14,10 +14,6 @@ int gapp_print_version(void);
 int gapp_print_help(void);
 int gapp_print_help_topics(void);
 int gapp_help_topic(const char *name);
-int gapp_print_help_filename(void);
-int gapp_print_help_env(void);
-int gapp_print_help_ocr(void);
-int gapp_print_help_examples(void);
 
 void gapp_maybe_show_preview(struct config *cfg, const char *image_path,
 							 const char *caption, const char *click_open);
@@ -29,6 +25,9 @@ char *gapp_acquire_source(const struct args *a, struct config *cfg,
 						  enum action eff, bool *is_temp, struct rect *out_rect,
 						  int *status);
 void gapp_release_source(char *path, bool is_temp);
+void gapp_notify_fail(const char *summary, const char *body);
+struct grabit_wl_state;
+bool gapp_wl_connect(struct grabit_wl_state *s);
 void gapp_clear_tmpfile(void);
 void gapp_unlink_tmpfile(void);
 

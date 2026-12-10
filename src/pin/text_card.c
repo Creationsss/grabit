@@ -60,9 +60,7 @@ static int push_with_break(cairo_t *cr, const char *src, size_t start, size_t en
 						   struct line_buf *out, double max_w) {
 	if (end <= start) return 0;
 	double w = ui_text_advance_n(cr, src + start, end - start);
-	if (w <= max_w) {
-		return lb_push(out, src + start, end - start, w);
-	}
+	if (w <= max_w) return lb_push(out, src + start, end - start, w);
 	size_t s = start;
 	while (s < end) {
 		size_t lo = s + 1, hi = end, best = s + 1;
@@ -95,12 +93,8 @@ static int push_with_break(cairo_t *cr, const char *src, size_t start, size_t en
 
 static int wrap_hard_line(cairo_t *cr, const char *src, size_t srclen,
 						  struct line_buf *out, double max_w) {
-	if (srclen == 0) {
-		return lb_push(out, "", 0, 0.0);
-	}
-	if (ui_text_advance_n(cr, src, srclen) <= max_w) {
-		return lb_push(out, src, srclen, ui_text_advance_n(cr, src, srclen));
-	}
+	double full = ui_text_advance_n(cr, src, srclen);
+	if (full <= max_w) return lb_push(out, src, srclen, full);
 
 	size_t cur_start = 0;
 	size_t cur_end = 0;
@@ -114,10 +108,9 @@ static int wrap_hard_line(cairo_t *cr, const char *src, size_t srclen,
 		size_t word_end = i;
 		if (word_start == word_end) continue;
 
-		size_t candidate_end = word_end;
-		double cand_w = ui_text_advance_n(cr, src + cur_start, candidate_end - cur_start);
-		if (cand_w <= max_w || cur_end == cur_start) {
-			cur_end = candidate_end;
+		if (cur_end == cur_start ||
+			ui_text_advance_n(cr, src + cur_start, word_end - cur_start) <= max_w) {
+			cur_end = word_end;
 			continue;
 		}
 
@@ -152,28 +145,24 @@ int pin_text_card_render_png(const char *text, const char *out_path) {
 	cairo_set_font_size(mcr, FONT_SIZE);
 
 	struct line_buf lb = {0};
-	if (wrap_text(mcr, text, &lb) != 0) {
-		cairo_destroy(mcr);
-		cairo_surface_destroy(measure_surf);
+	int wrc = wrap_text(mcr, text, &lb);
+	cairo_destroy(mcr);
+	cairo_surface_destroy(measure_surf);
+	if (wrc != 0) {
 		lb_free(&lb);
 		return -1;
 	}
 
 	double max_w = MIN_CARD_W;
-	for (size_t i = 0; i < lb.n; i++) {
+	for (size_t i = 0; i < lb.n; i++)
 		if (lb.items[i].width > max_w) max_w = lb.items[i].width;
-	}
-	cairo_destroy(mcr);
-	cairo_surface_destroy(measure_surf);
 
 	int w = (int)(max_w + 2 * PAD + 0.5);
 	int h = (int)(lb.n * LINE_HEIGHT + 2 * PAD + 0.5);
-	if (w < (int)(MIN_CARD_W + 2 * PAD)) w = (int)(MIN_CARD_W + 2 * PAD);
 
-	cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
-	if (cairo_surface_status(surf) != CAIRO_STATUS_SUCCESS) {
+	cairo_surface_t *surf = grabit_cairo_image_new(CAIRO_FORMAT_ARGB32, w, h);
+	if (!surf) {
 		log_error("text_card: surface create failed");
-		cairo_surface_destroy(surf);
 		lb_free(&lb);
 		return -1;
 	}

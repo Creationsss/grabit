@@ -60,28 +60,20 @@ static void on_abort_signal(int sig) {
 	atomic_store(&grabit_rec_stop, 1);
 }
 
-void record_signals_install(struct prev_sigs *prev) {
+static void set_handler(int sig, void (*handler)(int), struct sigaction *prev) {
 	struct sigaction sa = {0};
-	sa.sa_handler = on_stop_signal;
+	sa.sa_handler = handler;
 	sigemptyset(&sa.sa_mask);
-	sigaction(SIGINT, &sa, &prev->sigint);
-	sigaction(SIGTERM, &sa, &prev->sigterm);
-	sigaction(SIGHUP, &sa, &prev->sighup);
+	sigaction(sig, &sa, prev);
+}
 
-	struct sigaction aa = {0};
-	aa.sa_handler = on_abort_signal;
-	sigemptyset(&aa.sa_mask);
-	sigaction(SIGQUIT, &aa, &prev->sigquit);
-
-	struct sigaction pa = {0};
-	pa.sa_handler = on_pause_signal;
-	sigemptyset(&pa.sa_mask);
-	sigaction(SIGUSR1, &pa, &prev->sigusr1);
-
-	struct sigaction ign = {0};
-	ign.sa_handler = SIG_IGN;
-	sigemptyset(&ign.sa_mask);
-	sigaction(SIGPIPE, &ign, &prev->sigpipe);
+void record_signals_install(struct prev_sigs *prev) {
+	set_handler(SIGINT, on_stop_signal, &prev->sigint);
+	set_handler(SIGTERM, on_stop_signal, &prev->sigterm);
+	set_handler(SIGHUP, on_stop_signal, &prev->sighup);
+	set_handler(SIGQUIT, on_abort_signal, &prev->sigquit);
+	set_handler(SIGUSR1, on_pause_signal, &prev->sigusr1);
+	set_handler(SIGPIPE, SIG_IGN, &prev->sigpipe);
 }
 
 void record_signals_restore(const struct prev_sigs *prev) {

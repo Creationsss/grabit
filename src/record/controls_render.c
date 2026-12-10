@@ -11,18 +11,9 @@
 #include "wl/wl.h"
 
 #include <math.h>
-#include <stdio.h>
 
 #include <cairo/cairo.h>
 #include <wayland-client.h>
-
-void ctl_btn_rect(int btn, int32_t *x, int32_t *y, int32_t *w, int32_t *h) {
-	int32_t x0 = CB_PAD + CB_DOT_W + 4 + CB_TIME_W + CB_SEC_GAP;
-	*x = x0 + btn * (CB_BTN + CB_GAP);
-	*y = (CB_H - CB_BTN) / 2;
-	*w = CB_BTN;
-	*h = CB_BTN;
-}
 
 #define PLAY_FILLET 0.2
 
@@ -72,8 +63,7 @@ static void draw_bar(cairo_t *cr, const struct rec_controls *c) {
 	cairo_show_text(cr, tbuf);
 
 	for (int btn = 0; btn < CB_BTN_COUNT; btn++) {
-		int32_t bx, by, bw, bh;
-		ctl_btn_rect(btn, &bx, &by, &bw, &bh);
+		struct rect br = ctl_btn_rect(btn);
 		bool enabled = (btn == CB_BTN_START)   ? c->paused
 					   : (btn == CB_BTN_PAUSE) ? !c->paused
 											   : true;
@@ -88,15 +78,15 @@ static void draw_bar(cairo_t *cr, const struct rec_controls *c) {
 		} else {
 			cairo_set_source_rgba(cr, GUI_C_DESTRUCTIVE_MUTED, aa);
 		}
-		grabit_cairo_rect_r(cr, bx + pad, by + pad, bw - pad * 2, bh - pad * 2,
+		grabit_cairo_rect_r(cr, br.x + pad, br.y + pad, br.w - pad * 2, br.h - pad * 2,
 							grabit_ui_radius(GUI_R_BTN));
 		cairo_fill(cr);
 
 		double ia = enabled ? 0.92 : 0.45;
 		cairo_set_source_rgba(cr, GUI_C_TEXT, ia);
-		double bcx = bx + bw / 2.0;
-		double bcy = by + bh / 2.0;
-		double s = bh * 0.6 * 0.36;
+		double bcx = br.x + br.w / 2.0;
+		double bcy = br.y + br.h / 2.0;
+		double s = br.h * 0.6 * 0.36;
 		if (btn == CB_BTN_START) {
 			glyph_play(cr, bcx, bcy, s);
 			cairo_fill(cr);

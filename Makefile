@@ -273,6 +273,7 @@ GRABIT_SRCS := \
 	src/record/controls.c \
 	src/record/screencast.c \
 	src/record/pw.c \
+	src/record/pw_stub.c \
 	src/record/sc_kde.c \
 	src/record/sc_gnome.c \
 	src/record/controls_input.c \

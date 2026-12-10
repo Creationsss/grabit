@@ -96,7 +96,10 @@ static inline int32_t ctl_bar_width(void) {
 		   CB_BTN_COUNT * CB_BTN + (CB_BTN_COUNT - 1) * CB_GAP + CB_PAD;
 }
 
-void ctl_btn_rect(int btn, int32_t *x, int32_t *y, int32_t *w, int32_t *h);
+static inline struct rect ctl_btn_rect(int btn) {
+	int32_t x0 = CB_PAD + CB_DOT_W + 4 + CB_TIME_W + CB_SEC_GAP;
+	return (struct rect){x0 + btn * (CB_BTN + CB_GAP), (CB_H - CB_BTN) / 2, CB_BTN, CB_BTN};
+}
 
 void ctl_output_redraw(struct ctl_output *o);
 void ctl_redraw_all(struct rec_controls *c);

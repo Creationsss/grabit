@@ -6,6 +6,7 @@
 
 #include "sound/sound.h"
 
+#include "app/app.h"
 #include "args.h"
 #include "capture/capture.h"
 #include "config/config.h"
@@ -15,6 +16,7 @@
 #include "paths.h"
 #include "record/compose.h"
 #include "record/controls.h"
+#include "record/ffmpeg.h"
 #include "record/loop.h"
 #include "record/overlay.h"
 #include "record/pid.h"
@@ -39,45 +41,9 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
-static const char *format_encoder(const char *format) {
-	if (strcmp(format, "webm") == 0) return "libvpx-vp9";
-	if (strcmp(format, "gif") == 0) return NULL;
-	return "libx264";
-}
-
-static bool ffmpeg_has_encoder(const char *bin, const char *enc) {
-	char *const argv[] = {(char *)bin, (char *)"-hide_banner", (char *)"-loglevel",
-						  (char *)"error", (char *)"-encoders", NULL};
-	struct grabit_buf out = {0};
-	bool capped = false;
-	int status = 0;
-	if (grabit_spawn_capture(argv, true, 1 << 20, &out, &capped, &status) != 0) {
-		grabit_buf_free(&out);
-		return true;
-	}
-	bool found = out.data && strstr(out.data, enc) != NULL;
-	grabit_buf_free(&out);
-	return found;
-}
-
-static bool explain_missing_encoder(const char *bin, const char *format) {
-	const char *enc = format_encoder(format);
-	if (!enc || ffmpeg_has_encoder(bin, enc)) return false;
-
-	log_error("recording: `%s` has no %s encoder, which %s output needs",
-			  bin, enc, format);
-	static const char *const ALT[] = {"webm", "mp4", "gif"};
-	for (size_t i = 0; i < sizeof ALT / sizeof ALT[0]; i++) {
-		if (strcmp(ALT[i], format) == 0) continue;
-		const char *aenc = format_encoder(ALT[i]);
-		if (aenc && !ffmpeg_has_encoder(bin, aenc)) continue;
-		log_error("  this ffmpeg can do %s: `grabit set recording.format %s`",
-				  ALT[i], ALT[i]);
-		break;
-	}
-	return true;
+static int scale_radius(int radius, int32_t to_w, int32_t from_w) {
+	return from_w > 0 ? (int)lround((double)radius * to_w / from_w) : radius;
 }
 
 int record_toggle(struct config *cfg, const struct args *a) {
@@ -104,14 +70,7 @@ int record_toggle(struct config *cfg, const struct args *a) {
 	}
 
 	struct grabit_wl_state s;
-	if (grabit_wl_init(&s) != 0) {
-		notify_send(&(struct notify_opts){
-			.summary = "Cannot reach the compositor",
-			.body = "grabit needs a running wayland session",
-			.force = true,
-		});
-		return GRABIT_EXIT_UNSUPPORTED;
-	}
+	if (!gapp_wl_connect(&s)) return GRABIT_EXIT_UNSUPPORTED;
 
 	bool have_stills = capture_backend_available(&s);
 	bool can_stream = have_stills && capture_is_streaming_capable(&s);
@@ -153,7 +112,7 @@ int record_toggle(struct config *cfg, const struct args *a) {
 	grabit_sleep_secs(a->delay_secs);
 
 	int fps = config_get_int_clamp(cfg, "recording.fps", 30, 1, 120);
-	bool cursor = rec_cfg_cursor(cfg);
+	bool cursor = config_get_bool(cfg, "recording.cursor", true);
 	struct rec_layout layout = {0};
 	struct screencast *scast = NULL;
 	struct pw_capture *cap = NULL;
@@ -174,18 +133,14 @@ int record_toggle(struct config *cfg, const struct args *a) {
 			goto err_source;
 		}
 		pw_capture_size(cap, &frame_w, &frame_h, &frame_stride);
-		pw_capture_set_corner_radius(
-			cap, r.w > 0 ? (int)lround((double)corner_radius * frame_w / r.w)
-						 : corner_radius);
+		pw_capture_set_corner_radius(cap, scale_radius(corner_radius, frame_w, r.w));
 	} else {
 		if (rec_layout_build(&s, r, &layout) != 0) {
 			log_error("region does not overlap any output");
 			rec_fail_notify("selected region did not intersect any output");
 			goto err_wl;
 		}
-		layout.corner_radius =
-			r.w > 0 ? (int32_t)lround((double)corner_radius * layout.dst_w / r.w)
-					: corner_radius;
+		layout.corner_radius = scale_radius(corner_radius, layout.dst_w, r.w);
 		frame_w = layout.dst_w;
 		frame_h = layout.dst_h;
 		frame_stride = layout.dst_stride;
@@ -223,7 +178,7 @@ int record_toggle(struct config *cfg, const struct args *a) {
 		.ffmpeg_bin = ffmpeg_bin,
 		.format = format,
 		.preset = rec_cfg_preset(cfg),
-		.tune = rec_cfg_tune(cfg),
+		.tune = config_get(cfg, "recording.tune"),
 		.pix_fmt = rec_cfg_pix_fmt(cfg),
 		.w = frame_w,
 		.h = frame_h,
@@ -239,10 +194,10 @@ int record_toggle(struct config *cfg, const struct args *a) {
 	struct buf_pool pool = {0};
 	size_t buf_size = (size_t)frame_stride * (size_t)frame_h;
 	struct tray_state *tray =
-		(a->no_tray || !rec_cfg_tray(cfg)) ? NULL : tray_start();
+		(a->no_tray || !config_get_bool(cfg, "recording.tray", true)) ? NULL : tray_start();
 	if (tray) loop_set_tray_pid(tray_get_pid(tray));
 	if (seg_begin(&sc) != 0) {
-		if (explain_missing_encoder(ffmpeg_bin, format))
+		if (ffmpeg_explain_missing_encoder(ffmpeg_bin, format))
 			rec_fail_notify("ffmpeg lacks the encoder for this recording format");
 		else
 			rec_fail_notify("ffmpeg failed to start; install ffmpeg or set recording.ffmpeg");
@@ -263,8 +218,8 @@ int record_toggle(struct config *cfg, const struct args *a) {
 	log_info("recording %dx%d @ %d fps -> %s", frame_w, frame_h, fps, output_path);
 	grabit_sound_play(cfg);
 
-	bool show_dims = rec_cfg_show_dimensions(cfg);
-	struct overlay_state *overlay = overlay_start(&s, r, show_dims);
+	struct overlay_state *overlay =
+		overlay_start(&s, r, config_get_bool(cfg, "recording.show_dimensions", true));
 	struct rec_controls *controls =
 		controls_start(&s, r, &grabit_rec_stop, &grabit_rec_pause, &grabit_rec_abort);
 
@@ -334,7 +289,7 @@ int record_toggle(struct config *cfg, const struct args *a) {
 			record_publish(cfg, &po);
 		} else {
 			log_error("recording failed; output may be incomplete: %s", output_path);
-			if (explain_missing_encoder(ffmpeg_bin, format)) {
+			if (ffmpeg_explain_missing_encoder(ffmpeg_bin, format)) {
 				rec_fail_notify("ffmpeg lacks the encoder for this recording format");
 			} else {
 				char why[512];

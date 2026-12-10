@@ -19,7 +19,6 @@ enum sc_kind {
 };
 
 struct screencast {
-	enum sc_kind kind;
 	struct sc_kde *kde;
 	struct sc_gnome *gnome;
 };
@@ -57,9 +56,7 @@ struct screencast *screencast_start(struct grabit_wl_state *s, struct rect r,
 									bool cursor, uint32_t *out_node_id) {
 	struct screencast *sc = calloc(1, sizeof *sc);
 	if (!sc) return NULL;
-	sc->kind = sc_resolve(s);
-
-	switch (sc->kind) {
+	switch (sc_resolve(s)) {
 	case SC_KDE:
 		sc->kde = sc_kde_start(s, r, cursor, out_node_id);
 		if (sc->kde) return sc;
@@ -78,16 +75,8 @@ struct screencast *screencast_start(struct grabit_wl_state *s, struct rect r,
 
 void screencast_stop(struct screencast *sc) {
 	if (!sc) return;
-	switch (sc->kind) {
-	case SC_KDE:
-		sc_kde_stop(sc->kde);
-		break;
-	case SC_GNOME:
-		sc_gnome_stop(sc->gnome);
-		break;
-	default:
-		break;
-	}
+	sc_kde_stop(sc->kde);
+	sc_gnome_stop(sc->gnome);
 	free(sc);
 }
 

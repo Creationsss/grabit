@@ -14,11 +14,8 @@
 #include "cursor-shape-v1-client-protocol.h"
 
 static int btn_at(int32_t x, int32_t y) {
-	for (int b = 0; b < CB_BTN_COUNT; b++) {
-		int32_t bx, by, bw, bh;
-		ctl_btn_rect(b, &bx, &by, &bw, &bh);
-		if (rect_contains((struct rect){bx, by, bw, bh}, x, y)) return b;
-	}
+	for (int b = 0; b < CB_BTN_COUNT; b++)
+		if (rect_contains(ctl_btn_rect(b), x, y)) return b;
 	return -1;
 }
 
@@ -44,12 +41,8 @@ static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial,
 						  struct wl_surface *surface, wl_fixed_t sx, wl_fixed_t sy) {
 	struct rec_controls *c = data;
 	if (!enter_output(c, surface, sx, sy)) return;
-	if (c->cursor_shape)
-		wp_cursor_shape_device_v1_set_shape(c->cursor_shape, serial,
-											WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-	else
-		grabit_cursor_apply(p, serial, c->cursor_surface, c->cursor_hand,
-							c->ptr_on->scale);
+	grabit_cursor_show(c->cursor_shape, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER, p, serial,
+					   c->cursor_surface, c->cursor_hand, c->ptr_on->scale);
 }
 
 static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,

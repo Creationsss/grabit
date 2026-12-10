@@ -35,12 +35,6 @@ bool sc_gnome_available(void) {
 	return grabit_dbus_name_owned(MU_DEST);
 }
 
-static void append_empty_dict(DBusMessageIter *iter) {
-	DBusMessageIter sub;
-	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{sv}", &sub);
-	dbus_message_iter_close_container(iter, &sub);
-}
-
 static void append_uint_option(DBusMessageIter *dict, const char *key,
 							   dbus_uint32_t value) {
 	DBusMessageIter entry, var;
@@ -94,7 +88,9 @@ static char *reply_object_path(DBusMessage *reply) {
 
 static void args_empty_dict(DBusMessageIter *iter, void *user) {
 	(void)user;
-	append_empty_dict(iter);
+	DBusMessageIter sub;
+	dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY, "{sv}", &sub);
+	dbus_message_iter_close_container(iter, &sub);
 }
 
 struct area_args {
@@ -161,32 +157,21 @@ struct sc_gnome *sc_gnome_start(struct rect r, bool cursor, uint32_t *out_node_i
 		return NULL;
 	}
 
+	char *stream_path = NULL;
 	DBusMessage *reply = call(g->bus, MU_PATH, MU_IFACE, "CreateSession",
 							  args_empty_dict, NULL);
-	if (!reply) {
-		sc_gnome_stop(g);
-		return NULL;
-	}
+	if (!reply) goto fail;
 	g->session_path = reply_object_path(reply);
 	dbus_message_unref(reply);
-	if (!g->session_path) {
-		sc_gnome_stop(g);
-		return NULL;
-	}
+	if (!g->session_path) goto fail;
 
 	struct area_args aa = {.r = r, .cursor = cursor};
 	reply = call(g->bus, g->session_path, MU_SESSION_IFACE, "RecordArea",
 				 args_record_area, &aa);
-	if (!reply) {
-		sc_gnome_stop(g);
-		return NULL;
-	}
-	char *stream_path = reply_object_path(reply);
+	if (!reply) goto fail;
+	stream_path = reply_object_path(reply);
 	dbus_message_unref(reply);
-	if (!stream_path) {
-		sc_gnome_stop(g);
-		return NULL;
-	}
+	if (!stream_path) goto fail;
 
 	DBusError err;
 	dbus_error_init(&err);
@@ -199,30 +184,25 @@ struct sc_gnome *sc_gnome_start(struct rect r, bool cursor, uint32_t *out_node_i
 	if (dbus_error_is_set(&err)) {
 		log_error("gnome-screencast: add_match failed: %s", err.message);
 		dbus_error_free(&err);
-		free(stream_path);
-		sc_gnome_stop(g);
-		return NULL;
+		goto fail;
 	}
 	dbus_error_free(&err);
 
 	reply = call(g->bus, g->session_path, MU_SESSION_IFACE, "Start", NULL, NULL);
-	if (!reply) {
-		free(stream_path);
-		sc_gnome_stop(g);
-		return NULL;
-	}
+	if (!reply) goto fail;
 	dbus_message_unref(reply);
 
-	int rc = wait_for_node(g->bus, stream_path, out_node_id);
+	if (wait_for_node(g->bus, stream_path, out_node_id) != 0) goto fail;
 	free(stream_path);
-	if (rc != 0) {
-		sc_gnome_stop(g);
-		return NULL;
-	}
 
 	log_debug("gnome-screencast: streaming %dx%d at %d,%d on pipewire node %u",
 			  r.w, r.h, r.x, r.y, *out_node_id);
 	return g;
+
+fail:
+	free(stream_path);
+	sc_gnome_stop(g);
+	return NULL;
 }
 
 void sc_gnome_stop(struct sc_gnome *g) {
@@ -233,8 +213,6 @@ void sc_gnome_stop(struct sc_gnome *g) {
 		if (reply) dbus_message_unref(reply);
 	}
 	free(g->session_path);
-	if (g->bus) {
-		grabit_dbus_session_close(g->bus);
-	}
+	grabit_dbus_session_close(g->bus);
 	free(g);
 }

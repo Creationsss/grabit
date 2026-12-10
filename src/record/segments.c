@@ -135,34 +135,14 @@ static int concat_segments(struct seg_ctx *sc, const char *output_path) {
 	}
 
 	bool gif = strcmp(sc->format, "gif") == 0;
-	char *argv[16];
-	size_t i = 0;
-	argv[i++] = (char *)sc->ffmpeg_bin;
-	argv[i++] = (char *)"-nostdin";
-	argv[i++] = (char *)"-loglevel";
-	argv[i++] = (char *)"error";
-	argv[i++] = (char *)"-y";
-	argv[i++] = (char *)"-f";
-	argv[i++] = (char *)"concat";
-	argv[i++] = (char *)"-safe";
-	argv[i++] = (char *)"0";
-	argv[i++] = (char *)"-i";
-	argv[i++] = list_path;
-	if (gif) {
-		argv[i++] = (char *)"-vf";
-		argv[i++] = (char *)GIF_PALETTE_VF;
-	} else {
-		argv[i++] = (char *)"-c";
-		argv[i++] = (char *)"copy";
-	}
-	argv[i++] = (char *)output_path;
-	argv[i] = NULL;
+	const char *argv[] = {sc->ffmpeg_bin, "-nostdin", "-loglevel", "error", "-y", "-f", "concat",
+						  "-safe", "0", "-i", list_path, gif ? "-vf" : "-c",
+						  gif ? GIF_PALETTE_VF : "copy", output_path, NULL};
 
-	int rc = ffmpeg_run(sc->ffmpeg_bin, argv, sc->stop, "concat");
+	int rc = ffmpeg_run(sc->ffmpeg_bin, (char *const *)argv, sc->stop, "concat");
 	unlink(list_path);
 	free(list_path);
-	if (rc != 0) return -1;
-	return 0;
+	return rc;
 }
 
 int seg_assemble(struct seg_ctx *sc, const char *output_path) {

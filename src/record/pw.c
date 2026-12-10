@@ -59,6 +59,11 @@ static bool format_is_supported(uint32_t fmt, enum pixels_conv *out) {
 	}
 }
 
+static void mark_failed(struct pw_capture *c) {
+	atomic_store(&c->failed, 1);
+	pw_thread_loop_signal(c->loop, false);
+}
+
 static void on_param_changed(void *data, uint32_t id, const struct spa_pod *param) {
 	struct pw_capture *c = data;
 	if (!param || id != SPA_PARAM_Format) return;
@@ -73,8 +78,7 @@ static void on_param_changed(void *data, uint32_t id, const struct spa_pod *para
 	enum pixels_conv conv = PIX_COPY;
 	if (!format_is_supported(info.format, &conv)) {
 		log_error("pipewire: unsupported pixel format %u", info.format);
-		atomic_store(&c->failed, 1);
-		pw_thread_loop_signal(c->loop, false);
+		mark_failed(c);
 		return;
 	}
 
@@ -83,8 +87,7 @@ static void on_param_changed(void *data, uint32_t id, const struct spa_pod *para
 		log_error("pipewire: stream renegotiated to %ux%u, but the recording "
 				  "was started at %dx%d",
 				  info.size.width, info.size.height, c->width, c->height);
-		atomic_store(&c->failed, 1);
-		pw_thread_loop_signal(c->loop, false);
+		mark_failed(c);
 		return;
 	}
 
@@ -116,14 +119,10 @@ static void on_state_changed(void *data, enum pw_stream_state old,
 	struct pw_capture *c = data;
 	log_debug("pipewire: stream %s -> %s", pw_stream_state_as_string(old),
 			  pw_stream_state_as_string(state));
-	if (state == PW_STREAM_STATE_ERROR) {
+	if (state == PW_STREAM_STATE_ERROR)
 		log_error("pipewire: stream error: %s", error ? error : "unknown");
-		atomic_store(&c->failed, 1);
-		pw_thread_loop_signal(c->loop, false);
-	} else if (state == PW_STREAM_STATE_UNCONNECTED) {
-		atomic_store(&c->failed, 1);
-		pw_thread_loop_signal(c->loop, false);
-	}
+	if (state == PW_STREAM_STATE_ERROR || state == PW_STREAM_STATE_UNCONNECTED)
+		mark_failed(c);
 }
 
 static void on_process(void *data) {
@@ -310,49 +309,6 @@ void pw_capture_close(struct pw_capture *c) {
 	if (c->context) pw_context_destroy(c->context);
 	if (c->loop) pw_thread_loop_destroy(c->loop);
 	free(c);
-}
-
-#else
-
-bool pw_available(void) {
-	return false;
-}
-
-struct pw_capture *pw_capture_open(uint32_t node_id, int fps) {
-	(void)node_id;
-	(void)fps;
-	return NULL;
-}
-
-void pw_capture_size(const struct pw_capture *c, int32_t *w, int32_t *h,
-					 int32_t *stride) {
-	(void)c;
-	*w = *h = *stride = 0;
-}
-
-void pw_capture_bind(struct pw_capture *c, struct buf_pool *pool, struct ring *ring) {
-	(void)c;
-	(void)pool;
-	(void)ring;
-}
-
-void pw_capture_set_corner_radius(struct pw_capture *c, int radius) {
-	(void)c;
-	(void)radius;
-}
-
-void pw_capture_set_paused(struct pw_capture *c, bool paused) {
-	(void)c;
-	(void)paused;
-}
-
-bool pw_capture_failed(const struct pw_capture *c) {
-	(void)c;
-	return true;
-}
-
-void pw_capture_close(struct pw_capture *c) {
-	(void)c;
 }
 
 #endif

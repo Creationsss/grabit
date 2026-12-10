@@ -17,6 +17,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#define COLOR_ARGS "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", \
+				   "bt709", "-color_trc", "iec61966-2-1"
+
 static bool ffmpeg_has_fps_mode(const char *bin) {
 	static char probed_bin[512];
 	static bool supported;
@@ -70,26 +73,17 @@ int spawn_ffmpeg(const char *ffmpeg_bin, const char *format, const char *preset,
 
 		const char *out_pix_fmt = (pix_fmt && pix_fmt[0]) ? pix_fmt : "yuv420p";
 
-		char *argv[48];
+		const char *argv[48];
 		size_t i = 0;
-		argv[i++] = (char *)ffmpeg_bin;
-		argv[i++] = (char *)"-loglevel";
-		argv[i++] = (char *)"error";
-		argv[i++] = (char *)"-y";
-		argv[i++] = (char *)"-f";
-		argv[i++] = (char *)"rawvideo";
-		argv[i++] = (char *)"-pix_fmt";
-		argv[i++] = (char *)"bgr0";
-		argv[i++] = (char *)"-s";
-		argv[i++] = size;
-		argv[i++] = (char *)"-framerate";
-		argv[i++] = rate;
-		argv[i++] = (char *)"-use_wallclock_as_timestamps";
-		argv[i++] = (char *)"1";
-		argv[i++] = (char *)"-i";
-		argv[i++] = (char *)"-";
-		argv[i++] = (char *)sync_flag;
-		argv[i++] = (char *)"vfr";
+#define PUSH(...)                                                  \
+	do {                                                           \
+		const char *xs_[] = {__VA_ARGS__};                         \
+		for (size_t k_ = 0; k_ < sizeof xs_ / sizeof xs_[0]; k_++) \
+			argv[i++] = xs_[k_];                                   \
+	} while (0)
+		PUSH(ffmpeg_bin, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0",
+			 "-s", size, "-framerate", rate, "-use_wallclock_as_timestamps", "1",
+			 "-i", "-", sync_flag, "vfr");
 		bool gif = strcmp(format, "gif") == 0;
 		bool webm = strcmp(format, "webm") == 0;
 		char vf[256];
@@ -100,56 +94,21 @@ int spawn_ffmpeg(const char *ffmpeg_bin, const char *format, const char *preset,
 				 "flags=accurate_rnd+full_chroma_int+full_chroma_inp,"
 				 "format=%s",
 				 out_pix_fmt);
-		argv[i++] = (char *)"-vf";
-		argv[i++] = (char *)(gif ? GIF_PALETTE_VF : vf);
-		if (webm) {
-			argv[i++] = (char *)"-c:v";
-			argv[i++] = (char *)"libvpx-vp9";
-			argv[i++] = (char *)"-deadline";
-			argv[i++] = (char *)"realtime";
-			argv[i++] = (char *)"-cpu-used";
-			argv[i++] = (char *)"6";
-			argv[i++] = (char *)"-row-mt";
-			argv[i++] = (char *)"1";
-			argv[i++] = (char *)"-pix_fmt";
-			argv[i++] = (char *)out_pix_fmt;
-			argv[i++] = (char *)"-color_range";
-			argv[i++] = (char *)"tv";
-			argv[i++] = (char *)"-colorspace";
-			argv[i++] = (char *)"bt709";
-			argv[i++] = (char *)"-color_primaries";
-			argv[i++] = (char *)"bt709";
-			argv[i++] = (char *)"-color_trc";
-			argv[i++] = (char *)"iec61966-2-1";
-			argv[i++] = (char *)"-crf";
-			argv[i++] = crf_s;
-			argv[i++] = (char *)"-b:v";
-			argv[i++] = (char *)"0";
-		} else if (!gif) {
-			argv[i++] = (char *)"-c:v";
-			argv[i++] = (char *)"libx264";
-			argv[i++] = (char *)"-preset";
-			argv[i++] = (char *)preset;
-			if (tune && tune[0]) {
-				argv[i++] = (char *)"-tune";
-				argv[i++] = (char *)tune;
-			}
-			argv[i++] = (char *)"-pix_fmt";
-			argv[i++] = (char *)out_pix_fmt;
-			argv[i++] = (char *)"-color_range";
-			argv[i++] = (char *)"tv";
-			argv[i++] = (char *)"-colorspace";
-			argv[i++] = (char *)"bt709";
-			argv[i++] = (char *)"-color_primaries";
-			argv[i++] = (char *)"bt709";
-			argv[i++] = (char *)"-color_trc";
-			argv[i++] = (char *)"iec61966-2-1";
-			argv[i++] = (char *)"-crf";
-			argv[i++] = crf_s;
+		PUSH("-vf", gif ? GIF_PALETTE_VF : vf);
+		if (!gif) {
+			if (webm)
+				PUSH("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "6",
+					 "-row-mt", "1");
+			else
+				PUSH("-c:v", "libx264", "-preset", preset);
+			if (!webm && tune && tune[0]) PUSH("-tune", tune);
+			PUSH("-pix_fmt", out_pix_fmt, COLOR_ARGS, "-crf", crf_s);
+			if (webm) PUSH("-b:v", "0");
 		}
-		argv[i++] = (char *)output_path;
+#undef PUSH
+		argv[i++] = output_path;
 		argv[i] = NULL;
-		execvp(ffmpeg_bin, argv);
+		execvp(ffmpeg_bin, (char *const *)argv);
 		_exit(127);
 	}
 
@@ -229,39 +188,11 @@ int compress_to_target_size(const char *ffmpeg_bin, const char *path,
 
 	char bps_s[32];
 	snprintf(bps_s, sizeof bps_s, "%lld", target_bps);
-	char *argv[] = {
-		(char *)ffmpeg_bin,
-		(char *)"-nostdin",
-		(char *)"-loglevel",
-		(char *)"error",
-		(char *)"-y",
-		(char *)"-i",
-		(char *)path,
-		(char *)"-c:v",
-		(char *)"libx264",
-		(char *)"-b:v",
-		bps_s,
-		(char *)"-maxrate",
-		bps_s,
-		(char *)"-bufsize",
-		bps_s,
-		(char *)"-preset",
-		(char *)"medium",
-		(char *)"-pix_fmt",
-		(char *)"yuv420p",
-		(char *)"-color_range",
-		(char *)"tv",
-		(char *)"-colorspace",
-		(char *)"bt709",
-		(char *)"-color_primaries",
-		(char *)"bt709",
-		(char *)"-color_trc",
-		(char *)"iec61966-2-1",
-		(char *)"-an",
-		tmp_path,
-		NULL,
-	};
-	if (ffmpeg_run(ffmpeg_bin, argv, stop, "compress") != 0) {
+	const char *argv[] = {ffmpeg_bin, "-nostdin", "-loglevel", "error", "-y", "-i", path,
+						  "-c:v", "libx264", "-b:v", bps_s, "-maxrate", bps_s, "-bufsize", bps_s,
+						  "-preset", "medium", "-pix_fmt", "yuv420p", COLOR_ARGS, "-an",
+						  tmp_path, NULL};
+	if (ffmpeg_run(ffmpeg_bin, (char *const *)argv, stop, "compress") != 0) {
 		unlink(tmp_path);
 		free(tmp_path);
 		return -1;
@@ -276,4 +207,43 @@ int compress_to_target_size(const char *ffmpeg_bin, const char *path,
 	(void)chmod(path, orig_mode);
 	free(tmp_path);
 	return 0;
+}
+
+static const char *format_encoder(const char *format) {
+	if (strcmp(format, "webm") == 0) return "libvpx-vp9";
+	if (strcmp(format, "gif") == 0) return NULL;
+	return "libx264";
+}
+
+static bool ffmpeg_has_encoder(const char *bin, const char *enc) {
+	char *const argv[] = {(char *)bin, (char *)"-hide_banner", (char *)"-loglevel",
+						  (char *)"error", (char *)"-encoders", NULL};
+	struct grabit_buf out = {0};
+	bool capped = false;
+	int status = 0;
+	if (grabit_spawn_capture(argv, true, 1 << 20, &out, &capped, &status) != 0) {
+		grabit_buf_free(&out);
+		return true;
+	}
+	bool found = out.data && strstr(out.data, enc) != NULL;
+	grabit_buf_free(&out);
+	return found;
+}
+
+bool ffmpeg_explain_missing_encoder(const char *bin, const char *format) {
+	const char *enc = format_encoder(format);
+	if (!enc || ffmpeg_has_encoder(bin, enc)) return false;
+
+	log_error("recording: `%s` has no %s encoder, which %s output needs",
+			  bin, enc, format);
+	static const char *const ALT[] = {"webm", "mp4", "gif"};
+	for (size_t i = 0; i < sizeof ALT / sizeof ALT[0]; i++) {
+		if (strcmp(ALT[i], format) == 0) continue;
+		const char *aenc = format_encoder(ALT[i]);
+		if (aenc && !ffmpeg_has_encoder(bin, aenc)) continue;
+		log_error("  this ffmpeg can do %s: `grabit set recording.format %s`",
+				  ALT[i], ALT[i]);
+		break;
+	}
+	return true;
 }

@@ -134,14 +134,9 @@ static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *ls
 	wl_surface_commit(o->surface);
 }
 
-static void layer_surface_closed(void *data, struct zwlr_layer_surface_v1 *ls) {
-	(void)data;
-	(void)ls;
-}
-
 static const struct zwlr_layer_surface_v1_listener layer_listener_g = {
 	.configure = layer_surface_configure,
-	.closed = layer_surface_closed,
+	.closed = grabit_wl_layer_closed_noop,
 };
 
 struct overlay_state *overlay_start(struct grabit_wl_state *s, struct rect r,

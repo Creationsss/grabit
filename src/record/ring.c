@@ -12,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 
 size_t pool_slots_for(size_t buf_size) {
 	if (buf_size == 0) return POOL_CAP;
@@ -165,22 +164,15 @@ void *encoder_thread(void *arg) {
 		}
 		if (!e->write_failed && e->write_fd >= 0 && f.data) {
 			size_t row_bytes = (size_t)f.width * 4;
-			if ((size_t)f.stride == row_bytes) {
-				if (grabit_write_all(e->write_fd, f.data, row_bytes * (size_t)f.height) < 0) {
+			bool packed = (size_t)f.stride == row_bytes;
+			size_t chunk = packed ? row_bytes * (size_t)f.height : row_bytes;
+			const uint8_t *base = f.data;
+			for (int row = 0; row < (packed ? 1 : f.height); row++) {
+				if (grabit_write_all(e->write_fd, base + (size_t)row * (size_t)f.stride, chunk) < 0) {
 					log_error("recording: write to ffmpeg: %s", strerror(errno));
 					e->write_failed = true;
 					if (e->stop) *e->stop = 1;
-				}
-			} else {
-				const uint8_t *base = f.data;
-				for (int row = 0; row < f.height && !e->write_failed; row++) {
-					if (grabit_write_all(e->write_fd, base + (size_t)row * (size_t)f.stride,
-										 row_bytes) < 0) {
-						log_error("recording: write to ffmpeg: %s", strerror(errno));
-						e->write_failed = true;
-						if (e->stop) *e->stop = 1;
-						break;
-					}
+					break;
 				}
 			}
 		}

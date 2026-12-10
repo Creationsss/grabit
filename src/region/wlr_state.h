@@ -18,6 +18,8 @@
 #include "region/keybinds.h"
 #include "region/region.h"
 #include "region/textsel.h"
+#include "region/undo_item.h"
+#include "region/wlr_output.h"
 #include "util/util.h"
 #include "wm/wm.h"
 
@@ -39,100 +41,6 @@ struct zwlr_layer_surface_v1;
 
 struct ro_state;
 struct ro_window;
-
-struct ro_output {
-	struct ro_state *st;
-	struct grabit_output *go;
-	size_t idx;
-
-	struct wl_surface *surface;
-	struct zwlr_layer_surface_v1 *layer_surface;
-
-	int32_t width;
-	int32_t height;
-	int32_t pixel_width;
-	int32_t pixel_height;
-	int32_t scale;
-	bool configured;
-
-	struct grabit_shm_pool pool;
-
-	struct rect area;
-	double vx;
-	double vy;
-	double vs;
-
-	cairo_surface_t *cairo_frozen;
-	cairo_pattern_t *cairo_frozen_pat;
-
-	cairo_surface_t *view_cache;
-	cairo_surface_t *view_annos;
-	double va_vx;
-	double va_vy;
-	double va_vs;
-	double vc_vx;
-	double vc_vy;
-	double vc_vs;
-	uint64_t vc_anno_ver;
-	uint64_t anno_ver;
-
-	cairo_surface_t *anno_cache;
-	size_t anno_cache_gen;
-	struct rect anno_cache_sel;
-	int32_t anno_cache_skip;
-	uint64_t anno_cache_spot;
-
-	bool dirty;
-	struct wl_callback *frame_cb;
-};
-
-enum undo_kind {
-	UNDO_ANNO_ADD,
-	UNDO_ANNO_READD,
-	UNDO_ANNO_DELETE,
-	UNDO_ANNO_REDELETE,
-	UNDO_REGION,
-	UNDO_ANNO_MOVE,
-	UNDO_ANNO_GEOM,
-	UNDO_ANNO_SIZE,
-	UNDO_ANNO_COLOR,
-};
-
-struct undo_item {
-	enum undo_kind kind;
-	uint32_t group;
-	union {
-		struct {
-			bool has;
-			struct rect r;
-		} region;
-		struct {
-			size_t idx;
-			int32_t dx;
-			int32_t dy;
-		} move;
-		struct {
-			size_t idx;
-			int32_t g[4];
-		} geom;
-		struct {
-			size_t idx;
-			int32_t width;
-			int32_t font_size;
-		} size;
-		struct {
-			size_t idx;
-			uint32_t color;
-		} color;
-		struct {
-			struct annotation a;
-		} readd;
-		struct {
-			size_t idx;
-			struct annotation a;
-		} del;
-	} u;
-};
 
 #define PEN_POINTS_MAX (1u << 18)
 
@@ -343,6 +251,13 @@ static inline bool region_anno_dragging(const struct ro_state *st) {
 
 static inline struct rect region_sel_rect(const struct ro_state *st) {
 	return (struct rect){st->sel_x, st->sel_y, st->sel_w, st->sel_h};
+}
+
+static inline void region_set_sel(struct ro_state *st, struct rect r) {
+	st->sel_x = r.x;
+	st->sel_y = r.y;
+	st->sel_w = r.w;
+	st->sel_h = r.h;
 }
 
 #endif

@@ -36,9 +36,8 @@ static bool button_active(const struct ro_state *st, enum tb_action act) {
 }
 
 static void paint_button_bg(cairo_t *cr, const struct ro_state *st,
-							enum tb_action act, int32_t S,
+							enum tb_action act, bool active, int32_t S,
 							double bxi, double byi, double bwi, double bhi) {
-	bool active = button_active(st, act);
 	double pad = 3.0 * S;
 	static const double RAISED[] = {GUI_C_RAISED}, ACTIVE[] = {GUI_C_ACCENT_ACTIVE},
 						SAVE[] = {GUI_C_SUCCESS}, CANCEL[] = {GUI_C_DESTRUCTIVE_MUTED};
@@ -75,8 +74,7 @@ static void paint_slider(cairo_t *cr, struct ro_state *st, int32_t S,
 
 	int32_t lo, hi;
 	int32_t val = region_active_slider(st, &lo, &hi);
-	if (val < lo) val = lo;
-	if (val > hi) val = hi;
+	val = i32max(lo, i32min(val, hi));
 	double frac = (double)(val - lo) / (double)(hi - lo);
 	double kx = tk_x0 + frac * (tk_x1 - tk_x0);
 	double kr = (3.0 + frac * 6.0) * S;
@@ -91,61 +89,37 @@ static void paint_slider(cairo_t *cr, struct ro_state *st, int32_t S,
 
 static void paint_tool_icon(cairo_t *cr, const struct ro_state *st, enum tb_action act,
 							double cxi, double cyi, double s_icon) {
-	switch (act) {
-	case TB_POPOUT:
-		if (st->win)
-			toolbar_icon_fit(cr, cxi, cyi, s_icon);
-		else
-			toolbar_icon_popout(cr, cxi, cyi, s_icon);
-		break;
-	case TB_REGION:
-		toolbar_icon_region(cr, cxi, cyi, s_icon);
-		break;
-	case TB_EDIT:
-		toolbar_icon_select(cr, cxi, cyi, s_icon);
-		break;
-	case TB_TOOL_TEXT:
-		toolbar_icon_text(cr, cxi, cyi, s_icon);
-		break;
-	case TB_TOOL_COUNTER:
-		toolbar_icon_counter(cr, cxi, cyi, s_icon);
-		break;
-	case TB_TOOL_CALLOUT:
-		toolbar_icon_callout(cr, cxi, cyi, s_icon);
-		break;
-	case TB_TOOL_ERASER:
-		toolbar_icon_eraser(cr, cxi, cyi, s_icon);
-		break;
-	case TB_TEXT_SELECT:
-		toolbar_icon_text_select(cr, cxi, cyi, s_icon);
-		break;
-	case TB_REDO:
-		toolbar_icon_redo(cr, cxi, cyi, s_icon);
-		break;
-	case TB_UNDO:
-		toolbar_icon_undo(cr, cxi, cyi, s_icon);
-		break;
-	case TB_SAVE:
-		toolbar_icon_save(cr, cxi, cyi, s_icon);
-		break;
-	case TB_CANCEL:
-		toolbar_icon_cancel(cr, cxi, cyi, s_icon);
-		break;
-	default:
-		break;
-	}
+	static toolbar_icon_fn *const ICONS[TB_BTN_COUNT] = {
+		[TB_REGION] = toolbar_icon_region,
+		[TB_EDIT] = toolbar_icon_select,
+		[TB_TEXT_SELECT] = toolbar_icon_text_select,
+		[TB_REDO] = toolbar_icon_redo,
+		[TB_UNDO] = toolbar_icon_undo,
+		[TB_SAVE] = toolbar_icon_save,
+		[TB_CANCEL] = toolbar_icon_cancel,
+	};
+	const struct tool_group *g = toolbar_tool_group(act);
+	int32_t stool = toolbar_standalone_tool(act);
+	if (g)
+		toolbar_icon_for_tool(cr, st->group_tool[toolbar_group_index(g)], cxi, cyi, s_icon);
+	else if (stool >= 0)
+		toolbar_icon_for_tool(cr, (enum tool_kind)stool, cxi, cyi, s_icon);
+	else if (act == TB_POPOUT)
+		(st->win ? toolbar_icon_fit : toolbar_icon_popout)(cr, cxi, cyi, s_icon);
+	else if (ICONS[act])
+		ICONS[act](cr, cxi, cyi, s_icon);
 }
 
 void region_toolbar_render(cairo_t *cr, const struct ro_output *o) {
 	int32_t S = o->scale;
-	int32_t tx, ty, tw, th;
-	region_toolbar_rect(o->st, NULL, &tx, &ty, &tw, &th);
-	if (!grabit_output_overlaps(o->go, (struct rect){tx, ty, tw, th})) return;
+	struct rect t;
+	region_toolbar_rect(o->st, &t);
+	if (!grabit_output_overlaps(o->go, t)) return;
 
-	double bx0 = (double)(tx - o->go->x) * S;
-	double by0 = (double)(ty - o->go->y) * S;
-	double bw = (double)tw * S;
-	double bh = (double)th * S;
+	double bx0 = (double)(t.x - o->go->x) * S;
+	double by0 = (double)(t.y - o->go->y) * S;
+	double bw = (double)t.w * S;
+	double bh = (double)t.h * S;
 
 	cairo_save(cr);
 	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
@@ -154,53 +128,34 @@ void region_toolbar_render(cairo_t *cr, const struct ro_output *o) {
 
 	for (int i = 0; i < TB_BTN_COUNT; i++) {
 		enum tb_action act = (enum tb_action)i;
-		int32_t bx_local, by_local, bw_local, bh_local;
-		toolbar_btn_rect_local(act, tw, &bx_local, &by_local, &bw_local, &bh_local);
-		double bxi = bx0 + (double)bx_local * S;
-		double byi = by0 + (double)by_local * S;
-		double bwi = (double)bw_local * S;
-		double bhi = (double)bh_local * S;
+		struct rect l = toolbar_btn_rect_local(act, t.w);
+		double bxi = bx0 + (double)l.x * S;
+		double byi = by0 + (double)l.y * S;
+		double bwi = (double)l.w * S;
+		double bhi = (double)l.h * S;
 
 		if (region_toolbar_style_slot(o->st, act)) continue;
 		bool active = button_active(o->st, act);
-		bool is_color = (act >= TB_SWATCH_0 && act <= TB_SWATCH_5);
-		bool is_slider = (act == TB_WIDTH_SLIDER);
-		bool is_current = (act == TB_COLOR_CURRENT);
-
-		if (!is_color && !is_slider && !is_current)
-			paint_button_bg(cr, o->st, act, S, bxi, byi, bwi, bhi);
-
-		double cxi = bxi + bwi / 2.0;
-		double cyi = byi + bhi / 2.0;
-		double s_icon = (double)bh_local * S * 0.6;
-
-		if (is_color) {
-			toolbar_color_swatch(cr, cxi, cyi, s_icon,
-								 o->st->swatches[act - TB_SWATCH_0], active);
+		double cxi = bxi + bwi / 2.0, cyi = byi + bhi / 2.0;
+		double s_icon = (double)l.h * S * 0.6;
+		if (act >= TB_SWATCH_0 && act <= TB_SWATCH_5) {
+			toolbar_color_swatch(cr, cxi, cyi, s_icon, o->st->swatches[act - TB_SWATCH_0], active);
 			continue;
 		}
-		if (is_current) {
-			toolbar_color_current(cr, cxi, cyi, s_icon,
-								  region_active_color(o->st),
-								  o->st->color_picker_open);
+		if (act == TB_COLOR_CURRENT) {
+			toolbar_color_current(cr, cxi, cyi, s_icon, region_active_color(o->st), o->st->color_picker_open);
 			continue;
 		}
-		if (is_slider) {
+		if (act == TB_WIDTH_SLIDER) {
 			paint_slider(cr, o->st, S, bxi, bwi, cyi);
 			continue;
 		}
-
+		paint_button_bg(cr, o->st, act, active, S, bxi, byi, bwi, bhi);
 		double ia = (act == TB_SAVE && !o->st->has_selection) ? 0.45 : 1.0;
 		if (active)
 			cairo_set_source_rgba(cr, GUI_C_INK, ia);
 		else
 			cairo_set_source_rgba(cr, GUI_C_TEXT, ia);
-		const struct tool_group *g = toolbar_tool_group(act);
-		if (g) {
-			enum tool_kind gt = o->st->group_tool[toolbar_group_index(g)];
-			toolbar_icon_for_tool(cr, gt, cxi, cyi, s_icon);
-			continue;
-		}
 		paint_tool_icon(cr, o->st, act, cxi, cyi, s_icon);
 	}
 	textsel_render_toolbar(cr, o);

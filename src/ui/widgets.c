@@ -49,18 +49,37 @@ void ui_set_font(cairo_t *cr, double size, cairo_font_weight_t weight) {
 	cairo_set_font_size(cr, size);
 }
 
+void ui_set_mono_font(cairo_t *cr, double size, cairo_font_weight_t weight) {
+	cairo_select_font_face(cr, "monospace", CAIRO_FONT_SLANT_NORMAL, weight);
+	cairo_set_font_size(cr, size);
+}
+
+void ui_round_stroke(cairo_t *cr, double width) {
+	cairo_set_line_width(cr, width);
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+}
+
+void ui_fill_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
+	grabit_cairo_rect_r(cr, x, y, w, h, r);
+	cairo_fill(cr);
+}
+
+void ui_stroke_rect(cairo_t *cr, double x, double y, double w, double h, double r, double width) {
+	cairo_set_line_width(cr, width);
+	grabit_cairo_rect_r_inset(cr, x, y, w, h, r, width);
+	cairo_stroke(cr);
+}
+
 void ui_field_bg(cairo_t *cr, double x, double y, double w, double h, bool focused) {
 	double r = grabit_ui_radius(GUI_R_BTN);
 	cairo_set_source_rgba(cr, GUI_C_SURFACE, 1.0);
-	grabit_cairo_rect_r(cr, x, y, w, h, r);
-	cairo_fill(cr);
+	ui_fill_rect(cr, x, y, w, h, r);
 	if (focused)
 		grabit_ui_accent(cr, 0.85);
 	else
 		cairo_set_source_rgba(cr, GUI_C_INK, 0.10);
-	cairo_set_line_width(cr, 1.0);
-	grabit_cairo_rect_r_inset(cr, x, y, w, h, r, 1.0);
-	cairo_stroke(cr);
+	ui_stroke_rect(cr, x, y, w, h, r, 1.0);
 }
 
 void ui_button_draw(cairo_t *cr, double x, double y, double w, double h,
@@ -73,8 +92,7 @@ void ui_button_draw_color(cairo_t *cr, double x, double y, double w, double h,
 						  const char *label, const double rgb[3], bool hover, bool pressed) {
 	double r = grabit_ui_radius(GUI_R_BTN);
 	grabit_ui_button_source(cr, rgb, 0.94, hover, pressed);
-	grabit_cairo_rect_r(cr, x, y, w, h, r);
-	cairo_fill(cr);
+	ui_fill_rect(cr, x, y, w, h, r);
 	if (!label) return;
 	double tw = ui_text_width(cr, label, 13, CAIRO_FONT_WEIGHT_NORMAL);
 	cairo_font_extents_t fe;
@@ -91,8 +109,7 @@ void ui_toggle_draw(cairo_t *cr, double x, double y, bool on, bool hover, bool f
 		grabit_ui_accent(cr, hover ? 1.0 : 0.88);
 	else
 		cairo_set_source_rgba(cr, GUI_C_INK, hover ? 0.22 : 0.15);
-	grabit_cairo_rect_r(cr, x, y, w, h, r);
-	cairo_fill(cr);
+	ui_fill_rect(cr, x, y, w, h, r);
 	if (focused) {
 		cairo_set_source_rgba(cr, GUI_C_INK, 0.85);
 		cairo_set_line_width(cr, 1.5);
@@ -108,9 +125,7 @@ void ui_toggle_draw(cairo_t *cr, double x, double y, bool on, bool hover, bool f
 
 void ui_chevron_draw(cairo_t *cr, double cx, double cy, double size, bool up) {
 	double d = up ? -1 : 1;
-	cairo_set_line_width(cr, 1.5);
-	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+	ui_round_stroke(cr, 1.5);
 	cairo_move_to(cr, cx - size / 2.0, cy - d * size / 4.0);
 	cairo_line_to(cr, cx, cy + d * size / 4.0);
 	cairo_line_to(cr, cx + size / 2.0, cy - d * size / 4.0);

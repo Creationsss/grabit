@@ -21,14 +21,29 @@
 
 #include "region/render_internal.h"
 #include "region/window_internal.h"
+#include "ui/widgets.h"
 #include "ui_colors.h"
 
-static uint64_t spotlight_mix(uint64_t h, const struct annotation *a) {
-	if (!a || !tool_is_layer(a->tool)) return h;
+bool gren_fit_surface(cairo_surface_t **surf, int32_t pw, int32_t ph) {
+	if (*surf && (cairo_image_surface_get_width(*surf) != pw ||
+				  cairo_image_surface_get_height(*surf) != ph)) {
+		cairo_surface_destroy(*surf);
+		*surf = NULL;
+	}
+	if (*surf) return true;
+	*surf = grabit_cairo_image_new(CAIRO_FORMAT_ARGB32, pw, ph);
+	return false;
+}
+
+static uint64_t fnv_mix(uint64_t h, const struct annotation *a) {
 	int32_t v[5] = {a->x0, a->y0, a->x1, a->y1, a->width};
 	for (int k = 0; k < 5; k++)
 		h = (h ^ (uint64_t)(uint32_t)v[k]) * 1099511628211ULL;
 	return h;
+}
+
+static uint64_t spotlight_mix(uint64_t h, const struct annotation *a) {
+	return a && tool_is_layer(a->tool) ? fnv_mix(h, a) : h;
 }
 
 static uint64_t spotlight_sig(const struct annotation_list *l,
@@ -37,12 +52,7 @@ static uint64_t spotlight_sig(const struct annotation_list *l,
 	size_t n = l ? l->n : 0;
 	for (size_t i = 0; i < n; i++)
 		h = spotlight_mix(h, &l->items[i]);
-	if (live && !tool_is_layer(live->tool)) {
-		int32_t v[5] = {live->x0, live->y0, live->x1, live->y1, live->width};
-		for (int k = 0; k < 5; k++)
-			h = (h ^ (uint64_t)(uint32_t)v[k]) * 1099511628211ULL;
-		return h ^ 0x9e3779b97f4a7c15ULL;
-	}
+	if (live && !tool_is_layer(live->tool)) return fnv_mix(h, live) ^ 0x9e3779b97f4a7c15ULL;
 	return spotlight_mix(h, live);
 }
 
@@ -52,19 +62,12 @@ void gren_anno_cache_ensure(struct ro_output *o, cairo_surface_t *dst,
 	int32_t S = o->scale;
 	int32_t dragging = region_anno_dragging(o->st) ? 1 : 0;
 
-	bool samples_backdrop = false;
-	for (size_t i = 0; i < annos->n; i++) {
+	struct rect sel = {0};
+	for (size_t i = 0; i < annos->n && !o->st->win; i++) {
 		if (tool_samples_backdrop(annos->items[i].tool)) {
-			samples_backdrop = true;
+			sel = region_sel_rect(o->st);
 			break;
 		}
-	}
-	struct rect sel = {0};
-	if (samples_backdrop && !o->st->win) {
-		sel.x = o->st->sel_x;
-		sel.y = o->st->sel_y;
-		sel.w = o->st->sel_w;
-		sel.h = o->st->sel_h;
 	}
 
 	int32_t cw = o->pixel_width, ch = o->pixel_height;
@@ -76,25 +79,11 @@ void gren_anno_cache_ensure(struct ro_output *o, cairo_surface_t *dst,
 		rx = (double)cw / o->area.w;
 		ry = (double)ch / o->area.h;
 	}
-	if (o->anno_cache &&
-		(cairo_image_surface_get_width(o->anno_cache) != cw ||
-		 cairo_image_surface_get_height(o->anno_cache) != ch)) {
-		cairo_surface_destroy(o->anno_cache);
-		o->anno_cache = NULL;
-	}
+	bool had = gren_fit_surface(&o->anno_cache, cw, ch);
 	uint64_t spot = spotlight_sig(annos, live);
-	if (o->anno_cache && o->anno_cache_gen == annos->gen &&
-		o->anno_cache_skip == dragging && o->anno_cache_spot == spot &&
-		memcmp(&o->anno_cache_sel, &sel, sizeof sel) == 0)
+	if (!o->anno_cache || (had && o->anno_cache_gen == annos->gen && o->anno_cache_skip == dragging &&
+						   o->anno_cache_spot == spot && memcmp(&o->anno_cache_sel, &sel, sizeof sel) == 0))
 		return;
-	if (!o->anno_cache) {
-		o->anno_cache = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, cw, ch);
-		if (cairo_surface_status(o->anno_cache) != CAIRO_STATUS_SUCCESS) {
-			cairo_surface_destroy(o->anno_cache);
-			o->anno_cache = NULL;
-			return;
-		}
-	}
 	cairo_t *cc = cairo_create(o->anno_cache);
 	cairo_set_operator(cc, CAIRO_OPERATOR_CLEAR);
 	cairo_paint(cc);
@@ -167,40 +156,25 @@ void gren_paint_annos(cairo_t *cr, const struct ro_output *o, const struct annot
 	cairo_paint(cr);
 }
 
-static void hint_text_extents(cairo_t *cr, double S, const char *hint,
-							  cairo_text_extents_t *ext) {
-	cairo_select_font_face(cr, "sans-serif",
-						   CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
-	cairo_set_font_size(cr, 12.0 * S);
-	cairo_text_extents(cr, hint, ext);
-}
-
-static void render_hint_pill(cairo_t *cr, double S, const char *hint,
-							 const cairo_text_extents_t *ext, double cx, double ty,
-							 double pw) {
-	(void)ext;
-	grabit_ui_hint_pill(cr, S, hint, cx, ty, pw);
-}
-
 void gren_render_bottom_hint(cairo_t *cr, const struct ro_output *o, const char *hint) {
 	int32_t S = o->scale;
 	cairo_text_extents_t hext;
-	hint_text_extents(cr, S, hint, &hext);
+	ui_set_font(cr, 12.0 * S, CAIRO_FONT_WEIGHT_NORMAL);
+	cairo_text_extents(cr, hint, &hext);
 	double pad = 8.0 * S;
 	double ty = (double)o->pixel_height - 24.0 * S;
 	if (region_editing(o->st)) {
-		int32_t tbx, tby, tbw, tbh;
-		region_toolbar_rect(o->st, NULL, &tbx, &tby, &tbw, &tbh);
-		if (grabit_output_overlaps(o->go, (struct rect){tbx, tby, tbw, tbh})) {
-			double tb_top = (double)(tby - o->go->y) * S;
-			double tb_bot = (double)(tby + tbh - o->go->y) * S;
+		struct rect t;
+		region_toolbar_rect(o->st, &t);
+		if (grabit_output_overlaps(o->go, t)) {
+			double tb_top = (double)(t.y - o->go->y) * S;
+			double tb_bot = (double)(t.y + t.h - o->go->y) * S;
 			double pill_top = ty - hext.height - pad;
 			if (pill_top < tb_bot + 6.0 * S && ty + pad > tb_top - 6.0 * S)
 				ty = tb_top - 6.0 * S - pad;
 		}
 	}
-	render_hint_pill(cr, S, hint, &hext, (double)o->pixel_width / 2.0, ty,
-					 (double)o->pixel_width);
+	grabit_ui_hint_pill(cr, S, hint, (double)o->pixel_width / 2.0, ty, (double)o->pixel_width);
 }
 
 void gren_paint_anno_selection(cairo_t *cr, const struct ro_state *st) {
@@ -270,9 +244,8 @@ void region_render_request_redraw_all(struct ro_state *st) {
 }
 
 struct ro_output *region_render_find_by_surface(struct ro_state *st, struct wl_surface *s) {
-	for (size_t i = 0; i < st->n_outs; i++) {
+	for (size_t i = 0; i < st->n_outs; i++)
 		if (st->outs[i].surface == s) return &st->outs[i];
-	}
 	return NULL;
 }
 

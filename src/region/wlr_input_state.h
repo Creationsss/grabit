@@ -46,7 +46,6 @@ void region_undo_record_anno_color(struct ro_state *st, size_t idx);
 void region_undo_record_selected_sizes(struct ro_state *st, int font_filter);
 uint32_t region_active_color(const struct ro_state *st);
 void region_apply_color(struct ro_state *st, uint32_t color, bool record);
-void region_slider_range(const struct ro_state *st, int32_t *lo, int32_t *hi);
 int32_t region_active_slider(const struct ro_state *st, int32_t *lo, int32_t *hi);
 void region_apply_slider(struct ro_state *st, int32_t value, bool record);
 void region_undo_group_begin(struct ro_state *st);
@@ -88,6 +87,7 @@ bool region_snap_is_fullscreen(const struct ro_state *st);
 void region_pen_append(struct ro_state *st, int32_t x, int32_t y);
 void region_commit_drawing(struct ro_state *st);
 void region_commit_text(struct ro_state *st);
+void region_text_cancel(struct ro_state *st);
 void region_place_counter(struct ro_state *st);
 
 void region_apply_shape_snap(int tool, bool shift, int32_t x0, int32_t y0,

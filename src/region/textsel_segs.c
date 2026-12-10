@@ -2,57 +2,18 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "region/textsel.h"
+#include "region/textsel_internal.h"
 
 #include "ocr/words_internal.h"
+#include "region/textsel_segs_internal.h"
 #include "region/wlr_state.h"
 
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define TS_SEG_GAP 1.1
-#define TS_SEG_GAP_PROP 0.9
-#define TS_MONO_CV 0.06
-#define TS_SEG_GAP_H 0.8
-#define TS_THIN_GAP 0.35
-#define TS_THIN_START 1
-#define TS_THIN_END 2
-#define TS_EM_PER_CHAR 1.6
-#define TS_COL_SLOP 3
-#define TS_COL_HITS 3
-#define TS_COL_REACH 3
-#define TS_GUTTER_REACH 8
-#define TS_BAR_REACH 2
-#define TS_BAR_ROW 2
-#define TS_INK_MIN 40
-#define TS_INK_DIFF 90
-#define TS_INK_MIXED 1u
-#define TS_INK_LUMA 60
-#define TS_INK_GRAY 40
-
-struct seg_build {
-	size_t *by_x;
-	size_t *by_y;
-	size_t *near;
-	int32_t max_h;
-	int32_t *pid;
-	int32_t *last;
-	bool *start;
-	bool *end;
-	size_t *key;
-	int32_t *unit;
-	size_t *rank;
-	size_t *cps;
-	bool *sym;
-	uint8_t *thin;
-	uint32_t *ink;
-	bool *mono;
-	struct rect *geo;
-	const struct rect *bars;
-	size_t n_bars;
-	int32_t slop;
-};
+#define SEG_FREE(t, f) free(b->f);
+#define SEG_ALLOC(t, f) ok = (b->f = calloc(n, sizeof(t))) && ok;
 
 struct key_idx {
 	int32_t key;
@@ -82,285 +43,8 @@ static bool sort_by_key(const struct rect *boxes, size_t *idx, size_t n, bool by
 	return true;
 }
 
-struct span {
-	size_t lo, hi;
-};
-
-static size_t y_lower(const struct seg_build *b, size_t n, int32_t y) {
-	size_t lo = 0, hi = n;
-	while (lo < hi) {
-		size_t mid = lo + (hi - lo) / 2;
-		if (b->geo[b->by_y[mid]].y < y)
-			lo = mid + 1;
-		else
-			hi = mid;
-	}
-	return lo;
-}
-
-static struct span near_rows(const struct seg_build *b, size_t n, struct rect a, int32_t reach) {
-	return (struct span){y_lower(b, n, a.y - b->max_h - reach), y_lower(b, n, a.y + a.h + reach + 1)};
-}
-
-static int32_t v_dist(struct rect a, struct rect b) {
-	return a.y >= b.y + b.h ? a.y - (b.y + b.h) : b.y - (a.y + a.h);
-}
-
-static bool symbols_only(const char *s) {
-	for (; *s; s++)
-		if ((unsigned char)*s >= 0x80 || (*s >= '0' && *s <= '9') || (*s >= 'a' && *s <= 'z') ||
-			(*s >= 'A' && *s <= 'Z'))
-			return false;
-	return true;
-}
-
-static const struct ro_output *frozen_at(const struct ro_state *st, double x, double y) {
-	for (size_t i = 0; i < st->n_outs; i++) {
-		const struct ro_output *o = &st->outs[i];
-		if (!o->cairo_frozen || o->area.w <= 0 || o->area.h <= 0) continue;
-		cairo_format_t f = cairo_image_surface_get_format(o->cairo_frozen);
-		if (f != CAIRO_FORMAT_ARGB32 && f != CAIRO_FORMAT_RGB24) continue;
-		if (x >= o->area.x && y >= o->area.y && x < o->area.x + o->area.w && y < o->area.y + o->area.h)
-			return o;
-	}
-	return NULL;
-}
-
-static int channel_median(const uint32_t *v, size_t n, int shift) {
-	size_t hist[256] = {0}, acc = 0;
-	for (size_t i = 0; i < n; i++)
-		hist[(v[i] >> shift) & 0xff]++;
-	for (int c = 0; c < 256; c++)
-		if ((acc += hist[c]) * 2 >= n) return c;
-	return 0;
-}
-
-static uint32_t median_px(const uint32_t *v, size_t n) {
-	return (uint32_t)channel_median(v, n, 16) << 16 | (uint32_t)channel_median(v, n, 8) << 8 |
-		   (uint32_t)channel_median(v, n, 0);
-}
-
-static int px_dist(uint32_t a, uint32_t b) {
-	return abs((int)((a >> 16) & 0xff) - (int)((b >> 16) & 0xff)) +
-		   abs((int)((a >> 8) & 0xff) - (int)((b >> 8) & 0xff)) + abs((int)(a & 0xff) - (int)(b & 0xff));
-}
-
-struct ink_box {
-	const unsigned char *data;
-	int stride;
-	int x0, y0, x1, y1, m;
-};
-
-static bool ink_box(const struct ro_state *st, const struct grabit_ocr_word *w, struct ink_box *b) {
-	const struct ro_textsel *ts = &st->ts;
-	double lx = ts->area.x + (w->x + w->w / 2.0) / ts->ppl, ly = ts->area.y + (w->y + w->h / 2.0) / ts->ppl;
-	const struct ro_output *o = frozen_at(st, lx, ly);
-	if (!o) return false;
-	cairo_surface_t *img = o->cairo_frozen;
-	cairo_surface_flush(img);
-	int iw = cairo_image_surface_get_width(img), ih = cairo_image_surface_get_height(img);
-	double kx = (double)iw / o->area.w, ky = (double)ih / o->area.h;
-	b->data = cairo_image_surface_get_data(img);
-	b->stride = cairo_image_surface_get_stride(img);
-	b->x0 = (int)floor((ts->area.x + w->x / ts->ppl - o->area.x) * kx);
-	b->y0 = (int)floor((ts->area.y + w->y / ts->ppl - o->area.y) * ky);
-	b->x1 = (int)ceil((ts->area.x + (w->x + w->w) / ts->ppl - o->area.x) * kx);
-	b->y1 = (int)ceil((ts->area.y + (w->y + w->h) / ts->ppl - o->area.y) * ky);
-	b->m = (int)ceil(kx * 2);
-	return b->x0 - b->m >= 0 && b->y0 - b->m >= 0 && b->x1 + b->m <= iw && b->y1 + b->m <= ih &&
-		   b->x1 > b->x0 && b->y1 > b->y0;
-}
-
-static uint32_t px_at(const struct ink_box *b, int x, int y) {
-	return ((const uint32_t *)(b->data + (size_t)y * b->stride))[x];
-}
-
-static uint32_t ink_of(const struct ink_box *b, uint32_t *buf, uint32_t bg) {
-	int maxd = 0;
-	for (int y = b->y0; y < b->y1; y++)
-		for (int x = b->x0; x < b->x1; x++) {
-			int d = px_dist(px_at(b, x, y), bg);
-			if (d > maxd) maxd = d;
-		}
-	size_t r = 0;
-	for (int y = b->y0; maxd >= TS_INK_MIN && y < b->y1; y++)
-		for (int x = b->x0; x < b->x1; x++)
-			if (px_dist(px_at(b, x, y), bg) * 4 >= maxd * 3) buf[r++] = px_at(b, x, y);
-	if (r == 0) return 0;
-	uint32_t ink = 0xff000000u | median_px(buf, r);
-	size_t near = 0;
-	for (size_t i = 0; i < r; i++)
-		near += px_dist(buf[i], ink) * 2 <= TS_INK_DIFF;
-	return near * 3 < r * 2 ? TS_INK_MIXED : ink;
-}
-
-static uint32_t word_ink(const struct ro_state *st, const struct grabit_ocr_word *w) {
-	struct ink_box b;
-	if (!ink_box(st, w, &b)) return 0;
-	size_t n = (size_t)(b.x1 - b.x0 + 2 * b.m) * (size_t)(b.y1 - b.y0 + 2 * b.m);
-	uint32_t *buf = malloc(n * sizeof *buf);
-	if (!buf) return 0;
-	size_t r = 0;
-	for (int y = b.y0 - b.m; y < b.y1 + b.m; y++)
-		for (int x = b.x0 - b.m; x < b.x1 + b.m; x++)
-			buf[r++] = px_at(&b, x, y);
-	uint32_t ink = ink_of(&b, buf, median_px(buf, r));
-	free(buf);
-	return ink;
-}
-
-static bool neutral(uint32_t c) {
-	int r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
-	int hi = r > g ? (r > b ? r : b) : (g > b ? g : b), lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
-	return hi - lo < TS_INK_GRAY;
-}
-
-static bool ink_match(uint32_t a, uint32_t b) {
-	if (!(a >> 24) || !(b >> 24) || px_dist(a, b) <= TS_INK_DIFF) return true;
-	return abs((int)textsel_luma(a) - (int)textsel_luma(b)) <= TS_INK_LUMA && neutral(a) == neutral(b);
-}
-
-static bool barred(const struct seg_build *b, struct rect l, struct rect r) {
-	for (size_t k = 0; k < b->n_bars; k++) {
-		struct rect s = b->bars[k];
-		int32_t cx = s.x + s.w / 2;
-		if (rect_same_row(s, r) && cx >= l.x + l.w / 2 && cx <= r.x + r.w / 2) return true;
-	}
-	return false;
-}
-
-static bool between(const struct seg_build *b, size_t n, size_t li, size_t bi) {
-	struct rect l = b->geo[li], r = b->geo[bi];
-	struct span sp = near_rows(b, n, r, 0);
-	for (size_t q = sp.lo; q < sp.hi; q++) {
-		size_t k = b->by_y[q];
-		struct rect o = b->geo[k];
-		int32_t cx = o.x + o.w / 2;
-		if (k != li && k != bi && cx > l.x + l.w && cx < r.x && rect_same_row(o, r) && rect_same_row(o, l)) return true;
-	}
-	return false;
-}
-
-static bool mark_within(struct rect m, struct rect o) {
-	int32_t cy = m.y + m.h / 2;
-	return m.h < o.h && cy >= o.y && cy <= o.y + o.h;
-}
-
-static int32_t pair_unit(const struct seg_build *b, size_t li, size_t bi, int32_t mh, int32_t xh) {
-	int32_t lo = i32min(b->unit[li], b->unit[bi]), hi = i32max(b->unit[li], b->unit[bi]);
-	return !b->sym[li] && !b->sym[bi] && xh * 4 > mh * 5 ? hi : lo;
-}
-
-static bool joinable(const struct seg_build *b, size_t li, size_t bi) {
-	struct rect l = b->geo[li], r = b->geo[bi];
-	int32_t mh = i32min(l.h, r.h), xh = i32max(l.h, r.h);
-	int32_t gap = r.x - (l.x + l.w);
-	bool mark = (b->sym[li] && mark_within(l, r)) || (b->sym[bi] && mark_within(r, l));
-	int edges = ((b->thin[li] & TS_THIN_END) != 0) + ((b->thin[bi] & TS_THIN_START) != 0);
-	double gap_k = b->mono[li] || b->mono[bi] ? TS_SEG_GAP : TS_SEG_GAP_PROP;
-	double reach = pair_unit(b, li, bi, mh, xh) * (gap_k + edges * TS_THIN_GAP / TS_EM_PER_CHAR);
-	return rect_same_row(l, r) && (mark || xh * 2 <= mh * 5) && gap >= -mh / 2 &&
-		   gap <= i32max((int32_t)reach, (int32_t)(mh * TS_SEG_GAP_H)) && !barred(b, l, r) &&
-		   ink_match(b->ink[li], b->ink[bi]);
-}
-
-static bool left_content(const struct seg_build *b, size_t n, struct rect hit, int32_t from) {
-	struct span sp = near_rows(b, n, hit, 0);
-	for (size_t q = sp.lo; q < sp.hi; q++) {
-		struct rect o = b->geo[b->by_y[q]];
-		int32_t end = o.x + o.w;
-		if (end > from && end < hit.x && rect_same_row(o, hit)) return true;
-	}
-	return false;
-}
-
-static bool column_gap(const struct seg_build *b, size_t n, struct rect p, struct rect c) {
-	int32_t lo = p.x + p.w + 1, hi = c.x + b->slop;
-	int hits = 0;
-	struct span sp = near_rows(b, n, c, i32max(b->max_h, c.h) * TS_COL_REACH);
-	for (size_t q = sp.lo; q < sp.hi; q++) {
-		size_t k = b->by_y[q];
-		const struct rect o = b->geo[k];
-		int32_t reach = i32max(o.h, c.h) * TS_COL_REACH, dy = v_dist(o, c);
-		if (b->start[k] && dy >= 0 && dy <= reach && o.x >= lo && o.x <= hi && left_content(b, n, o, p.x))
-			hits++;
-	}
-	return hits >= TS_COL_HITS;
-}
-
-static bool gutter_end(const struct seg_build *b, size_t n, struct rect p) {
-	int32_t edge = p.x + p.w;
-	int hits = 0;
-	struct span sp = near_rows(b, n, p, i32max(b->max_h, p.h) * TS_GUTTER_REACH);
-	for (size_t q = sp.lo; q < sp.hi; q++) {
-		size_t k = b->by_y[q];
-		const struct rect o = b->geo[k];
-		int32_t reach = i32max(o.h, p.h) * TS_GUTTER_REACH, dy = v_dist(o, p);
-		if (b->end[k] && b->start[k] && dy >= 0 && dy <= reach && abs(o.x + o.w - edge) <= b->slop &&
-			!rect_same_row(o, p))
-			hits++;
-	}
-	return hits >= TS_COL_HITS;
-}
-
 static void seg_build_free(struct seg_build *b) {
-	free(b->by_x);
-	free(b->by_y);
-	free(b->near);
-	free(b->pid);
-	free(b->last);
-	free(b->start);
-	free(b->end);
-	free(b->key);
-	free(b->rank);
-	free(b->unit);
-	free(b->cps);
-	free(b->sym);
-	free(b->thin);
-	free(b->ink);
-	free(b->mono);
-	free(b->geo);
-}
-
-static size_t group_rows(size_t n, struct seg_build *b) {
-	size_t np = 0;
-	for (size_t k = 0; k < n; k++) {
-		size_t w = b->by_x[k];
-		int32_t best = -1, best_gap = 0;
-		for (size_t g = 0; g < np; g++) {
-			struct rect l = b->geo[b->last[g]];
-			int32_t gap = abs(b->geo[w].x - (l.x + l.w));
-			if (joinable(b, (size_t)b->last[g], w) && (best < 0 || gap < best_gap) &&
-				!between(b, n, (size_t)b->last[g], w)) {
-				best = (int32_t)g;
-				best_gap = gap;
-			}
-		}
-		if (best < 0) {
-			best = (int32_t)np++;
-			b->start[w] = true;
-		}
-		b->pid[w] = best;
-		b->last[best] = (int32_t)w;
-	}
-	return np;
-}
-
-static size_t split_columns(size_t n, struct seg_build *b, size_t np) {
-	for (size_t g = 0; g < np; g++)
-		b->end[b->last[g]] = true;
-	for (size_t g = 0; g < np; g++)
-		b->last[g] = -1;
-	size_t out = 0;
-	for (size_t k = 0; k < n; k++) {
-		size_t w = b->by_x[k];
-		int32_t g = b->pid[w], prev = b->last[g];
-		bool split = prev >= 0 && (column_gap(b, n, b->geo[prev], b->geo[w]) ||
-								   (b->start[prev] && gutter_end(b, n, b->geo[prev])));
-		b->last[g] = (int32_t)w;
-		b->rank[w] = prev < 0 || split ? out++ : b->rank[prev];
-	}
-	return out;
+	SEG_ARRAYS(SEG_FREE)
 }
 
 static bool phrase_rtl(const struct seg_build *b, size_t n, size_t g) {
@@ -473,26 +157,10 @@ static bool row_mono(const struct seg_build *b, size_t n, size_t i) {
 }
 
 static bool seg_build_alloc(struct seg_build *b, size_t n) {
-	*b = (struct seg_build){
-		.by_x = calloc(n, sizeof *b->by_x),
-		.by_y = calloc(n, sizeof *b->by_y),
-		.near = calloc(n, sizeof *b->near),
-		.pid = calloc(n, sizeof *b->pid),
-		.last = calloc(n, sizeof *b->last),
-		.start = calloc(n, sizeof *b->start),
-		.end = calloc(n, sizeof *b->end),
-		.key = calloc(n, sizeof *b->key),
-		.rank = calloc(n, sizeof *b->rank),
-		.unit = calloc(n, sizeof *b->unit),
-		.cps = calloc(n, sizeof *b->cps),
-		.sym = calloc(n, sizeof *b->sym),
-		.thin = calloc(n, sizeof *b->thin),
-		.ink = calloc(n, sizeof *b->ink),
-		.mono = calloc(n, sizeof *b->mono),
-		.geo = calloc(n, sizeof *b->geo),
-	};
-	return b->by_x && b->by_y && b->near && b->pid && b->last && b->start && b->end && b->key && b->rank && b->unit &&
-		   b->cps && b->sym && b->thin && b->ink && b->mono && b->geo;
+	*b = (struct seg_build){0};
+	bool ok = true;
+	SEG_ARRAYS(SEG_ALLOC)
+	return ok;
 }
 
 static int build_segments(struct ro_state *st, const struct rect *bars, size_t n_bars) {
@@ -512,7 +180,7 @@ static int build_segments(struct ro_state *st, const struct rect *bars, size_t n
 			b.cps[i] = grabit_utf8_count(t);
 			b.sym[i] = symbols_only(t);
 			b.thin[i] = thin_edges(t);
-			b.ink[i] = word_ink(st, &ts->words.v[i]);
+			b.ink[i] = textsel_word_ink(st, &ts->words.v[i]);
 		}
 		for (size_t i = 0; i < n; i++)
 			b.max_h = i32max(b.max_h, b.geo[i].h);
@@ -524,8 +192,8 @@ static int build_segments(struct ro_state *st, const struct rect *bars, size_t n
 			b.unit[i] = row_unit(&b, n, i);
 			b.mono[i] = row_mono(&b, n, i);
 		}
-		size_t np = group_rows(n, &b);
-		rc = reorder_words(ts, &b, split_columns(n, &b, np));
+		size_t np = textsel_group_rows(n, &b);
+		rc = reorder_words(ts, &b, textsel_split_columns(n, &b, np));
 	}
 	seg_build_free(&b);
 	return rc;

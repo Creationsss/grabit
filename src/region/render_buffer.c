@@ -23,6 +23,13 @@ void gren_overlay_view(struct ro_output *o) {
 	o->vs = o->scale;
 }
 
+static void release_frozen(struct ro_output *o) {
+	cairo_pattern_destroy(o->cairo_frozen_pat);
+	cairo_surface_destroy(o->cairo_frozen);
+	o->cairo_frozen_pat = NULL;
+	o->cairo_frozen = NULL;
+}
+
 void gren_output_configure(struct ro_output *o) {
 	o->scale = grabit_output_scale(o->go);
 	o->pixel_width = o->width * o->scale;
@@ -32,40 +39,19 @@ void gren_output_configure(struct ro_output *o) {
 	else
 		gren_overlay_view(o);
 
-	if (o->cairo_frozen_pat) {
-		cairo_pattern_destroy(o->cairo_frozen_pat);
-		o->cairo_frozen_pat = NULL;
-	}
-	if (o->cairo_frozen) {
-		cairo_surface_destroy(o->cairo_frozen);
-		o->cairo_frozen = NULL;
-	}
+	release_frozen(o);
 
-	const struct image *frozen = NULL;
-	if (o->st->frozen) {
-		const struct image *cand = &o->st->frozen[o->idx];
-		if (cand->bytes && cand->width > 0 && cand->height > 0) frozen = cand;
-	}
-	if (frozen) {
+	const struct image *frozen = o->st->frozen ? &o->st->frozen[o->idx] : NULL;
+	if (frozen && frozen->bytes && frozen->width > 0 && frozen->height > 0) {
 		cairo_format_t fmt = grabit_cairo_format_for_shm(frozen->format);
-		o->cairo_frozen = grabit_cairo_image(frozen->bytes, fmt,
-											 frozen->width, frozen->height,
-											 frozen->stride);
+		o->cairo_frozen = grabit_cairo_image(frozen->bytes, fmt, frozen->width, frozen->height, frozen->stride);
 		if (o->cairo_frozen) {
 			o->cairo_frozen_pat = cairo_pattern_create_for_surface(o->cairo_frozen);
-			double psx = frozen->width > 0
-							 ? (double)o->pixel_width / (double)frozen->width
-							 : 1.0;
-			double psy = frozen->height > 0
-							 ? (double)o->pixel_height / (double)frozen->height
-							 : 1.0;
 			cairo_matrix_t m;
-			cairo_matrix_init_scale(&m, 1.0 / psx, 1.0 / psy);
+			cairo_matrix_init_scale(&m, 1.0 / ((double)o->pixel_width / (double)frozen->width),
+									1.0 / ((double)o->pixel_height / (double)frozen->height));
 			cairo_pattern_set_matrix(o->cairo_frozen_pat, &m);
 			cairo_pattern_set_filter(o->cairo_frozen_pat, CAIRO_FILTER_GOOD);
-		} else {
-			cairo_surface_destroy(o->cairo_frozen);
-			o->cairo_frozen = NULL;
 		}
 	}
 
@@ -74,25 +60,10 @@ void gren_output_configure(struct ro_output *o) {
 
 void region_render_free_buffer(struct ro_output *o) {
 	grabit_wl_callback_drop(&o->frame_cb);
-	if (o->view_cache) {
-		cairo_surface_destroy(o->view_cache);
-		o->view_cache = NULL;
-	}
-	if (o->view_annos) {
-		cairo_surface_destroy(o->view_annos);
-		o->view_annos = NULL;
-	}
-	if (o->anno_cache) {
-		cairo_surface_destroy(o->anno_cache);
-		o->anno_cache = NULL;
-	}
-	if (o->cairo_frozen_pat) {
-		cairo_pattern_destroy(o->cairo_frozen_pat);
-		o->cairo_frozen_pat = NULL;
-	}
-	if (o->cairo_frozen) {
-		cairo_surface_destroy(o->cairo_frozen);
-		o->cairo_frozen = NULL;
-	}
+	cairo_surface_destroy(o->view_cache);
+	cairo_surface_destroy(o->view_annos);
+	cairo_surface_destroy(o->anno_cache);
+	o->view_cache = o->view_annos = o->anno_cache = NULL;
+	release_frozen(o);
 	grabit_shm_pool_finish(&o->pool);
 }

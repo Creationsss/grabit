@@ -87,20 +87,15 @@ void region_toolbar_tooltip_render(cairo_t *cr, const struct ro_output *o) {
 		tooltip_text(st, (enum tb_action)st->hovered_button, tipbuf, sizeof tipbuf);
 	if (!text) return;
 
-	int32_t tx, ty, tw, th;
-	region_toolbar_rect(st, NULL, &tx, &ty, &tw, &th);
-	if (!grabit_output_overlaps(o->go, (struct rect){tx, ty, tw, th})) return;
+	struct rect t;
+	region_toolbar_rect(st, &t);
+	if (!grabit_output_overlaps(o->go, t)) return;
 
 	int32_t S = o->scale;
-	double bx0 = (double)(tx - o->go->x) * S;
-	double by0 = (double)(ty - o->go->y) * S;
-
-	int32_t bx_local, by_local, bw_local, bh_local;
-	toolbar_btn_rect_local((enum tb_action)st->hovered_button, tw,
-						   &bx_local, &by_local, &bw_local, &bh_local);
-	double btn_cx = bx0 + ((double)bx_local + (double)bw_local / 2.0) * S;
-	double btn_top = by0 + (double)by_local * S;
-	double btn_bot = btn_top + (double)bh_local * S;
+	struct rect l = toolbar_btn_rect_local((enum tb_action)st->hovered_button, t.w);
+	double btn_cx = (double)(t.x - o->go->x) * S + ((double)l.x + (double)l.w / 2.0) * S;
+	double btn_top = (double)(t.y - o->go->y) * S + (double)l.y * S;
+	double btn_bot = btn_top + (double)l.h * S;
 
 	double off = st->win ? (double)(st->ui_bounds.y - o->go->y) * S : 0.0;
 	cairo_save(cr);

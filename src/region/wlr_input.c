@@ -17,7 +17,6 @@
 
 #include <wayland-client.h>
 #include <wayland-cursor.h>
-#include <xkbcommon/xkbcommon.h>
 
 #include "cursor-shape-v1-client-protocol.h"
 
@@ -43,10 +42,8 @@ bool ginp_frozen_px(const struct ro_state *st, const struct ro_output *o, int32_
 int ginp_anno_hit_index(const struct ro_state *st, int32_t x, int32_t y) {
 	if (!st->out_annos) return -1;
 	int32_t slack = (int32_t)ceil(6.0 / region_view_zoom(st));
-	for (size_t i = st->out_annos->n; i > 0; i--) {
-		if (annotation_hit(&st->out_annos->items[i - 1], x, y, slack))
-			return (int)(i - 1);
-	}
+	for (size_t i = st->out_annos->n; i > 0; i--)
+		if (annotation_hit(&st->out_annos->items[i - 1], x, y, slack)) return (int)(i - 1);
 	return -1;
 }
 
@@ -105,10 +102,7 @@ void ginp_mode_select_tool(struct ro_state *st, enum tool_kind t) {
 
 bool ginp_select_bounds_if_empty(struct ro_state *st) {
 	if (!st->has_selection && st->bounds.w > 0 && st->bounds.h > 0) {
-		st->sel_x = st->bounds.x;
-		st->sel_y = st->bounds.y;
-		st->sel_w = st->bounds.w;
-		st->sel_h = st->bounds.h;
+		region_set_sel(st, st->bounds);
 		st->has_selection = true;
 	}
 	return st->has_selection;
@@ -155,26 +149,12 @@ int ginp_pick_cursor(const struct ro_state *st) {
 }
 
 static struct wl_cursor *kind_cursor(const struct ro_state *st, int kind) {
-	struct wl_cursor *c = NULL;
-	switch (kind) {
-	case RCUR_CROSS:
-		return st->cursor;
-	case RCUR_TEXT:
-		c = st->cursor_text;
-		break;
-	case RCUR_MOVE:
-		c = st->cursor_move;
-		break;
-	case RCUR_HAND:
-		c = st->cursor_hand;
-		break;
-	case RCUR_DEFAULT:
-		c = st->cursor_default;
-		break;
-	default:
-		c = st->cursor_resize[kind - RCUR_RESIZE0];
-		break;
-	}
+	if (kind == RCUR_CROSS) return st->cursor;
+	struct wl_cursor *c = kind == RCUR_TEXT		 ? st->cursor_text
+						  : kind == RCUR_MOVE	 ? st->cursor_move
+						  : kind == RCUR_HAND	 ? st->cursor_hand
+						  : kind == RCUR_DEFAULT ? st->cursor_default
+												 : st->cursor_resize[kind - RCUR_RESIZE0];
 	if (!c) c = st->cursor_default;
 	return c ? c : st->cursor;
 }
@@ -201,38 +181,30 @@ void ginp_lock_or_finish(struct ro_state *st) {
 
 void ginp_apply_cursor(struct ro_state *st, uint32_t serial, int kind) {
 	if (!st->pointer) return;
-	if (st->cursor_shape) {
-		static const uint32_t shapes[] = {
-			[RCUR_CROSS] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR,
-			[RCUR_TEXT] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_TEXT,
-			[RCUR_DEFAULT] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT,
-			[RCUR_MOVE] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_MOVE,
-			[RCUR_HAND] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER,
-			[RCUR_RESIZE0 + 0] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NW_RESIZE,
-			[RCUR_RESIZE0 + 1] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_N_RESIZE,
-			[RCUR_RESIZE0 + 2] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NE_RESIZE,
-			[RCUR_RESIZE0 + 3] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_E_RESIZE,
-			[RCUR_RESIZE0 + 4] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_SE_RESIZE,
-			[RCUR_RESIZE0 + 5] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_S_RESIZE,
-			[RCUR_RESIZE0 + 6] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_SW_RESIZE,
-			[RCUR_RESIZE0 + 7] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_W_RESIZE,
-		};
-		wp_cursor_shape_device_v1_set_shape(st->cursor_shape, serial, shapes[kind]);
-		return;
-	}
-	grabit_cursor_apply(st->pointer, serial, st->cursor_surface, kind_cursor(st, kind),
-						st->cursor_on->scale);
+	static const uint32_t shapes[] = {
+		[RCUR_CROSS] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR,
+		[RCUR_TEXT] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_TEXT,
+		[RCUR_DEFAULT] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT,
+		[RCUR_MOVE] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_MOVE,
+		[RCUR_HAND] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER,
+		[RCUR_RESIZE0 + 0] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NW_RESIZE,
+		[RCUR_RESIZE0 + 1] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_N_RESIZE,
+		[RCUR_RESIZE0 + 2] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NE_RESIZE,
+		[RCUR_RESIZE0 + 3] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_E_RESIZE,
+		[RCUR_RESIZE0 + 4] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_SE_RESIZE,
+		[RCUR_RESIZE0 + 5] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_S_RESIZE,
+		[RCUR_RESIZE0 + 6] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_SW_RESIZE,
+		[RCUR_RESIZE0 + 7] = WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_W_RESIZE,
+	};
+	grabit_cursor_show(st->cursor_shape, shapes[kind], st->pointer, serial, st->cursor_surface,
+					   kind_cursor(st, kind), st->cursor_on->scale);
 }
 
 void ginp_slider_set_width_from_cursor(struct ro_state *st, bool record) {
-	int32_t sx, sy, sw, sh;
-	region_toolbar_slider_rect(st, &sx, &sy, &sw, &sh);
-	(void)sy;
-	(void)sh;
-	double frac = sw > 0 ? (double)(st->ui_x - sx) / (double)sw : 0;
-	if (frac < 0) frac = 0;
-	if (frac > 1) frac = 1;
+	int32_t sx, sw;
+	region_toolbar_slider_span(st, &sx, &sw);
+	double frac = sw > 0 ? fmin(fmax((double)(st->ui_x - sx) / (double)sw, 0), 1) : 0;
 	int32_t lo, hi;
-	region_slider_range(st, &lo, &hi);
+	region_active_slider(st, &lo, &hi);
 	region_apply_slider(st, lo + (int32_t)(frac * (hi - lo) + 0.5), record);
 }

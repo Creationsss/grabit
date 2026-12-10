@@ -2,13 +2,13 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "region/textsel.h"
+#include "region/textsel_internal.h"
 
 #include "ocr/words_internal.h"
 
+#include "cairo_util.h"
 #include "capture/save.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -112,11 +112,8 @@ static void copy_slot(const unsigned char *src, int ss, unsigned char *d, int ds
 }
 
 static cairo_surface_t *build_strip(cairo_surface_t *gray, const struct strip_plan *p) {
-	cairo_surface_t *dst = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, p->w, p->h);
-	if (cairo_surface_status(dst) != CAIRO_STATUS_SUCCESS) {
-		cairo_surface_destroy(dst);
-		return NULL;
-	}
+	cairo_surface_t *dst = grabit_cairo_image_new(CAIRO_FORMAT_ARGB32, p->w, p->h);
+	if (!dst) return NULL;
 	cairo_surface_flush(gray);
 	unsigned char *d = cairo_image_surface_get_data(dst);
 	int ds = cairo_image_surface_get_stride(dst);

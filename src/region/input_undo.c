@@ -114,11 +114,8 @@ void gist_undo_record_anno(struct ro_state *st) {
 static void region_undo_record_anno_size(struct ro_state *st, size_t idx) {
 	if (!st->out_annos || idx >= st->out_annos->n) return;
 	const struct annotation *a = &st->out_annos->items[idx];
-	struct undo_item it = {.kind = UNDO_ANNO_SIZE};
-	it.u.size.idx = idx;
-	it.u.size.width = a->width;
-	it.u.size.font_size = a->font_size;
-	undo_push(st, it);
+	undo_push(st, (struct undo_item){.kind = UNDO_ANNO_SIZE,
+									 .u.size = {.idx = idx, .width = a->width, .font_size = a->font_size}});
 }
 
 void region_undo_record_selected_sizes(struct ro_state *st, int font_filter) {
@@ -135,18 +132,13 @@ void region_undo_record_selected_sizes(struct ro_state *st, int font_filter) {
 
 void region_undo_record_anno_color(struct ro_state *st, size_t idx) {
 	if (!st->out_annos || idx >= st->out_annos->n) return;
-	struct undo_item it = {.kind = UNDO_ANNO_COLOR};
-	it.u.color.idx = idx;
-	it.u.color.color = st->out_annos->items[idx].color;
-	undo_push(st, it);
+	undo_push(st, (struct undo_item){.kind = UNDO_ANNO_COLOR,
+									 .u.color = {.idx = idx, .color = st->out_annos->items[idx].color}});
 }
 
 void region_undo_record_anno_delete(struct ro_state *st, size_t idx,
 									struct annotation *a) {
-	struct undo_item it = {.kind = UNDO_ANNO_DELETE};
-	it.u.del.idx = idx;
-	it.u.del.a = *a;
-	undo_push(st, it);
+	undo_push(st, (struct undo_item){.kind = UNDO_ANNO_DELETE, .u.del = {.idx = idx, .a = *a}});
 }
 
 void region_undo_record_anno_move(struct ro_state *st, size_t idx,
@@ -174,10 +166,7 @@ struct undo_item gist_undo_apply(struct ro_state *st, const struct undo_item *it
 	case UNDO_REGION:
 		inv.u.region.has = st->has_selection;
 		inv.u.region.r = region_sel_rect(st);
-		st->sel_x = it->u.region.r.x;
-		st->sel_y = it->u.region.r.y;
-		st->sel_w = it->u.region.r.w;
-		st->sel_h = it->u.region.r.h;
+		region_set_sel(st, it->u.region.r);
 		st->has_selection = it->u.region.has;
 		break;
 	case UNDO_ANNO_ADD:
@@ -212,20 +201,17 @@ struct undo_item gist_undo_apply(struct ro_state *st, const struct undo_item *it
 		inv.u.geom.idx = it->u.geom.idx;
 		if (annos && it->u.geom.idx < annos->n) {
 			struct annotation *a = &annos->items[it->u.geom.idx];
-			inv.u.geom.g[0] = a->x0;
-			inv.u.geom.g[1] = a->y0;
-			inv.u.geom.g[2] = a->x1;
-			inv.u.geom.g[3] = a->y1;
-			a->x0 = it->u.geom.g[0];
-			a->y0 = it->u.geom.g[1];
-			a->x1 = it->u.geom.g[2];
-			a->y1 = it->u.geom.g[3];
+			int32_t *c[4] = {&a->x0, &a->y0, &a->x1, &a->y1};
+			for (int k = 0; k < 4; k++) {
+				inv.u.geom.g[k] = *c[k];
+				*c[k] = it->u.geom.g[k];
+			}
 			annotation_update_bbox(a);
 			annos->gen++;
 		}
 		break;
 	case UNDO_ANNO_SIZE:
-		inv.u.size.idx = it->u.size.idx;
+		inv.u.size = it->u.size;
 		if (annos && it->u.size.idx < annos->n) {
 			struct annotation *a = &annos->items[it->u.size.idx];
 			inv.u.size.width = a->width;
@@ -234,20 +220,15 @@ struct undo_item gist_undo_apply(struct ro_state *st, const struct undo_item *it
 			a->font_size = it->u.size.font_size;
 			annotation_update_bbox(a);
 			annos->gen++;
-		} else {
-			inv.u.size.width = it->u.size.width;
-			inv.u.size.font_size = it->u.size.font_size;
 		}
 		break;
 	case UNDO_ANNO_COLOR:
-		inv.u.color.idx = it->u.color.idx;
+		inv.u.color = it->u.color;
 		if (annos && it->u.color.idx < annos->n) {
 			struct annotation *a = &annos->items[it->u.color.idx];
 			inv.u.color.color = a->color;
 			a->color = it->u.color.color;
 			annos->gen++;
-		} else {
-			inv.u.color.color = it->u.color.color;
 		}
 		break;
 	}

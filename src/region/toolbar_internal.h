@@ -16,9 +16,7 @@
 #define TB_ROW_GAP 4
 #define TB_SLIDER_W 110
 
-void toolbar_btn_rect_local(enum tb_action act, int32_t tw,
-							int32_t *out_x, int32_t *out_y,
-							int32_t *out_w, int32_t *out_h);
+struct rect toolbar_btn_rect_local(enum tb_action act, int32_t tw);
 
 struct tool_group {
 	enum tb_action btn;
@@ -39,12 +37,15 @@ bool region_toolbar_popup_pos(const struct ro_state *st, enum tb_action anchor,
 							  int32_t pw, int32_t place_h, int32_t gap,
 							  int32_t *out_x, int32_t *out_y);
 
+typedef void toolbar_icon_fn(cairo_t *cr, double cx, double cy, double s);
+
+static inline void toolbar_icon_stroke(cairo_t *cr, double s, double w24) {
+	cairo_set_line_width(cr, w24 * (s / 24.0));
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+}
+
 void toolbar_icon_region(cairo_t *cr, double cx, double cy, double s);
 void toolbar_icon_select(cairo_t *cr, double cx, double cy, double s);
-void toolbar_icon_text(cairo_t *cr, double cx, double cy, double s);
-void toolbar_icon_counter(cairo_t *cr, double cx, double cy, double s);
-void toolbar_icon_callout(cairo_t *cr, double cx, double cy, double s);
-void toolbar_icon_eraser(cairo_t *cr, double cx, double cy, double s);
 void toolbar_icon_text_select(cairo_t *cr, double cx, double cy, double s);
 void toolbar_icon_line_style(cairo_t *cr, double cx, double cy, double s,
 							 enum stroke_style style);

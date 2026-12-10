@@ -10,69 +10,38 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <cairo/cairo.h>
-
 static int32_t color_picker_total_h(void) {
 	return COLOR_PICKER_GRID_H + COLOR_PICKER_INPUT_GAP + COLOR_PICKER_INPUT_H;
 }
 
-void region_color_picker_rect(const struct ro_state *st,
-							  int32_t *out_x, int32_t *out_y,
-							  int32_t *out_w, int32_t *out_h) {
-	if (!region_toolbar_popup_pos(st, TB_COLOR_CURRENT, COLOR_PICKER_W,
-								  color_picker_total_h(), COLOR_PICKER_GAP,
-								  out_x, out_y)) {
-		*out_x = *out_y = *out_w = *out_h = 0;
-		return;
-	}
-	*out_w = COLOR_PICKER_W;
-	*out_h = COLOR_PICKER_GRID_H;
+struct rect region_color_picker_rect(const struct ro_state *st) {
+	struct rect r = {0, 0, COLOR_PICKER_W, COLOR_PICKER_GRID_H};
+	if (!region_toolbar_popup_pos(st, TB_COLOR_CURRENT, COLOR_PICKER_W, color_picker_total_h(),
+								  COLOR_PICKER_GAP, &r.x, &r.y))
+		return (struct rect){0};
+	return r;
 }
 
-void region_color_input_rect(const struct ro_state *st,
-							 int32_t *out_x, int32_t *out_y,
-							 int32_t *out_w, int32_t *out_h) {
-	int32_t gx, gy, gw, gh;
-	region_color_picker_rect(st, &gx, &gy, &gw, &gh);
-	if (gw <= 0) {
-		*out_x = *out_y = *out_w = *out_h = 0;
-		return;
-	}
-	*out_x = gx;
-	*out_y = gy + gh + COLOR_PICKER_INPUT_GAP;
+struct rect region_color_input_rect(const struct ro_state *st) {
+	struct rect g = region_color_picker_rect(st);
+	if (g.w <= 0) return (struct rect){0};
 	int32_t btns = st->swatch_edit >= 0 ? 2 : 1;
-	*out_w = gw - btns * (COLOR_PICKER_INPUT_H + COLOR_PICKER_INPUT_BTN_GAP);
-	*out_h = COLOR_PICKER_INPUT_H;
+	return (struct rect){g.x, g.y + g.h + COLOR_PICKER_INPUT_GAP,
+						 g.w - btns * (COLOR_PICKER_INPUT_H + COLOR_PICKER_INPUT_BTN_GAP), COLOR_PICKER_INPUT_H};
 }
 
-void region_color_eyedropper_rect(const struct ro_state *st,
-								  int32_t *out_x, int32_t *out_y,
-								  int32_t *out_w, int32_t *out_h);
-
-void region_color_reset_rect(const struct ro_state *st,
-							 int32_t *out_x, int32_t *out_y,
-							 int32_t *out_w, int32_t *out_h) {
-	if (st->swatch_edit < 0) {
-		*out_x = *out_y = *out_w = *out_h = 0;
-		return;
-	}
-	region_color_eyedropper_rect(st, out_x, out_y, out_w, out_h);
-	if (*out_w > 0) *out_x -= COLOR_PICKER_INPUT_H + COLOR_PICKER_INPUT_BTN_GAP;
+struct rect region_color_eyedropper_rect(const struct ro_state *st) {
+	struct rect g = region_color_picker_rect(st);
+	if (g.w <= 0) return (struct rect){0};
+	return (struct rect){g.x + g.w - COLOR_PICKER_INPUT_H, g.y + g.h + COLOR_PICKER_INPUT_GAP, COLOR_PICKER_INPUT_H,
+						 COLOR_PICKER_INPUT_H};
 }
 
-void region_color_eyedropper_rect(const struct ro_state *st,
-								  int32_t *out_x, int32_t *out_y,
-								  int32_t *out_w, int32_t *out_h) {
-	int32_t gx, gy, gw, gh;
-	region_color_picker_rect(st, &gx, &gy, &gw, &gh);
-	if (gw <= 0) {
-		*out_x = *out_y = *out_w = *out_h = 0;
-		return;
-	}
-	*out_x = gx + gw - COLOR_PICKER_INPUT_H;
-	*out_y = gy + gh + COLOR_PICKER_INPUT_GAP;
-	*out_w = COLOR_PICKER_INPUT_H;
-	*out_h = COLOR_PICKER_INPUT_H;
+struct rect region_color_reset_rect(const struct ro_state *st) {
+	if (st->swatch_edit < 0) return (struct rect){0};
+	struct rect r = region_color_eyedropper_rect(st);
+	if (r.w > 0) r.x -= COLOR_PICKER_INPUT_H + COLOR_PICKER_INPUT_BTN_GAP;
+	return r;
 }
 
 void gcp_hsl_to_rgb(double h, double s, double l, double *r, double *g, double *b) {
@@ -104,25 +73,14 @@ void gcp_hsl_to_rgb(double h, double s, double l, double *r, double *g, double *
 
 bool region_color_picker_pick(const struct ro_state *st, int32_t abs_x, int32_t abs_y,
 							  uint32_t *out_color) {
-	int32_t px, py, pw, ph;
-	region_color_picker_rect(st, &px, &py, &pw, &ph);
-	if (pw <= 0 || ph <= 0) return false;
-	int32_t lx = abs_x - px;
-	int32_t ly = abs_y - py;
-	if (lx < 0) lx = 0;
-	if (lx >= pw) lx = pw - 1;
-	if (ly < 0) ly = 0;
-	if (ly >= ph) ly = ph - 1;
-	double h = (double)lx / (double)pw * 360.0;
-	double l = 1.0 - (double)ly / (double)(ph - 1);
+	struct rect p = region_color_picker_rect(st);
+	if (p.w <= 0 || p.h <= 0) return false;
+	int32_t lx = i32max(0, i32min(abs_x - p.x, p.w - 1));
+	int32_t ly = i32max(0, i32min(abs_y - p.y, p.h - 1));
+	double h = (double)lx / (double)p.w * 360.0;
+	double l = 1.0 - (double)ly / (double)(p.h - 1);
 	double rd, gd, bd;
 	gcp_hsl_to_rgb(h, 1.0, l, &rd, &gd, &bd);
-	uint32_t r = (uint32_t)(rd * 255.0 + 0.5);
-	uint32_t g = (uint32_t)(gd * 255.0 + 0.5);
-	uint32_t b = (uint32_t)(bd * 255.0 + 0.5);
-	if (r > 255) r = 255;
-	if (g > 255) g = 255;
-	if (b > 255) b = 255;
-	*out_color = (r << 16) | (g << 8) | b;
+	*out_color = (uint32_t)(rd * 255.0 + 0.5) << 16 | (uint32_t)(gd * 255.0 + 0.5) << 8 | (uint32_t)(bd * 255.0 + 0.5);
 	return true;
 }

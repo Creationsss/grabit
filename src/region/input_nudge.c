@@ -7,7 +7,6 @@
 #include "region/wlr_state.h"
 
 #include <stdint.h>
-#include <unistd.h>
 
 #define NUDGE_DELAY_MS 300
 #define NUDGE_REPEAT_MS 30
@@ -18,10 +17,8 @@
 
 static void nudge_apply(struct ro_state *st, int32_t dx, int32_t dy) {
 	if (st->shift_held) {
-		st->sel_w += dx;
-		st->sel_h += dy;
-		if (st->sel_w < 1) st->sel_w = 1;
-		if (st->sel_h < 1) st->sel_h = 1;
+		st->sel_w = i32max(1, st->sel_w + dx);
+		st->sel_h = i32max(1, st->sel_h + dy);
 		if (st->bounds.w > 0 && st->bounds.h > 0) {
 			if (st->sel_x + st->sel_w > st->bounds.x + st->bounds.w)
 				st->sel_w = st->bounds.x + st->bounds.w - st->sel_x;
@@ -76,8 +73,7 @@ void region_nudge_tick(struct ro_state *st) {
 		return;
 	}
 	st->nudge_ticks++;
-	int32_t step = st->nudge_ticks / NUDGE_ACCEL_TICKS + 1;
-	if (step > NUDGE_STEP_MAX) step = NUDGE_STEP_MAX;
+	int32_t step = i32min(st->nudge_ticks / NUDGE_ACCEL_TICKS + 1, NUDGE_STEP_MAX);
 	int32_t dx = nudge_dx(st->nudge_held);
 	int32_t dy = nudge_dy(st->nudge_held);
 	if (dx == 0 && dy == 0) return;

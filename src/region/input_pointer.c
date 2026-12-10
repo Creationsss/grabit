@@ -15,8 +15,6 @@
 #include <linux/input-event-codes.h>
 
 #include <wayland-client.h>
-#include <wayland-cursor.h>
-#include <xkbcommon/xkbcommon.h>
 
 #include "region/input_internal.h"
 #include "region/render_internal.h"
@@ -24,19 +22,32 @@
 
 #include <math.h>
 
+static void set_cursor_pos(struct ro_state *st, wl_fixed_t sx, wl_fixed_t sy) {
+	const struct grabit_output *go = st->cursor_on->go;
+	st->ui_x = st->cursor_x = go->x + wl_fixed_to_int(sx);
+	st->ui_y = st->cursor_y = go->y + wl_fixed_to_int(sy);
+	st->ui_fx = go->x + wl_fixed_to_double(sx);
+	st->ui_fy = go->y + wl_fixed_to_double(sy);
+	region_window_cursor_from_ui(st);
+	st->cursor_seen = true;
+}
+
 static bool enter_output(struct ro_state *st, struct wl_surface *surface,
 						 wl_fixed_t sx, wl_fixed_t sy) {
 	struct ro_output *o = region_render_find_by_surface(st, surface);
 	if (!o) return false;
 	st->cursor_on = o;
 	if (!st->win) gren_overlay_view(o);
-	st->ui_x = st->cursor_x = o->go->x + wl_fixed_to_int(sx);
-	st->ui_y = st->cursor_y = o->go->y + wl_fixed_to_int(sy);
-	st->ui_fx = o->go->x + wl_fixed_to_double(sx);
-	st->ui_fy = o->go->y + wl_fixed_to_double(sy);
-	region_window_cursor_from_ui(st);
-	st->cursor_seen = true;
+	set_cursor_pos(st, sx, sy);
 	return true;
+}
+
+static void button_event(struct ro_state *st, uint32_t serial, uint32_t time, uint32_t button,
+						 uint32_t state) {
+	if (region_window_button(st, serial, time, button, state))
+		region_render_request_redraw_all(st);
+	else
+		ginp_button_event(st, time, button, state);
 }
 
 static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial,
@@ -78,14 +89,8 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 }
 
 static void motion_event(struct ro_state *st, wl_fixed_t sx, wl_fixed_t sy) {
-	if (st->cleanup) return;
-	if (!st->cursor_on) return;
-	st->ui_x = st->cursor_x = st->cursor_on->go->x + wl_fixed_to_int(sx);
-	st->ui_y = st->cursor_y = st->cursor_on->go->y + wl_fixed_to_int(sy);
-	st->ui_fx = st->cursor_on->go->x + wl_fixed_to_double(sx);
-	st->ui_fy = st->cursor_on->go->y + wl_fixed_to_double(sy);
-	region_window_cursor_from_ui(st);
-	st->cursor_seen = true;
+	if (st->cleanup || !st->cursor_on) return;
+	set_cursor_pos(st, sx, sy);
 
 	if (region_window_motion(st)) {
 		ginp_refresh_cursor(st);
@@ -125,14 +130,8 @@ static void motion_event(struct ro_state *st, wl_fixed_t sx, wl_fixed_t sy) {
 		} else if (st->anno_drag >= 0) {
 			struct annotation *a = region_anno_selected(st);
 			if (a) {
-				if (st->anno_drag & 1)
-					a->x1 = st->cursor_x;
-				else
-					a->x0 = st->cursor_x;
-				if (st->anno_drag & 2)
-					a->y1 = st->cursor_y;
-				else
-					a->y0 = st->cursor_y;
+				*(st->anno_drag & 1 ? &a->x1 : &a->x0) = st->cursor_x;
+				*(st->anno_drag & 2 ? &a->y1 : &a->y0) = st->cursor_y;
 				annotation_update_bbox(a);
 			}
 		} else if (st->drawing && tool_uses_points(st->current_tool)) {
@@ -184,13 +183,10 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 		for (size_t i = 0; i < st->out_annos->n; i++) {
 			struct annotation *a = &st->out_annos->items[i];
 			if (!a->selected) continue;
-			if (tool_uses_font(a->tool)) {
-				int32_t fv = a->font_size - n * 2;
-				a->font_size = fv < FONT_MIN ? FONT_MIN : (fv > FONT_MAX ? FONT_MAX : fv);
-			} else {
-				int32_t wv = a->width - n;
-				a->width = wv < WIDTH_MIN ? WIDTH_MIN : (wv > WIDTH_MAX ? WIDTH_MAX : wv);
-			}
+			if (tool_uses_font(a->tool))
+				a->font_size = i32max(FONT_MIN, i32min(a->font_size - n * 2, FONT_MAX));
+			else
+				a->width = i32max(WIDTH_MIN, i32min(a->width - n, WIDTH_MAX));
 			annotation_update_bbox(a);
 		}
 		st->out_annos->gen++;
@@ -201,9 +197,7 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 	int32_t lo, hi;
 	int32_t cur = region_active_slider(st, &lo, &hi);
 	int32_t step = region_tool_uses_font(st) ? 2 : 1;
-	int32_t v = cur - n * step;
-	if (v < lo) v = lo;
-	if (v > hi) v = hi;
+	int32_t v = i32max(lo, i32min(cur - n * step, hi));
 	if (v == cur) return;
 	region_apply_slider(st, v, false);
 	region_render_request_redraw_all(st);
@@ -221,11 +215,7 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 	(void)p;
 	struct ro_state *st = data;
 	if (st->cleanup) return;
-	if (region_window_button(st, serial, time, button, state)) {
-		region_render_request_redraw_all(st);
-		return;
-	}
-	ginp_button_event(st, time, button, state);
+	button_event(st, serial, time, button, state);
 }
 
 static void touch_down(void *data, struct wl_touch *t, uint32_t serial, uint32_t time,
@@ -252,11 +242,7 @@ static void touch_up(void *data, struct wl_touch *t, uint32_t serial, uint32_t t
 	(void)t;
 	struct ro_state *st = data;
 	if (st->cleanup || !gtouch_release(&st->touch_slot, id)) return;
-	if (region_window_button(st, serial, time, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED)) {
-		region_render_request_redraw_all(st);
-		return;
-	}
-	ginp_button_event(st, time, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED);
+	button_event(st, serial, time, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED);
 }
 
 static void touch_motion(void *data, struct wl_touch *t, uint32_t time, int32_t id,

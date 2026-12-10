@@ -9,6 +9,7 @@
 #include "region/wlr_state.h"
 
 #include "cairo_util.h"
+#include "ui/widgets.h"
 #include "ui_colors.h"
 #include "ui_theme.h"
 #include "wl/wl.h"
@@ -93,22 +94,20 @@ static void render_grid(cairo_t *cr, struct ro_state *st, int32_t S,
 }
 
 static void render_input(cairo_t *cr, const struct ro_output *o, int32_t S) {
-	int32_t ix, iy, iw, ih;
-	region_color_input_rect(o->st, &ix, &iy, &iw, &ih);
-	double dix = (double)(ix - o->go->x) * S;
-	double diy = (double)(iy - o->go->y) * S;
-	double diw = (double)iw * S;
-	double dih = (double)ih * S;
+	struct rect in = region_color_input_rect(o->st);
+	double dix = (double)(in.x - o->go->x) * S;
+	double diy = (double)(in.y - o->go->y) * S;
+	double diw = (double)in.w * S;
+	double dih = (double)in.h * S;
 
 	double br = grabit_ui_radius(GUI_R_BTN) * S;
 	cairo_set_source_rgba(cr, GUI_C_SURFACE, 1);
 	grabit_cairo_rect_r(cr, dix, diy, diw, dih, br);
 	cairo_fill(cr);
-	if (o->st->color_input_active) {
+	if (o->st->color_input_active)
 		cairo_set_source_rgba(cr, GUI_C_ACCENT, 1);
-	} else {
+	else
 		cairo_set_source_rgba(cr, GUI_C_INK, 0.25);
-	}
 	cairo_set_line_width(cr, (double)S);
 	grabit_cairo_rect_r_inset(cr, dix, diy, diw, dih, br, (double)S);
 	cairo_stroke(cr);
@@ -127,14 +126,11 @@ static void render_input(cairo_t *cr, const struct ro_output *o, int32_t S) {
 	cairo_stroke(cr);
 
 	char text[16];
-	if (o->st->color_input_active) {
+	if (o->st->color_input_active)
 		snprintf(text, sizeof text, "#%s", o->st->color_input_buf);
-	} else {
+	else
 		snprintf(text, sizeof text, "#%06X", cur & 0xFFFFFFu);
-	}
-	cairo_select_font_face(cr, "monospace",
-						   CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-	cairo_set_font_size(cr, 14.0 * S);
+	ui_set_mono_font(cr, 14.0 * S, CAIRO_FONT_WEIGHT_BOLD);
 	cairo_text_extents_t ext;
 	cairo_text_extents(cr, text, &ext);
 	double text_x = sx + sw + (double)COLOR_PICKER_TEXT_GAP * S;
@@ -155,7 +151,7 @@ static void render_input(cairo_t *cr, const struct ro_output *o, int32_t S) {
 
 static void render_picker_btn(cairo_t *cr, const struct ro_output *o, int32_t S,
 							  struct rect r, bool accent, double icon_a,
-							  void (*icon)(cairo_t *, double, double, double)) {
+							  toolbar_icon_fn *icon) {
 	if (r.w <= 0 || r.h <= 0) return;
 	double bx = (double)(r.x - o->go->x) * S;
 	double by = (double)(r.y - o->go->y) * S;
@@ -163,8 +159,7 @@ static void render_picker_btn(cairo_t *cr, const struct ro_output *o, int32_t S,
 	double bh = (double)r.h * S;
 	double rr = grabit_ui_radius(GUI_R_BTN) * S;
 	if (accent)
-		cairo_set_source_rgba(cr, GUI_C_ACCENT,
-							  0.92);
+		cairo_set_source_rgba(cr, GUI_C_ACCENT, 0.92);
 	else
 		cairo_set_source_rgba(cr, GUI_C_RAISED, 1);
 	grabit_cairo_rect_r(cr, bx, by, bw, bh, rr);
@@ -178,8 +173,7 @@ static void render_picker_btn(cairo_t *cr, const struct ro_output *o, int32_t S,
 }
 
 static void render_reset_btn(cairo_t *cr, const struct ro_output *o, int32_t S) {
-	struct rect r;
-	region_color_reset_rect(o->st, &r.x, &r.y, &r.w, &r.h);
+	struct rect r = region_color_reset_rect(o->st);
 	if (r.w <= 0) return;
 	size_t si = (size_t)o->st->swatch_edit;
 	bool at_default = o->st->swatches[si] == edit_swatch_default(si);
@@ -187,24 +181,20 @@ static void render_reset_btn(cairo_t *cr, const struct ro_output *o, int32_t S) 
 }
 
 static void render_eyedropper_btn(cairo_t *cr, const struct ro_output *o, int32_t S) {
-	struct rect r;
-	region_color_eyedropper_rect(o->st, &r.x, &r.y, &r.w, &r.h);
-	render_picker_btn(cr, o, S, r, o->st->eyedropper_mode, 1.0,
+	render_picker_btn(cr, o, S, region_color_eyedropper_rect(o->st), o->st->eyedropper_mode, 1.0,
 					  toolbar_icon_color_picker);
 }
 
 void region_color_picker_render(cairo_t *cr, const struct ro_output *o) {
 	if (!o->st->color_picker_open) return;
-	int32_t px, py, pw, ph;
-	region_color_picker_rect(o->st, &px, &py, &pw, &ph);
-	if (pw <= 0 || ph <= 0) return;
-	if (!grabit_output_overlaps(o->go, (struct rect){px, py, pw, ph})) return;
+	struct rect p = region_color_picker_rect(o->st);
+	if (p.w <= 0 || p.h <= 0 || !grabit_output_overlaps(o->go, p)) return;
 
 	int32_t S = o->scale;
-	double dx = (double)(px - o->go->x) * S;
-	double dy = (double)(py - o->go->y) * S;
-	double dw = (double)pw * S;
-	double dh = (double)ph * S;
+	double dx = (double)(p.x - o->go->x) * S;
+	double dy = (double)(p.y - o->go->y) * S;
+	double dw = (double)p.w * S;
+	double dh = (double)p.h * S;
 
 	cairo_save(cr);
 	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);

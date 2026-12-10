@@ -19,14 +19,21 @@
 #include <poll.h>
 #include <stdlib.h>
 #include <sys/timerfd.h>
-#include <unistd.h>
 
 #include <wayland-client.h>
-#include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "cursor-shape-v1-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
+
+static int timer_fd_if(bool on) {
+	return on ? timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK) : -1;
+}
+
+static int add_poll_fd(struct pollfd *p, int *n, int fd) {
+	if (fd < 0) return -1;
+	p[*n] = (struct pollfd){.fd = fd, .events = POLLIN};
+	return (*n)++;
+}
 
 static int region_run(struct grabit_wl_state *s, struct config *cfg,
 					  const struct image *frozen,
@@ -108,57 +115,21 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 		return -1;
 	}
 
-	st.undo_timer_fd = annotate_mode
-						   ? timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK)
-						   : -1;
-	st.tooltip_timer_fd = annotate_mode
-							  ? timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK)
-							  : -1;
-	st.nudge_timer_fd = (annotate_mode || st.confirm_mode)
-							? timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK)
-							: -1;
+	st.undo_timer_fd = timer_fd_if(annotate_mode);
+	st.tooltip_timer_fd = timer_fd_if(annotate_mode);
+	st.nudge_timer_fd = timer_fd_if(annotate_mode || st.confirm_mode);
 
 	gregion_seat_acquire(&st, s);
 
-	if (s->cursor_shape_manager && st.pointer) {
-		st.cursor_shape = wp_cursor_shape_manager_v1_get_pointer(
-			s->cursor_shape_manager, st.pointer);
-	} else if (st.pointer) {
-		int32_t max_scale = 1;
-		for (size_t i = 0; i < s->n_outputs; i++) {
-			if (s->outputs[i]->scale > max_scale) max_scale = s->outputs[i]->scale;
-		}
-		st.cursor_theme = grabit_cursor_theme_load(s->shm, max_scale);
-	}
+	st.cursor_theme = grabit_cursor_begin(s, st.pointer, grabit_wl_max_scale(s), &st.cursor_shape);
 	if (st.pointer && !st.cursor_shape && !st.cursor_theme) {
 		log_warn("region: no cursor theme found; cursor may be invisible");
 	} else if (st.cursor_theme) {
-		static const char *const cross_names[] = {
-			"crosshair",
-			"tcross",
-			"cross",
-			"cell",
-			"left_ptr",
-			"default",
-			"arrow",
-			NULL,
-		};
-		static const char *const text_names[] = {
-			"text",
-			"xterm",
-			"ibeam",
-			"left_ptr",
-			NULL,
-		};
-		static const char *const move_names[] = {
-			"fleur",
-			"move",
-			"grabbing",
-			"grab",
-			"all-scroll",
-			"left_ptr",
-			NULL,
-		};
+		static const char *const cross_names[] = {"crosshair", "tcross", "cross", "cell",
+												  "left_ptr", "default", "arrow", NULL};
+		static const char *const text_names[] = {"text", "xterm", "ibeam", "left_ptr", NULL};
+		static const char *const move_names[] = {"fleur", "move", "grabbing", "grab",
+												 "all-scroll", "left_ptr", NULL};
 		static const char *const resize_names[8][4] = {
 			{"nw-resize", "top_left_corner", "size_fdiag", NULL},
 			{"n-resize", "top_side", "size_ver", NULL},
@@ -174,9 +145,8 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 		st.cursor_default = grabit_cursor_load_default(st.cursor_theme);
 		st.cursor_move = grabit_cursor_load_first(st.cursor_theme, move_names);
 		st.cursor_hand = grabit_cursor_load_hand(st.cursor_theme);
-		for (size_t i = 0; i < 8; i++) {
+		for (size_t i = 0; i < 8; i++)
 			st.cursor_resize[i] = grabit_cursor_load_first(st.cursor_theme, resize_names[i]);
-		}
 		if (!st.cursor) log_warn("region: cursor theme has no usable cursor");
 		if (st.cursor)
 			st.cursor_surface = wl_compositor_create_surface(s->compositor);
@@ -185,10 +155,7 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 	if (!st.win) gregion_create_surfaces(&st, s);
 
 	if (preset && preset->w > 0 && preset->h > 0) {
-		st.sel_x = preset->x;
-		st.sel_y = preset->y;
-		st.sel_w = preset->w;
-		st.sel_h = preset->h;
+		region_set_sel(&st, *preset);
 		st.has_selection = true;
 		if (annotate_mode) st.region_locked = true;
 	}
@@ -212,33 +179,16 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 		}
 
 		struct pollfd pfds[4 + TEXTSEL_JOBS];
-		pfds[0].fd = wl_display_get_fd(s->display);
-		pfds[0].events = POLLIN;
-		int nfds = 1;
-		int undo_idx = -1, tip_idx = -1, nudge_idx = -1;
+		int nfds = 0;
+		add_poll_fd(pfds, &nfds, wl_display_get_fd(s->display));
+		int undo_idx = add_poll_fd(pfds, &nfds, st.undo_timer_fd);
+		int tip_idx = add_poll_fd(pfds, &nfds, st.tooltip_timer_fd);
+		int nudge_idx = add_poll_fd(pfds, &nfds, st.nudge_timer_fd);
 		struct grabit_job *jobs[TEXTSEL_JOBS];
 		size_t n_jobs = textsel_jobs(&st, jobs);
 		int job_idx[TEXTSEL_JOBS];
-		if (st.undo_timer_fd >= 0) {
-			pfds[nfds].fd = st.undo_timer_fd;
-			pfds[nfds].events = POLLIN;
-			undo_idx = nfds++;
-		}
-		if (st.tooltip_timer_fd >= 0) {
-			pfds[nfds].fd = st.tooltip_timer_fd;
-			pfds[nfds].events = POLLIN;
-			tip_idx = nfds++;
-		}
-		if (st.nudge_timer_fd >= 0) {
-			pfds[nfds].fd = st.nudge_timer_fd;
-			pfds[nfds].events = POLLIN;
-			nudge_idx = nfds++;
-		}
-		for (size_t j = 0; j < n_jobs; j++) {
-			pfds[nfds].fd = jobs[j]->fd;
-			pfds[nfds].events = POLLIN;
-			job_idx[j] = nfds++;
-		}
+		for (size_t j = 0; j < n_jobs; j++)
+			job_idx[j] = add_poll_fd(pfds, &nfds, jobs[j]->fd);
 
 		if (poll(pfds, (nfds_t)nfds, -1) < 0) {
 			wl_display_cancel_read(s->display);
@@ -286,21 +236,15 @@ static int region_run(struct grabit_wl_state *s, struct config *cfg,
 				region_render_request_redraw_all(&st);
 			}
 		}
-		if (nudge_idx >= 0 && (pfds[nudge_idx].revents & POLLIN)) {
-			region_nudge_tick(&st);
-		}
-		for (size_t j = 0; j < n_jobs; j++) {
+		if (nudge_idx >= 0 && (pfds[nudge_idx].revents & POLLIN)) region_nudge_tick(&st);
+		for (size_t j = 0; j < n_jobs; j++)
 			if (jobs[j]->fd >= 0 && pfds[job_idx[j]].revents) textsel_job_ready(&st, jobs[j]);
-		}
 	}
 loop_done:;
 
 	int rc = REGION_SELECT_CANCELLED;
 	if (!st.cancelled && st.has_selection) {
-		out->x = st.sel_x;
-		out->y = st.sel_y;
-		out->w = st.sel_w;
-		out->h = st.sel_h;
+		*out = region_sel_rect(&st);
 		rc = st.popout ? REGION_SELECT_POPOUT : 0;
 	}
 	if (inout_color) *inout_color = st.current_color;
@@ -321,13 +265,12 @@ loop_done:;
 	if (annotate_mode && cfg && st.swatches_dirty) persist_swatches(cfg, st.swatches);
 
 	if (annotate_mode && cfg && !st.win && st.tb_moved && st.tb_place == TB_PLACE_TOP) {
-		int32_t tx, ty, tw, th;
-		const struct grabit_output *to;
-		region_toolbar_rect(&st, &to, &tx, &ty, &tw, &th);
-		const struct grabit_output *anchor = grabit_wl_output_at(s, tx, ty);
+		struct rect t;
+		const struct grabit_output *to = region_toolbar_rect(&st, &t);
+		const struct grabit_output *anchor = grabit_wl_output_at(s, t.x, t.y);
 		if (!anchor) anchor = to;
 		if (anchor && anchor->name)
-			persist_toolbar_pos(cfg, anchor->name, tx - anchor->x, ty - anchor->y);
+			persist_toolbar_pos(cfg, anchor->name, t.x - anchor->x, t.y - anchor->y);
 	}
 
 	gregion_select_teardown(&st, s);

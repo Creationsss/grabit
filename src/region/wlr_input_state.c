@@ -11,26 +11,24 @@
 
 #include "region/input_state_internal.h"
 
+static const int8_t HANDLE_DX[8] = {-1, 0, 1, 1, 1, 0, -1, -1};
+static const int8_t HANDLE_DY[8] = {-1, -1, -1, 0, 1, 1, 1, 0};
+
+static int handle_of(int dx, int dy) {
+	for (int i = 0; i < 8; i++)
+		if (HANDLE_DX[i] == dx && HANDLE_DY[i] == dy) return i;
+	return HANDLE_NONE;
+}
+
 void region_handle_points(const struct ro_state *st, int32_t hx[8], int32_t hy[8]) {
 	int32_t l = st->sel_x, r = st->sel_x + st->sel_w;
 	int32_t t = st->sel_y, b = st->sel_y + st->sel_h;
-	int32_t mx = (l + r) / 2, my = (t + b) / 2;
-	hx[HANDLE_NW] = l;
-	hy[HANDLE_NW] = t;
-	hx[HANDLE_N] = mx;
-	hy[HANDLE_N] = t;
-	hx[HANDLE_NE] = r;
-	hy[HANDLE_NE] = t;
-	hx[HANDLE_E] = r;
-	hy[HANDLE_E] = my;
-	hx[HANDLE_SE] = r;
-	hy[HANDLE_SE] = b;
-	hx[HANDLE_S] = mx;
-	hy[HANDLE_S] = b;
-	hx[HANDLE_SW] = l;
-	hy[HANDLE_SW] = b;
-	hx[HANDLE_W] = l;
-	hy[HANDLE_W] = my;
+	for (int i = 0; i < 8; i++) {
+		hx[i] = HANDLE_DX[i] < 0 ? l : HANDLE_DX[i] > 0 ? r
+														: (l + r) / 2;
+		hy[i] = HANDLE_DY[i] < 0 ? t : HANDLE_DY[i] > 0 ? b
+														: (t + b) / 2;
+	}
 }
 
 int region_handle_at(const struct ro_state *st, int32_t x, int32_t y) {
@@ -45,44 +43,6 @@ int region_handle_at(const struct ro_state *st, int32_t x, int32_t y) {
 	return HANDLE_NONE;
 }
 
-static int flip_handle_x(int h) {
-	switch (h) {
-	case HANDLE_NW:
-		return HANDLE_NE;
-	case HANDLE_NE:
-		return HANDLE_NW;
-	case HANDLE_E:
-		return HANDLE_W;
-	case HANDLE_SE:
-		return HANDLE_SW;
-	case HANDLE_SW:
-		return HANDLE_SE;
-	case HANDLE_W:
-		return HANDLE_E;
-	default:
-		return h;
-	}
-}
-
-static int flip_handle_y(int h) {
-	switch (h) {
-	case HANDLE_NW:
-		return HANDLE_SW;
-	case HANDLE_N:
-		return HANDLE_S;
-	case HANDLE_NE:
-		return HANDLE_SE;
-	case HANDLE_SE:
-		return HANDLE_NE;
-	case HANDLE_S:
-		return HANDLE_N;
-	case HANDLE_SW:
-		return HANDLE_NW;
-	default:
-		return h;
-	}
-}
-
 void region_clamp_move(struct ro_state *st) {
 	if (st->bounds.w <= 0 || st->bounds.h <= 0) return;
 	if (st->sel_x < st->bounds.x) st->sel_x = st->bounds.x;
@@ -94,6 +54,8 @@ void region_clamp_move(struct ro_state *st) {
 }
 
 void region_apply_handle_drag(struct ro_state *st) {
+	int h = st->handle_dragging;
+	if (h < 0 || h >= 8) return;
 	int32_t l = st->sel_x, r = st->sel_x + st->sel_w;
 	int32_t t = st->sel_y, b = st->sel_y + st->sel_h;
 	int32_t cx = st->cursor_x, cy = st->cursor_y;
@@ -101,52 +63,8 @@ void region_apply_handle_drag(struct ro_state *st) {
 		cx = i32min(i32max(cx, st->bounds.x), st->bounds.x + st->bounds.w);
 		cy = i32min(i32max(cy, st->bounds.y), st->bounds.y + st->bounds.h);
 	}
-	switch (st->handle_dragging) {
-	case HANDLE_NW:
-		l = cx;
-		t = cy;
-		break;
-	case HANDLE_N:
-		t = cy;
-		break;
-	case HANDLE_NE:
-		r = cx;
-		t = cy;
-		break;
-	case HANDLE_E:
-		r = cx;
-		break;
-	case HANDLE_SE:
-		r = cx;
-		b = cy;
-		break;
-	case HANDLE_S:
-		b = cy;
-		break;
-	case HANDLE_SW:
-		l = cx;
-		b = cy;
-		break;
-	case HANDLE_W:
-		l = cx;
-		break;
-	default:
-		return;
-	}
-	if (l > r) {
-		int32_t tmp = l;
-		l = r;
-		r = tmp;
-		st->handle_dragging = flip_handle_x(st->handle_dragging);
-	}
-	if (t > b) {
-		int32_t tmp = t;
-		t = b;
-		b = tmp;
-		st->handle_dragging = flip_handle_y(st->handle_dragging);
-	}
-	st->sel_x = l;
-	st->sel_y = t;
-	st->sel_w = r - l;
-	st->sel_h = b - t;
+	if (HANDLE_DX[h]) *(HANDLE_DX[h] < 0 ? &l : &r) = cx;
+	if (HANDLE_DY[h]) *(HANDLE_DY[h] < 0 ? &t : &b) = cy;
+	st->handle_dragging = handle_of(l > r ? -HANDLE_DX[h] : HANDLE_DX[h], t > b ? -HANDLE_DY[h] : HANDLE_DY[h]);
+	region_set_sel(st, rect_from_corners(l, t, r, b));
 }

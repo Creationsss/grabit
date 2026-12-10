@@ -20,6 +20,7 @@ struct wl_keyboard;
 struct wl_callback;
 struct wl_data_device;
 struct wl_data_offer;
+struct wl_array;
 struct xdg_surface;
 struct xdg_toplevel;
 struct wp_viewport;
@@ -29,6 +30,7 @@ struct wp_fractional_scale_v1;
 #define UI_BORDER 6
 #define UI_MIN_W 640
 #define UI_MIN_H 420
+#define UI_DOUBLE_CLICK_MS 400
 
 enum ui_hit {
 	UI_HIT_NONE = 0,
@@ -132,7 +134,11 @@ void ui_window_damage(struct ui_window *w);
 int ui_window_run(struct ui_window *w);
 
 enum ui_hit ui_frame_hit(const struct ui_window *w, double x, double y);
+uint32_t ui_hit_edge(enum ui_hit hit);
+void ui_window_configure_toplevel(struct ui_window *w, int32_t width, int32_t height,
+								  const struct wl_array *states);
 bool ui_window_snapped(const struct ui_window *w);
+bool ui_window_pick_size(const struct ui_window *w, int32_t *width, int32_t *height);
 double ui_window_panel_radius(const struct ui_window *w);
 void ui_frame_draw(struct ui_window *w, cairo_t *cr);
 

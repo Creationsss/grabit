@@ -14,11 +14,17 @@
 #include <linux/input-event-codes.h>
 
 #include <wayland-client.h>
-#include <wayland-cursor.h>
-#include <xkbcommon/xkbcommon.h>
 
 #include "region/edit_persist.h"
 #include "region/input_internal.h"
+
+static void start_select_drag(struct ro_state *st) {
+	region_undo_begin(st);
+	st->dragging = true;
+	st->drag_x0 = st->cursor_x;
+	st->drag_y0 = st->cursor_y;
+	region_update_selection(st);
+}
 
 void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 					   uint32_t state) {
@@ -102,32 +108,20 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 	}
 
 	if (st->color_picker_open && state == WL_POINTER_BUTTON_STATE_PRESSED) {
-		struct rect pr, ir, er;
-		region_color_picker_rect(st, &pr.x, &pr.y, &pr.w, &pr.h);
-		region_color_input_rect(st, &ir.x, &ir.y, &ir.w, &ir.h);
-		region_color_eyedropper_rect(st, &er.x, &er.y, &er.w, &er.h);
-		bool inside_grid = pr.w > 0 && pr.h > 0 &&
-						   rect_contains(pr, st->ui_x, st->ui_y);
-		bool inside_input = ir.w > 0 && ir.h > 0 &&
-							rect_contains(ir, st->ui_x, st->ui_y);
-		bool inside_eyedropper = er.w > 0 && er.h > 0 &&
-								 rect_contains(er, st->ui_x, st->ui_y);
-		struct rect rr;
-		region_color_reset_rect(st, &rr.x, &rr.y, &rr.w, &rr.h);
-		if (rr.w > 0 && rr.h > 0 && rect_contains(rr, st->ui_x, st->ui_y)) {
+		if (rect_contains(region_color_reset_rect(st), st->ui_x, st->ui_y)) {
 			region_apply_color(st, edit_swatch_default((size_t)st->swatch_edit), true);
 			st->color_input_active = false;
 			region_render_request_redraw_all(st);
 			return;
 		}
-		if (inside_eyedropper) {
+		if (rect_contains(region_color_eyedropper_rect(st), st->ui_x, st->ui_y)) {
 			st->eyedropper_mode = !st->eyedropper_mode;
 			st->color_input_active = false;
 			ginp_refresh_cursor(st);
 			region_render_request_redraw_all(st);
 			return;
 		}
-		if (inside_grid) {
+		if (rect_contains(region_color_picker_rect(st), st->ui_x, st->ui_y)) {
 			st->color_input_active = false;
 			uint32_t picked = 0;
 			if (region_color_picker_pick(st, st->ui_x, st->ui_y, &picked))
@@ -136,7 +130,7 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 			region_render_request_redraw_all(st);
 			return;
 		}
-		if (inside_input) {
+		if (rect_contains(region_color_input_rect(st), st->ui_x, st->ui_y)) {
 			st->color_input_active = true;
 			snprintf(st->color_input_buf, sizeof st->color_input_buf,
 					 "%06X", region_active_color(st) & 0xFFFFFFu);
@@ -151,9 +145,7 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 			st->color_input_active = false;
 			st->color_input_len = 0;
 		}
-		if (st->eyedropper_mode) {
-			/* fall through to eyedropper sample below; keep panel open */
-		} else if (!region_toolbar_contains(st, st->ui_x, st->ui_y)) {
+		if (!st->eyedropper_mode && !region_toolbar_contains(st, st->ui_x, st->ui_y)) {
 			st->color_picker_open = false;
 			ginp_refresh_cursor(st);
 			region_render_request_redraw_all(st);
@@ -177,10 +169,7 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 			region_render_request_redraw_all(st);
 			return;
 		}
-		struct rect pr;
-		region_tool_picker_rect(st, &pr.x, &pr.y, &pr.w, &pr.h);
-		if (pr.w > 0 && rect_contains(pr, st->ui_x, st->ui_y))
-			return;
+		if (rect_contains(region_tool_picker_rect(st), st->ui_x, st->ui_y)) return;
 		if (!region_toolbar_contains(st, st->ui_x, st->ui_y)) {
 			st->picker_group = TB_NONE;
 			region_render_request_redraw_all(st);
@@ -204,11 +193,7 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 
 	if (!st->region_locked) {
 		if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
-			region_undo_begin(st);
-			st->dragging = true;
-			st->drag_x0 = st->cursor_x;
-			st->drag_y0 = st->cursor_y;
-			region_update_selection(st);
+			start_select_drag(st);
 		} else {
 			st->dragging = false;
 			if (st->has_selection && (st->sel_w < 8 || st->sel_h < 8)) {
@@ -219,10 +204,7 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 				st->snap_picked = region_snap_hit(st, st->cursor_x, st->cursor_y);
 				const struct rect *w = region_snap_window(st, st->snap_picked);
 				if (w) {
-					st->sel_x = w->x;
-					st->sel_y = w->y;
-					st->sel_w = w->w;
-					st->sel_h = w->h;
+					region_set_sel(st, *w);
 					st->has_selection = true;
 					region_snap_set_hover(st, -1);
 				}
@@ -286,18 +268,14 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 		if (st->has_selection && !region_editing(st) &&
 			!region_inside_selection(st, st->cursor_x, st->cursor_y)) {
 			st->region_locked = false;
-			region_undo_begin(st);
-			st->dragging = true;
-			st->drag_x0 = st->cursor_x;
-			st->drag_y0 = st->cursor_y;
-			region_update_selection(st);
+			start_select_drag(st);
 			ginp_refresh_cursor(st);
 			region_render_request_redraw_all(st);
 			return;
 		}
 		if (!region_editing(st)) {
 			if (st->last_inside_press != 0 &&
-				time - st->last_inside_press <= DOUBLE_CLICK_MS) {
+				time - st->last_inside_press <= UI_DOUBLE_CLICK_MS) {
 				st->finished = true;
 				return;
 			}
@@ -342,16 +320,6 @@ void ginp_button_event(struct ro_state *st, uint32_t time, uint32_t button,
 			region_pen_append(st, st->draw_x0, st->draw_y0);
 		}
 		region_drag_start(st);
-	} else {
-		if (st->moving_region) {
-			st->moving_region = false;
-			ginp_refresh_cursor(st);
-		} else if (st->handle_dragging != HANDLE_NONE) {
-			st->handle_dragging = HANDLE_NONE;
-			ginp_refresh_cursor(st);
-		} else if (st->drawing) {
-			region_commit_drawing(st);
-		}
 	}
 	region_render_request_redraw_all(st);
 }

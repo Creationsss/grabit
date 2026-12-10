@@ -65,30 +65,18 @@ enum tb_placement {
 #define REGION_DIM_A 0.45
 
 void region_toolbar_size(const struct ro_state *st, int32_t *w, int32_t *h);
-void region_toolbar_rect(const struct ro_state *st,
-						 const struct grabit_output **out_o,
-						 int32_t *x, int32_t *y, int32_t *w, int32_t *h);
+const struct grabit_output *region_toolbar_rect(const struct ro_state *st, struct rect *r);
 enum tb_action region_toolbar_hit(const struct ro_state *st,
 								  int32_t abs_x, int32_t abs_y);
 bool region_toolbar_contains(const struct ro_state *st, int32_t abs_x, int32_t abs_y);
 bool region_toolbar_visible(const struct ro_state *st);
 bool region_toolbar_style_slot(const struct ro_state *st, enum tb_action act);
 bool region_toolbar_style_rect(const struct ro_state *st, struct rect *out);
-void region_toolbar_slider_rect(const struct ro_state *st,
-								int32_t *out_x, int32_t *out_y,
-								int32_t *out_w, int32_t *out_h);
-void region_color_picker_rect(const struct ro_state *st,
-							  int32_t *out_x, int32_t *out_y,
-							  int32_t *out_w, int32_t *out_h);
-void region_color_input_rect(const struct ro_state *st,
-							 int32_t *out_x, int32_t *out_y,
-							 int32_t *out_w, int32_t *out_h);
-void region_color_reset_rect(const struct ro_state *st,
-							 int32_t *out_x, int32_t *out_y,
-							 int32_t *out_w, int32_t *out_h);
-void region_color_eyedropper_rect(const struct ro_state *st,
-								  int32_t *out_x, int32_t *out_y,
-								  int32_t *out_w, int32_t *out_h);
+void region_toolbar_slider_span(const struct ro_state *st, int32_t *out_x, int32_t *out_w);
+struct rect region_color_picker_rect(const struct ro_state *st);
+struct rect region_color_input_rect(const struct ro_state *st);
+struct rect region_color_reset_rect(const struct ro_state *st);
+struct rect region_color_eyedropper_rect(const struct ro_state *st);
 bool region_color_picker_pick(const struct ro_state *st, int32_t abs_x, int32_t abs_y,
 							  uint32_t *out_color);
 void region_color_picker_render(cairo_t *cr, const struct ro_output *o);
@@ -98,9 +86,7 @@ enum tool_picker_kind { TP_NONE,
 						TP_TOOL,
 						TP_STYLE };
 
-void region_tool_picker_rect(const struct ro_state *st,
-							 int32_t *out_x, int32_t *out_y,
-							 int32_t *out_w, int32_t *out_h);
+struct rect region_tool_picker_rect(const struct ro_state *st);
 enum tool_picker_kind region_tool_picker_hit(const struct ro_state *st,
 											 int32_t abs_x, int32_t abs_y, int *value);
 void region_tool_picker_render(cairo_t *cr, const struct ro_output *o);

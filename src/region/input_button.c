@@ -13,7 +13,6 @@
 #include <stdint.h>
 
 #include <wayland-client.h>
-#include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include "region/input_internal.h"
@@ -23,19 +22,16 @@ bool ginp_toolbar_button_event(struct ro_state *st, uint32_t state) {
 	if (state != WL_POINTER_BUTTON_STATE_PRESSED && st->undo_held)
 		region_undo_disarm(st);
 	if (!region_editing(st) || st->dragging) return false;
-	int32_t tx, ty, tw, th;
-	const struct grabit_output *to;
-	region_toolbar_rect(st, &to, &tx, &ty, &tw, &th);
-	if (!to || !rect_contains((struct rect){tx, ty, tw, th}, st->ui_x, st->ui_y))
-		return false;
+	struct rect t;
+	if (!region_toolbar_rect(st, &t) || !rect_contains(t, st->ui_x, st->ui_y)) return false;
 
 	enum tb_action act = region_toolbar_hit(st, st->ui_x, st->ui_y);
 	st->pressed_button = state == WL_POINTER_BUTTON_STATE_PRESSED ? (int)act : -1;
 	if (act == TB_NONE) {
 		if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
 			st->tb_dragging = true;
-			st->tb_grab_dx = st->ui_x - tx;
-			st->tb_grab_dy = st->ui_y - ty;
+			st->tb_grab_dx = st->ui_x - t.x;
+			st->tb_grab_dy = st->ui_y - t.y;
 			region_drag_start(st);
 			ginp_refresh_cursor(st);
 		}
@@ -117,14 +113,7 @@ bool ginp_region_abort_active(struct ro_state *st) {
 }
 
 void ginp_region_do_confirm(struct ro_state *st) {
-	if (!st->has_selection && region_editing(st) &&
-		st->bounds.w > 0 && st->bounds.h > 0) {
-		st->sel_x = st->bounds.x;
-		st->sel_y = st->bounds.y;
-		st->sel_w = st->bounds.w;
-		st->sel_h = st->bounds.h;
-		st->has_selection = true;
-	}
+	if (region_editing(st)) ginp_select_bounds_if_empty(st);
 	if (st->has_selection) {
 		st->finished = true;
 	} else if (!region_editing(st)) {

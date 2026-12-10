@@ -224,12 +224,24 @@ GRABIT_SRCS := \
 	src/region/toolbar_tooltip.c \
 	src/region/toolbar_layout.c \
 	src/region/toolbar_icons.c \
+	src/region/toolbar_icons_actions.c \
 	src/region/color_picker.c \
 	src/region/color_picker_render.c \
 	src/region/tool_picker.c \
 	src/region/textsel.c \
+	src/region/textsel_jobs.c \
+	src/region/textsel_scan.c \
+	src/region/textsel_crop.c \
+	src/region/textsel_merge.c \
+	src/region/textsel_sel.c \
+	src/region/textsel_input.c \
+	src/region/textsel_key.c \
+	src/region/textsel_layout.c \
+	src/region/textsel_wrap.c \
 	src/region/textsel_draw.c \
 	src/region/textsel_segs.c \
+	src/region/textsel_seg_join.c \
+	src/region/textsel_ink.c \
 	src/region/textsel_strip.c \
 	src/region/magnifier_render.c \
 	src/region/keybinds.c \
@@ -251,13 +263,16 @@ GRABIT_SRCS := \
 	src/region/wlr_render.c \
 	src/region/wlr_input.c \
 	src/region/input_keyboard.c \
+	src/region/input_text.c \
 	src/region/input_pointer.c \
 	src/region/input_button.c \
 	src/region/input_press.c \
 	src/region/input_gesture.c \
+	src/region/input_anno_sel.c \
 	src/region/input_nudge.c \
 	src/region/input_undo.c \
 	src/region/render_frame.c \
+	src/region/render_paint.c \
 	src/region/render_buffer.c \
 	src/region/wlr_input_state.c \
 	src/region/window.c \

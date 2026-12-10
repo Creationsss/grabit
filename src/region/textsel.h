@@ -101,41 +101,8 @@ struct ro_textsel {
 	int32_t card_wrap_w;
 };
 
-static inline bool textsel_card_open(const struct ro_textsel *ts) {
-	return ts->tr.pid > 0 || ts->translation;
-}
-
-static inline uint32_t textsel_luma(uint32_t c) {
-	return (((c >> 16) & 0xff) * 77 + ((c >> 8) & 0xff) * 150 + (c & 0xff) * 29) >> 8;
-}
-
-static inline bool textsel_part_busy(const struct ro_textsel *ts) {
-	return ts->kind != TS_SCAN_FULL && ts->scan.pid > 0;
-}
-
 static inline bool textsel_dragging(const struct ro_textsel *ts) {
 	return ts->selecting || ts->card_selecting || ts->boxing;
-}
-
-static inline int textsel_pos_cmp(struct ts_pos a, struct ts_pos b) {
-	if (a.w != b.w) return a.w < b.w ? -1 : 1;
-	return a.c < b.c ? -1 : (a.c > b.c ? 1 : 0);
-}
-
-static inline bool textsel_has_sel(const struct ro_textsel *ts) {
-	return ts->sa.w >= 0 && textsel_pos_cmp(ts->sa, ts->sb) != 0;
-}
-
-static inline void textsel_sel_order(const struct ro_textsel *ts, struct ts_pos *lo,
-									 struct ts_pos *hi) {
-	bool fwd = textsel_pos_cmp(ts->sa, ts->sb) <= 0;
-	*lo = fwd ? ts->sa : ts->sb;
-	*hi = fwd ? ts->sb : ts->sa;
-}
-
-static inline void textsel_span(size_t a, size_t b, size_t *lo, size_t *hi) {
-	*lo = a < b ? a : b;
-	*hi = a < b ? b : a;
 }
 
 void textsel_init(struct ro_textsel *ts);
@@ -159,21 +126,5 @@ int textsel_cursor(const struct ro_state *st);
 void textsel_render_marks(cairo_t *cr, const struct ro_output *o);
 void textsel_render_chrome(cairo_t *cr, const struct ro_output *o);
 void textsel_render_toolbar(cairo_t *cr, const struct ro_output *o);
-
-bool textsel_card_rect(const struct ro_state *st, struct rect *out);
-void textsel_btn_rect(const struct ro_state *st, enum ts_btn b, struct rect *out);
-bool textsel_btn_enabled(const struct ro_state *st, enum ts_btn b);
-void textsel_card_layout(struct ro_state *st);
-void textsel_card_clear(struct ro_textsel *ts);
-void textsel_card_clamp(struct ro_state *st);
-size_t textsel_card_hit(const struct ro_state *st, int32_t ux, int32_t uy);
-int textsel_words_layout(struct ro_textsel *ts);
-int textsel_segment(struct ro_state *st);
-char *textsel_recheck(const char *bin, const char *lang, cairo_surface_t *gray, const struct grabit_ocr_words *seen,
-					  const char *path);
-double textsel_char_x(const struct ro_textsel *ts, size_t w, size_t c);
-
-#define TS_CARD_HEAD 34
-#define TS_CARD_LINE 20.0
 
 #endif

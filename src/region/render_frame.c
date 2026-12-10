@@ -22,13 +22,8 @@
 
 #include "region/render_internal.h"
 #include "region/window_internal.h"
+#include "ui/widgets.h"
 #include "ui_colors.h"
-
-static const struct grabit_output *hint_output(const struct ro_state *st) {
-	if (st->win) return st->outs[0].go;
-	if (!st->cursor_seen) return grabit_wl_primary_output(st->wls);
-	return grabit_wl_output_at(st->wls, st->cursor_x, st->cursor_y);
-}
 
 static void window_frozen_matrix(struct ro_output *o) {
 	if (!o->cairo_frozen_pat || !o->st->frozen || o->area.w <= 0 || o->area.h <= 0) return;
@@ -43,30 +38,15 @@ static void window_frozen_matrix(struct ro_output *o) {
 							 o->vs >= rx ? CAIRO_FILTER_NEAREST : CAIRO_FILTER_GOOD);
 }
 
-static bool view_surface(cairo_surface_t **surf, int32_t pw, int32_t ph) {
-	if (*surf && (cairo_image_surface_get_width(*surf) != pw ||
-				  cairo_image_surface_get_height(*surf) != ph)) {
-		cairo_surface_destroy(*surf);
-		*surf = NULL;
-	}
-	if (*surf) return true;
-	*surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pw, ph);
-	if (cairo_surface_status(*surf) == CAIRO_STATUS_SUCCESS) return false;
-	cairo_surface_destroy(*surf);
-	*surf = NULL;
-	return false;
-}
-
-static void window_view_cache(struct ro_output *o, int32_t pw, int32_t ph,
-							  int32_t box_l, int32_t box_t, int32_t box_r, int32_t box_b) {
-	bool had = view_surface(&o->view_cache, pw, ph);
+static void window_view_cache(struct ro_output *o, int32_t pw, int32_t ph, struct rect box) {
+	bool had = gren_fit_surface(&o->view_cache, pw, ph);
 	if (o->view_cache &&
 		!(had && o->vc_vx == o->vx && o->vc_vy == o->vy && o->vc_vs == o->vs)) {
 		cairo_t *vc = cairo_create(o->view_cache);
 		cairo_set_operator(vc, CAIRO_OPERATOR_CLEAR);
 		cairo_paint(vc);
 		cairo_set_operator(vc, CAIRO_OPERATOR_OVER);
-		cairo_rectangle(vc, box_l, box_t, box_r - box_l, box_b - box_t);
+		cairo_rectangle(vc, box.x, box.y, box.w, box.h);
 		if (o->cairo_frozen_pat)
 			cairo_set_source(vc, o->cairo_frozen_pat);
 		else
@@ -80,7 +60,7 @@ static void window_view_cache(struct ro_output *o, int32_t pw, int32_t ph,
 	}
 
 	if (!region_editing(o->st)) return;
-	had = view_surface(&o->view_annos, pw, ph);
+	had = gren_fit_surface(&o->view_annos, pw, ph);
 	if (!o->view_annos || (had && o->va_vx == o->vx && o->va_vy == o->vy &&
 						   o->va_vs == o->vs && o->vc_anno_ver == o->anno_ver))
 		return;
@@ -99,62 +79,6 @@ static void window_view_cache(struct ro_output *o, int32_t pw, int32_t ph,
 	o->va_vy = o->vy;
 	o->va_vs = o->vs;
 	o->vc_anno_ver = o->anno_ver;
-}
-
-static bool build_preview(const struct ro_state *st, struct annotation *preview) {
-	if (!st->drawing) return false;
-	int32_t px1 = st->cursor_x, py1 = st->cursor_y;
-	region_apply_shape_snap(st->current_tool, st->shift_held, st->draw_x0, st->draw_y0,
-							&px1, &py1);
-	*preview = (struct annotation){
-		.tool = st->current_tool,
-		.x0 = st->draw_x0,
-		.y0 = st->draw_y0,
-		.x1 = px1,
-		.y1 = py1,
-		.color = st->current_color,
-		.width = st->current_width,
-		.font_size = ANNO_DEFAULT_FONT,
-		.style = st->current_style,
-		.smooth = st->current_smooth,
-		.points = st->pen_points,
-		.n_points = st->pen_n,
-	};
-	return true;
-}
-
-struct dim_args {
-	int32_t box_l, box_t, box_r, box_b;
-	int32_t sel_l, sel_t, sel_r, sel_b;
-	int32_t S;
-	bool sel_visible;
-	bool snap;
-};
-
-static void paint_dim(cairo_t *cr, const struct ro_output *o, const struct dim_args *d) {
-	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-	cairo_set_source_rgba(cr, GUI_C_SHADE, REGION_DIM_A);
-	if (d->sel_visible) {
-		double snap_r = (d->snap && o->st->snap_radius > 0 &&
-						 !region_snap_is_fullscreen(o->st))
-							? (double)o->st->snap_radius * d->S
-							: 0.0;
-		cairo_rectangle(cr, d->box_l, d->box_t, d->box_r - d->box_l, d->box_b - d->box_t);
-		grabit_cairo_rect_r(cr, d->sel_l, d->sel_t, d->sel_r - d->sel_l, d->sel_b - d->sel_t, snap_r);
-		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
-		cairo_fill(cr);
-		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING);
-		if (d->snap && o->st->snap_cur_alpha < 0.999) {
-			cairo_set_source_rgba(cr, GUI_C_SHADE,
-								  REGION_DIM_A * (1.0 - o->st->snap_cur_alpha));
-			grabit_cairo_rect_r(cr, d->sel_l, d->sel_t, d->sel_r - d->sel_l, d->sel_b - d->sel_t,
-								snap_r);
-			cairo_fill(cr);
-		}
-	} else {
-		cairo_rectangle(cr, d->box_l, d->box_t, d->box_r - d->box_l, d->box_b - d->box_t);
-		cairo_fill(cr);
-	}
 }
 
 void gren_output_redraw(struct ro_output *o) {
@@ -183,47 +107,18 @@ void gren_output_redraw(struct ro_output *o) {
 	if (!dst) return;
 	cairo_t *cr = cairo_create(dst);
 
-	int32_t box_l = 0, box_t = 0, box_r = pw, box_b = ph;
-	if (win) {
-		box_l = (int32_t)lround((o->area.x - o->vx) * o->vs);
-		box_t = (int32_t)lround((o->area.y - o->vy) * o->vs);
-		box_r = (int32_t)lround((o->area.x + o->area.w - o->vx) * o->vs);
-		box_b = (int32_t)lround((o->area.y + o->area.h - o->vy) * o->vs);
-	}
-
-	int32_t sel_l = 0, sel_t = 0, sel_r = 0, sel_b = 0;
-	bool sel_visible = false;
-	int32_t draw_x = 0, draw_y = 0, draw_w = 0, draw_h = 0;
-	bool draw_any = false;
-	bool draw_is_snap = false;
+	struct rect box = win ? gren_view_rect(o, o->area) : (struct rect){0, 0, pw, ph};
+	struct rect draw = {0}, sel = {0};
+	bool draw_any = false, draw_is_snap = false;
 	if (o->st->has_selection) {
-		draw_x = o->st->sel_x;
-		draw_y = o->st->sel_y;
-		draw_w = o->st->sel_w;
-		draw_h = o->st->sel_h;
+		draw = region_sel_rect(o->st);
 		draw_any = true;
-	} else if (!o->st->region_locked && !o->st->dragging) {
-		const struct rect *hl = &o->st->snap_cur;
-		if (o->st->snap_cur_alpha > 0.004) {
-			draw_x = hl->x;
-			draw_y = hl->y;
-			draw_w = hl->w;
-			draw_h = hl->h;
-			draw_any = true;
-			draw_is_snap = true;
-		}
+	} else if (!o->st->region_locked && !o->st->dragging && o->st->snap_cur_alpha > 0.004) {
+		draw = o->st->snap_cur;
+		draw_any = draw_is_snap = true;
 	}
-	if (draw_any) {
-		int32_t sx = (int32_t)lround((draw_x - o->vx) * o->vs);
-		int32_t sy = (int32_t)lround((draw_y - o->vy) * o->vs);
-		int32_t sx1 = (int32_t)lround((draw_x + draw_w - o->vx) * o->vs);
-		int32_t sy1 = (int32_t)lround((draw_y + draw_h - o->vy) * o->vs);
-		sel_l = i32max(box_l, sx);
-		sel_t = i32max(box_t, sy);
-		sel_r = i32min(box_r, sx1);
-		sel_b = i32min(box_b, sy1);
-		sel_visible = (sel_r > sel_l && sel_b > sel_t);
-	}
+	if (draw_any) sel = rect_intersect(gren_view_rect(o, draw), box);
+	bool sel_visible = sel.w > 0;
 
 	if (win) {
 		cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
@@ -238,12 +133,12 @@ void gren_output_redraw(struct ro_output *o) {
 		cairo_clip(cr);
 		if (region_editing(o->st)) {
 			struct annotation sp = {0};
-			bool spot = build_preview(o->st, &sp) &&
+			bool spot = gren_build_preview(o->st, &sp) &&
 						(tool_is_layer(o->st->current_tool) ||
 						 tool_samples_backdrop(o->st->current_tool));
 			gren_anno_cache_ensure(o, o->cairo_frozen, spot ? &sp : NULL);
 		}
-		window_view_cache(o, pw, ph, box_l, box_t, box_r, box_b);
+		window_view_cache(o, pw, ph, box);
 		if (o->view_cache) {
 			cairo_set_source_surface(cr, o->view_cache, 0, 0);
 			cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_NEAREST);
@@ -258,9 +153,8 @@ void gren_output_redraw(struct ro_output *o) {
 		cairo_paint(cr);
 	}
 
-	struct dim_args dim = {box_l, box_t, box_r, box_b, sel_l, sel_t, sel_r, sel_b, S,
-						   sel_visible, draw_is_snap};
-	if (!win || !region_editing(o->st)) paint_dim(cr, o, &dim);
+	struct dim_args dim = {box, sel, S, sel_visible, draw_is_snap};
+	if (!win || !region_editing(o->st)) gren_paint_dim(cr, o, &dim);
 
 	struct annotation preview = {0};
 	const struct annotation *live = NULL;
@@ -268,7 +162,7 @@ void gren_output_redraw(struct ro_output *o) {
 		cairo_save(cr);
 		cairo_translate(cr, -o->vx * o->vs, -o->vy * o->vs);
 		cairo_scale(cr, o->vs, o->vs);
-		build_preview(o->st, &preview);
+		gren_build_preview(o->st, &preview);
 		bool spot_preview = o->st->drawing &&
 							(tool_is_layer(o->st->current_tool) ||
 							 (win && tool_samples_backdrop(o->st->current_tool)));
@@ -295,62 +189,14 @@ void gren_output_redraw(struct ro_output *o) {
 			cairo_restore(cr);
 			cairo_save(cr);
 			cairo_identity_matrix(cr);
-			paint_dim(cr, o, &dim);
+			gren_paint_dim(cr, o, &dim);
 			cairo_restore(cr);
 		} else {
 			gren_anno_cache_ensure(o, dst, spot_preview ? &preview : NULL);
 			gren_paint_annos(cr, o, live);
 		}
 		if (o->st->anno_edit_mode) gren_paint_anno_selection(cr, o->st);
-		if (o->st->text_input_active) {
-			double font = o->st->current_font;
-			struct annotation typing = {
-				.tool = o->st->text_tool,
-				.x0 = o->st->text_x,
-				.y0 = o->st->text_y,
-				.x1 = o->st->text_ax,
-				.y1 = o->st->text_ay,
-				.color = o->st->current_color,
-				.font_size = (int32_t)font,
-				.text = (char *)o->st->text_buf,
-			};
-			if (o->st->text_tool == TOOL_CALLOUT) {
-				annotation_paint(cr, &typing, 1.0);
-			} else {
-				cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL,
-									   CAIRO_FONT_WEIGHT_BOLD);
-				cairo_set_font_size(cr, font);
-				cairo_font_extents_t fe;
-				cairo_font_extents(cr, &fe);
-				cairo_text_extents_t typed_ext = {0};
-				if (o->st->text_len > 0)
-					cairo_text_extents(cr, o->st->text_buf, &typed_ext);
-				cairo_text_extents_t caret_ext = {0};
-				size_t caret = o->st->text_caret < o->st->text_len ? o->st->text_caret
-																   : o->st->text_len;
-				if (caret > 0) {
-					char head[sizeof o->st->text_buf];
-					memcpy(head, o->st->text_buf, caret);
-					head[caret] = '\0';
-					cairo_text_extents(cr, head, &caret_ext);
-				}
-				double pad = 4.0;
-				double tw = typed_ext.x_advance > 0 ? typed_ext.x_advance : font * 0.6;
-				cairo_set_source_rgba(cr, GUI_C_SHADE, 0.55);
-				grabit_cairo_rect_r(cr, (double)o->st->text_x - pad,
-									(double)o->st->text_y - fe.ascent - pad,
-									tw + 2 * pad, fe.ascent + fe.descent + 2 * pad,
-									grabit_ui_radius(GUI_R_TIP));
-				cairo_fill(cr);
-				if (o->st->text_len > 0) annotation_paint(cr, &typing, 1.0);
-				double cursor_x = (double)o->st->text_x + caret_ext.x_advance;
-				cairo_set_source_rgba(cr, GUI_C_ALERT, 1.0);
-				cairo_set_line_width(cr, 1.5);
-				cairo_move_to(cr, cursor_x, (double)o->st->text_y - fe.ascent);
-				cairo_line_to(cr, cursor_x, (double)o->st->text_y + fe.descent);
-				cairo_stroke(cr);
-			}
-		}
+		if (o->st->text_input_active) gren_paint_typing(cr, o->st);
 		textsel_render_marks(cr, o);
 		cairo_restore(cr);
 	}
@@ -361,22 +207,19 @@ void gren_output_redraw(struct ro_output *o) {
 		double dashes[2] = {4.0 * S, 4.0 * S};
 		cairo_set_dash(cr, dashes, 2, 0);
 		double half = (double)S * 0.5;
-		cairo_rectangle(cr, (double)sel_l + half, (double)sel_t + half,
-						(double)(sel_r - sel_l) - (double)S,
-						(double)(sel_b - sel_t) - (double)S);
+		cairo_rectangle(cr, (double)sel.x + half, (double)sel.y + half, (double)sel.w - (double)S,
+						(double)sel.h - (double)S);
 		cairo_stroke(cr);
 		cairo_set_dash(cr, NULL, 0, 0);
 
 		if (!draw_is_snap) {
 			char dims[32];
-			snprintf(dims, sizeof dims, "%dx%d", draw_w, draw_h);
-			cairo_select_font_face(cr, "sans-serif",
-								   CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
-			cairo_set_font_size(cr, 14.0 * S);
+			snprintf(dims, sizeof dims, "%dx%d", draw.w, draw.h);
+			ui_set_font(cr, 14.0 * S, CAIRO_FONT_WEIGHT_BOLD);
 			cairo_text_extents_t ext;
 			cairo_text_extents(cr, dims, &ext);
-			double tx = (double)sel_r - ext.width - 14.0 * S;
-			double ty = (double)sel_b - 14.0 * S;
+			double tx = (double)(sel.x + sel.w) - ext.width - 14.0 * S;
+			double ty = (double)(sel.y + sel.h) - 14.0 * S;
 			cairo_set_source_rgba(cr, GUI_C_SHADE, 0.7);
 			grabit_cairo_rect_r(cr, tx - 4.0 * S, ty - ext.height - 2.0 * S,
 								ext.width + 8.0 * S, ext.height + 6.0 * S,
@@ -406,33 +249,13 @@ void gren_output_redraw(struct ro_output *o) {
 										: "type your text, ctrl+v pastes, enter to commit, esc to cancel");
 		}
 
-		if (o->st->has_selection) {
-			int32_t hx[8], hy[8];
-			region_handle_points(o->st, hx, hy);
-			for (int i = 0; i < 8; i++) {
-				hx[i] = (int32_t)lround((hx[i] - o->vx) * o->vs);
-				hy[i] = (int32_t)lround((hy[i] - o->vy) * o->vs);
-			}
-			double hr = 6.0 * S;
-			for (int i = 0; i < 8; i++) {
-				cairo_set_source_rgba(cr, GUI_C_INK, 0.95);
-				cairo_arc(cr, hx[i], hy[i], hr, 0, 2.0 * M_PI);
-				cairo_fill(cr);
-				cairo_set_source_rgba(cr, GUI_C_SHADE, 0.85);
-				cairo_set_line_width(cr, 1.5 * S);
-				cairo_arc(cr, hx[i], hy[i], hr, 0, 2.0 * M_PI);
-				cairo_stroke(cr);
-			}
-		}
-
-		if (!region_editing(o->st) && sel_visible) {
-			gren_render_bottom_hint(cr, o, capture_hint);
-		}
+		if (o->st->has_selection) gren_paint_handles(cr, o, S);
+		if (!region_editing(o->st) && sel_visible) gren_render_bottom_hint(cr, o, capture_hint);
 	}
 
 	if (win) cairo_restore(cr);
 
-	if (region_editing(o->st) && hint_output(o->st) == o->go) {
+	if (region_editing(o->st) && gren_hint_output(o->st) == o->go) {
 		const char *hint = NULL;
 		char discard_hint[160];
 		if (o->st->discard_armed) {

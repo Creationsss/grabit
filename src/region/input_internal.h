@@ -10,7 +10,7 @@
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
 
-#define DOUBLE_CLICK_MS 400
+#include "ui/window.h"
 
 #include "region/region.h"
 #include "region/wlr_state.h"
@@ -40,5 +40,6 @@ void ginp_region_do_confirm(struct ro_state *st);
 void ginp_request_cancel(struct ro_state *st);
 void ginp_popout(struct ro_state *st);
 void ginp_slider_set_width_from_cursor(struct ro_state *st, bool record);
+void ginp_handle_text_input(struct ro_state *st, xkb_keysym_t sym, uint32_t key);
 
 #endif

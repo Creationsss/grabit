@@ -6,6 +6,7 @@
 #include "region/wlr_state.h"
 
 #include "cairo_util.h"
+#include "ui/widgets.h"
 #include "ui_colors.h"
 #include "ui_theme.h"
 #include "wl/wl.h"
@@ -54,22 +55,26 @@ const struct tool_group *toolbar_tool_group(enum tb_action btn) {
 	return NULL;
 }
 
+static const struct {
+	enum tb_action btn;
+	enum tool_kind tool;
+	const char *label;
+} STANDALONE[] = {
+	{TB_TOOL_TEXT, TOOL_TEXT, "Text"},
+	{TB_TOOL_COUNTER, TOOL_COUNTER, "Counter"},
+	{TB_TOOL_CALLOUT, TOOL_CALLOUT, "Callout"},
+	{TB_TOOL_ERASER, TOOL_ERASER, "Eraser"},
+};
+
+#define N_STANDALONE (sizeof STANDALONE / sizeof STANDALONE[0])
+
 const char *region_tool_label(int tool) {
 	const struct tool_group *g = toolbar_group_of_tool((enum tool_kind)tool);
 	for (int j = 0; g && j < g->n; j++)
 		if ((int)g->tools[j] == tool) return g->labels[j];
-	switch (tool) {
-	case TOOL_TEXT:
-		return "Text";
-	case TOOL_COUNTER:
-		return "Counter";
-	case TOOL_CALLOUT:
-		return "Callout";
-	case TOOL_ERASER:
-		return "Eraser";
-	default:
-		return NULL;
-	}
+	for (size_t i = 0; i < N_STANDALONE; i++)
+		if ((int)STANDALONE[i].tool == tool) return STANDALONE[i].label;
+	return NULL;
 }
 
 const char *region_tool_group_label(int tool) {
@@ -94,18 +99,9 @@ enum tool_kind toolbar_group_default(int idx) {
 }
 
 int32_t toolbar_standalone_tool(enum tb_action btn) {
-	switch (btn) {
-	case TB_TOOL_TEXT:
-		return TOOL_TEXT;
-	case TB_TOOL_COUNTER:
-		return TOOL_COUNTER;
-	case TB_TOOL_CALLOUT:
-		return TOOL_CALLOUT;
-	case TB_TOOL_ERASER:
-		return TOOL_ERASER;
-	default:
-		return -1;
-	}
+	for (size_t i = 0; i < N_STANDALONE; i++)
+		if (STANDALONE[i].btn == btn) return STANDALONE[i].tool;
+	return -1;
 }
 
 static int32_t picker_total_h(const struct tool_group *g) {
@@ -114,32 +110,20 @@ static int32_t picker_total_h(const struct tool_group *g) {
 	return TP_PAD * 2 + rows * TP_ROW_H + divider;
 }
 
-void region_tool_picker_rect(const struct ro_state *st,
-							 int32_t *out_x, int32_t *out_y,
-							 int32_t *out_w, int32_t *out_h) {
+struct rect region_tool_picker_rect(const struct ro_state *st) {
 	const struct tool_group *g = toolbar_tool_group(st->picker_group);
-	if (!g) {
-		*out_x = *out_y = *out_w = *out_h = 0;
-		return;
-	}
-	int32_t ph = picker_total_h(g);
-	if (!region_toolbar_popup_pos(st, g->btn, TP_W, ph, TP_GAP, out_x, out_y)) {
-		*out_x = *out_y = *out_w = *out_h = 0;
-		return;
-	}
-	*out_w = TP_W;
-	*out_h = ph;
+	struct rect r = {0, 0, TP_W, g ? picker_total_h(g) : 0};
+	if (!g || !region_toolbar_popup_pos(st, g->btn, TP_W, r.h, TP_GAP, &r.x, &r.y)) return (struct rect){0};
+	return r;
 }
 
 enum tool_picker_kind region_tool_picker_hit(const struct ro_state *st,
 											 int32_t abs_x, int32_t abs_y, int *value) {
 	const struct tool_group *g = toolbar_tool_group(st->picker_group);
 	if (!g) return TP_NONE;
-	int32_t px, py, pw, ph;
-	region_tool_picker_rect(st, &px, &py, &pw, &ph);
-	if (pw <= 0 || ph <= 0) return TP_NONE;
-	if (abs_x < px || abs_x >= px + pw) return TP_NONE;
-	int32_t ly = abs_y - (py + TP_PAD);
+	struct rect p = region_tool_picker_rect(st);
+	if (p.w <= 0 || p.h <= 0 || abs_x < p.x || abs_x >= p.x + p.w) return TP_NONE;
+	int32_t ly = abs_y - (p.y + TP_PAD);
 	if (ly < 0) return TP_NONE;
 	if (ly < g->n * TP_ROW_H) {
 		*value = g->tools[ly / TP_ROW_H];
@@ -162,11 +146,10 @@ static void picker_row(cairo_t *cr, double x0, double w, double ry,
 							grabit_ui_radius(GUI_R_BTN) * S);
 		cairo_set_source_rgba(cr, GUI_C_ACCENT, 0.22);
 		cairo_fill(cr);
-	}
-	if (sel)
 		cairo_set_source_rgba(cr, GUI_C_INK, 1.0);
-	else
+	} else {
 		cairo_set_source_rgba(cr, GUI_C_TEXT_MUTED, 1.0);
+	}
 	cairo_text_extents_t ext;
 	cairo_text_extents(cr, label, &ext);
 	cairo_move_to(cr, x0 + TP_ROW_H * S * 1.25,
@@ -179,25 +162,21 @@ void region_tool_picker_render(cairo_t *cr, const struct ro_output *o) {
 	const struct tool_group *g = toolbar_tool_group(st->picker_group);
 	if (!g) return;
 
-	int32_t px, py, pw, ph;
-	region_tool_picker_rect(st, &px, &py, &pw, &ph);
-	if (pw <= 0 || ph <= 0) return;
-	if (!grabit_output_overlaps(o->go, (struct rect){px, py, pw, ph})) return;
+	struct rect p = region_tool_picker_rect(st);
+	if (p.w <= 0 || p.h <= 0 || !grabit_output_overlaps(o->go, p)) return;
 
 	int32_t S = o->scale;
-	double x0 = (double)(px - o->go->x) * S;
-	double y0 = (double)(py - o->go->y) * S;
-	double w = (double)pw * S;
-	double h = (double)ph * S;
+	double x0 = (double)(p.x - o->go->x) * S;
+	double y0 = (double)(p.y - o->go->y) * S;
+	double w = (double)p.w * S;
+	double h = (double)p.h * S;
 
 	cairo_save(cr);
 	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 
 	grabit_ui_panel(cr, x0, y0, w, h, (double)S);
 
-	cairo_select_font_face(cr, "sans-serif", CAIRO_FONT_SLANT_NORMAL,
-						   CAIRO_FONT_WEIGHT_NORMAL);
-	cairo_set_font_size(cr, 13.0 * S);
+	ui_set_font(cr, 13.0 * S, CAIRO_FONT_WEIGHT_NORMAL);
 
 	double icon_s = TP_ROW_H * S * 0.72;
 	double icon_x = x0 + TP_ROW_H * S * 0.72;

@@ -108,7 +108,7 @@ int config_save(struct config *c) {
 
 int config_state_save(struct config *c) {
 	const char *dir = paths_state_dir();
-	if (paths_mkdir_p(dir) != 0) {
+	if (paths_mkdir_p(dir, 0755) != 0) {
 		log_error("mkdir -p %s: %s", dir, strerror(errno));
 		return -1;
 	}

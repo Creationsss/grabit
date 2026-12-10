@@ -128,8 +128,8 @@ int plugin_install_git(const char *url) {
 
 	const char *root = plugin_dir_path();
 	const char *bin = plugin_bin_dir_path();
-	const char *bad = paths_mkdir_p(root) != 0  ? root
-					  : paths_mkdir_p(bin) != 0 ? bin
+	const char *bad = paths_mkdir_p(root, 0755) != 0  ? root
+					  : paths_mkdir_p(bin, 0755) != 0 ? bin
 													  : NULL;
 	if (bad) {
 		log_error("plugin: cannot create %s: %s", bad, strerror(errno));

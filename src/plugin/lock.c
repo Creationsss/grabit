@@ -18,7 +18,7 @@
 
 static int lock_open(bool log_failures) {
 	const char *root = plugin_dir_path();
-	if (paths_mkdir_p(root) != 0) return -1;
+	if (paths_mkdir_p(root, 0755) != 0) return -1;
 
 	char *path = NULL;
 	if (grabit_xasprintf(&path, "%s/.lock", root) != 0) return -1;

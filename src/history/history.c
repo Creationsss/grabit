@@ -92,7 +92,7 @@ int64_t history_stamp(void) {
 }
 
 int hist_lock_open(void) {
-	if (paths_mkdir_p(paths_state_dir()) != 0) return -1;
+	if (paths_mkdir_p(paths_state_dir(), 0755) != 0) return -1;
 	char path[PATH_MAX];
 	snprintf(path, sizeof path, "%s/history.lock", paths_state_dir());
 	int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);

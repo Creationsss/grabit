@@ -21,44 +21,12 @@
 
 #define SXCU_EXT ".sxcu"
 #define SXCU_EXT_LEN (sizeof(SXCU_EXT) - 1)
-#define SXCU_DIR_MODE 0700
-#define SXCU_DIR_RECURSION_MAX 32
 
 static char g_dir[SXCU_PATH_MAX];
-static bool g_dir_init;
 
 const char *sxcu_dir_path(void) {
-	if (!g_dir_init) {
-		const char *cfg = paths_config_dir();
-		if (cfg && cfg[0]) {
-			snprintf(g_dir, sizeof g_dir, "%s/uploaders", cfg);
-		} else {
-			g_dir[0] = '\0';
-		}
-		g_dir_init = true;
-	}
+	if (!g_dir[0]) snprintf(g_dir, sizeof g_dir, "%s/uploaders", paths_config_dir());
 	return g_dir;
-}
-
-static int ensure_dir_depth(const char *path, int depth) {
-	if (depth > SXCU_DIR_RECURSION_MAX) return -1;
-	struct stat st;
-	if (stat(path, &st) == 0) return S_ISDIR(st.st_mode) ? 0 : -1;
-	if (mkdir(path, SXCU_DIR_MODE) == 0) return 0;
-	if (errno == ENOENT) {
-		char tmp[SXCU_PATH_MAX];
-		snprintf(tmp, sizeof tmp, "%s", path);
-		char *slash = strrchr(tmp, '/');
-		if (slash && slash != tmp) {
-			*slash = '\0';
-			if (ensure_dir_depth(tmp, depth + 1) == 0) return mkdir(path, SXCU_DIR_MODE);
-		}
-	}
-	return -1;
-}
-
-static int ensure_dir(const char *path) {
-	return ensure_dir_depth(path, 0);
 }
 
 static size_t sxcu_stem_len(const char *name) {
@@ -68,16 +36,10 @@ static size_t sxcu_stem_len(const char *name) {
 			   : n;
 }
 
-static bool ends_with_sxcu(const char *name) {
-	return sxcu_stem_len(name) != strlen(name);
-}
-
 int sxcu_dir_list(char ***names_out, size_t *n_out) {
 	*names_out = NULL;
 	*n_out = 0;
-	const char *dir = sxcu_dir_path();
-	if (!dir[0]) return -1;
-	DIR *d = opendir(dir);
+	DIR *d = opendir(sxcu_dir_path());
 	if (!d) return 0;
 
 	size_t cap = 0, n = 0;
@@ -85,7 +47,7 @@ int sxcu_dir_list(char ***names_out, size_t *n_out) {
 	struct dirent *e;
 	while ((e = readdir(d)) != NULL) {
 		if (e->d_name[0] == '.') continue;
-		if (!ends_with_sxcu(e->d_name)) continue;
+		if (sxcu_stem_len(e->d_name) == strlen(e->d_name)) continue;
 		if (n == cap) {
 			cap = cap ? cap * 2 : 8;
 			char **p = realloc(arr, cap * sizeof *p);
@@ -123,16 +85,12 @@ static int copy_file(const char *src, const char *dst) {
 static bool sxcu_name_ok(const char *name) {
 	if (!name || !name[0]) return false;
 	if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return false;
-	for (const char *p = name; *p; p++) {
-		if (*p == '/' || *p == '\\') return false;
-	}
-	return true;
+	return !strpbrk(name, "/\\");
 }
 
 static int sxcu_path_for(const char *name, char *buf, size_t cap) {
-	const char *dir = sxcu_dir_path();
-	if (!sxcu_name_ok(name) || !dir[0]) return -1;
-	int n = snprintf(buf, cap, "%s/%s" SXCU_EXT, dir, name);
+	if (!sxcu_name_ok(name)) return -1;
+	int n = snprintf(buf, cap, "%s/%s" SXCU_EXT, sxcu_dir_path(), name);
 	return (n <= 0 || (size_t)n >= cap) ? -1 : 0;
 }
 
@@ -181,7 +139,7 @@ int sxcu_dir_name(const char *file_path, char **name_out) {
 
 static int dest_for(const char *name, char *dst, size_t cap) {
 	const char *dir = sxcu_dir_path();
-	if (!dir[0] || ensure_dir(dir) != 0) {
+	if (paths_mkdir_p(dir, 0700) != 0) {
 		log_error("sxcu: cannot create %s", dir);
 		return -1;
 	}

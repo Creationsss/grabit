@@ -69,7 +69,7 @@ static cairo_surface_t *remote(struct grid_thumbs *t, const char *id, const char
 		unlink(cache);
 	}
 	history_thumb_path(id, ".none", part, sizeof part);
-	if (access(part, F_OK) == 0 || paths_mkdir_p(history_thumb_dir()) != 0) return NULL;
+	if (access(part, F_OK) == 0 || paths_mkdir_p(history_thumb_dir(), 0755) != 0) return NULL;
 	grid_temp_path(cache, part, sizeof part);
 	int rc = grid_fetch(&t->stop, url, part);
 	cairo_surface_t *big = rc == 0 ? grid_load_fit(part, GRID_CACHE_PX) : NULL;

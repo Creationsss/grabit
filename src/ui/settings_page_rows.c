@@ -37,7 +37,7 @@ static void open_config(struct settings_state *st, struct set_row *r) {
 	const char *path = paths_config_file();
 	char shown[PATH_MAX];
 	grabit_tilde_path(paths_config_file(), shown, sizeof shown);
-	if (!path || paths_mkdir_p(paths_config_dir()) != 0) {
+	if (!path || paths_mkdir_p(paths_config_dir(), 0755) != 0) {
 		set_toast(st, "Could not find the config folder");
 		return;
 	}

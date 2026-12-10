@@ -157,7 +157,7 @@ static int load_base(struct config *c) {
 
 	const char *file = paths_config_file();
 	const char *dir = paths_config_dir();
-	if (paths_mkdir_p(dir) != 0) {
+	if (paths_mkdir_p(dir, 0755) != 0) {
 		log_error("mkdir %s: %s", dir, strerror(errno));
 		return -1;
 	}

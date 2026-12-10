@@ -94,7 +94,7 @@ cairo_surface_t *media_poster(const char *ffmpeg, const char *id, const char *sr
 		}
 		unlink(cache);
 	}
-	if (access(none, F_OK) == 0 || paths_mkdir_p(history_thumb_dir()) != 0) return NULL;
+	if (access(none, F_OK) == 0 || paths_mkdir_p(history_thumb_dir(), 0755) != 0) return NULL;
 	grid_temp_path(cache, part, sizeof part);
 	int rc = media_grab(ffmpeg, src, part, GRID_CACHE_PX, media_is_url(src) ? 20000 : 8000, stop,
 						info);
@@ -131,7 +131,7 @@ static void *job_thread(void *arg) {
 	struct media_job *j = arg;
 	char base[PATH_MAX], part[PATH_MAX + 16];
 	snprintf(base, sizeof base, "%s/preview.png", history_thumb_dir());
-	if (paths_mkdir_p(history_thumb_dir()) == 0) {
+	if (paths_mkdir_p(history_thumb_dir(), 0755) == 0) {
 		grid_temp_path(base, part, sizeof part);
 		struct media_info info;
 		if (media_grab(j->ffmpeg, j->path, part, j->max, 8000, &j->stop, &info) == 0)

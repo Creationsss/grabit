@@ -281,7 +281,7 @@ int tray_app_run(struct config *cfg) {
 	grabit_install_signal_handler(SIGINT, app_stop_signal);
 	grabit_install_signal_handler(SIGHUP, app_stop_signal);
 	grabit_ignore_signal(SIGPIPE);
-	paths_mkdir_p(paths_config_dir());
+	paths_mkdir_p(paths_config_dir(), 0755);
 	app_sni_cfg.watch_fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
 	if (app_sni_cfg.watch_fd >= 0) {
 		config_watch_add(app_sni_cfg.watch_fd);

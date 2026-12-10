@@ -199,7 +199,7 @@ void sc_check_history(void) {
 	settings_state_close(&sc_st);
 	char sxcu[600];
 	snprintf(sxcu, sizeof sxcu, "%s/uploaders", paths_config_dir());
-	paths_mkdir_p(sxcu);
+	paths_mkdir_p(sxcu, 0755);
 	snprintf(sxcu, sizeof sxcu, "%s/uploaders/mock.sxcu", paths_config_dir());
 	sc_write_file(sxcu, "{\"Version\":\"14.0.0\",\"Name\":\"mock\",\"RequestMethod\":\"POST\","
 						"\"RequestURL\":\"http://127.0.0.1:9/up\",\"Body\":\"MultipartFormData\","

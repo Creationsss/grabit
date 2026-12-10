@@ -85,7 +85,7 @@ void sc_write_file(const char *path, const char *text) {
 }
 
 void sc_write_config(const char *text) {
-	paths_mkdir_p(paths_config_dir());
+	paths_mkdir_p(paths_config_dir(), 0755);
 	sc_write_file(paths_config_file(), text);
 }
 
@@ -235,7 +235,7 @@ static void check_overrides(void) {
 	log_mute(true);
 	char dir[600], ten[700], twenty[700], broken[700], env[700];
 	snprintf(dir, sizeof dir, "%s/config.d", paths_config_dir());
-	paths_mkdir_p(dir);
+	paths_mkdir_p(dir, 0755);
 	snprintf(ten, sizeof ten, "%s/10-work.toml", dir);
 	snprintf(twenty, sizeof twenty, "%s/20-laptop.toml", dir);
 	snprintf(broken, sizeof broken, "%s/15-broken.toml", dir);

@@ -66,7 +66,7 @@ const char *paths_state_file(void) {
 	return cached_join(&g_state_file, paths_state_dir(), "state.toml");
 }
 
-int paths_mkdir_p(const char *path) {
+int paths_mkdir_p(const char *path, mode_t mode) {
 	if (!path || !path[0]) {
 		errno = EINVAL;
 		return -1;
@@ -74,11 +74,10 @@ int paths_mkdir_p(const char *path) {
 	char *copy = strdup(path);
 	if (!copy) return -1;
 
-	// skip leading slash on absolute paths so we don't mkdir(""); relative paths start from the first separator.
 	for (char *p = copy[0] == '/' ? copy + 1 : copy; *p; p++) {
 		if (*p != '/') continue;
 		*p = '\0';
-		if (mkdir(copy, 0755) != 0 && errno != EEXIST) {
+		if (mkdir(copy, mode) != 0 && errno != EEXIST) {
 			int saved = errno;
 			free(copy);
 			errno = saved;
@@ -86,7 +85,7 @@ int paths_mkdir_p(const char *path) {
 		}
 		*p = '/';
 	}
-	int rc = (mkdir(copy, 0755) != 0 && errno != EEXIST) ? -1 : 0;
+	int rc = (mkdir(copy, mode) != 0 && errno != EEXIST) ? -1 : 0;
 	free(copy);
 	return rc;
 }
@@ -163,7 +162,7 @@ char *paths_output_at(const char *path) {
 	char *slash = strrchr(full, '/');
 	if (slash && slash != full) {
 		*slash = '\0';
-		int rc = paths_mkdir_p(full);
+		int rc = paths_mkdir_p(full, 0755);
 		*slash = '/';
 		if (rc != 0) {
 			log_error("mkdir -p %.*s: %s", (int)(slash - full), full, strerror(errno));
@@ -204,14 +203,19 @@ static char *resolve_dir(struct config *cfg, enum paths_dest dest) {
 	return strdup("/tmp");
 }
 
-char *paths_temp_file(const char *name) {
-	char *dir = resolve_dir(NULL, PATHS_DEST_TEMP);
-	if (!dir) return NULL;
-	if (paths_mkdir_p(dir) != 0) {
+static char *ensure_dir(struct config *cfg, enum paths_dest dest) {
+	char *dir = resolve_dir(cfg, dest);
+	if (dir && paths_mkdir_p(dir, 0755) != 0) {
 		log_error("mkdir %s: %s", dir, strerror(errno));
 		free(dir);
 		return NULL;
 	}
+	return dir;
+}
+
+char *paths_temp_file(const char *name) {
+	char *dir = ensure_dir(NULL, PATHS_DEST_TEMP);
+	if (!dir) return NULL;
 	char *out = NULL;
 	int rc = grabit_xasprintf(&out, "%s/%s", dir, name);
 	free(dir);
@@ -251,14 +255,8 @@ char *paths_build_output(struct config *cfg, const char *cli_template,
 		return NULL;
 	}
 
-	char *dir = resolve_dir(cfg, dest);
+	char *dir = ensure_dir(cfg, dest);
 	if (!dir) {
-		free(clean);
-		return NULL;
-	}
-	if (paths_mkdir_p(dir) != 0) {
-		log_error("mkdir %s: %s", dir, strerror(errno));
-		free(dir);
 		free(clean);
 		return NULL;
 	}

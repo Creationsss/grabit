@@ -44,7 +44,7 @@ static void *view_thread(void *arg) {
 	struct view_job *j = arg;
 	if (j->path) {
 		j->out = grid_load_fit(j->path, VIEW_PX);
-	} else if (j->url && paths_mkdir_p(history_thumb_dir()) == 0) {
+	} else if (j->url && paths_mkdir_p(history_thumb_dir(), 0755) == 0) {
 		char orig[PATH_MAX], part[PATH_MAX + 16];
 		history_thumb_path(j->id, ".orig", orig, sizeof orig);
 		if (orig[0] && access(orig, R_OK) != 0) {

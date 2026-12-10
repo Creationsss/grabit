@@ -7,6 +7,7 @@
 #include <stdbool.h>
 
 #include <stddef.h>
+#include <sys/types.h>
 
 struct config;
 struct template_ctx;
@@ -16,7 +17,7 @@ const char *paths_config_file(void);
 const char *paths_state_dir(void);
 const char *paths_state_file(void);
 
-int paths_mkdir_p(const char *path);
+int paths_mkdir_p(const char *path, mode_t mode);
 char *paths_temp_file(const char *name);
 
 int paths_atomic_write(const char *path, const void *buf, size_t len);

@@ -30,7 +30,7 @@ static void on_focus_gained(struct ui_window *w) {
 #define WATCH_MASK (IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_DELETE | IN_MOVED_FROM)
 
 static void watch_files(int fd) {
-	if (paths_mkdir_p(paths_state_dir()) == 0) inotify_add_watch(fd, paths_state_dir(), WATCH_MASK);
+	if (paths_mkdir_p(paths_state_dir(), 0755) == 0) inotify_add_watch(fd, paths_state_dir(), WATCH_MASK);
 	config_watch_add(fd);
 }
 

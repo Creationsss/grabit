@@ -41,7 +41,7 @@ static void set_env(const char *name) {
 		grabit_xasprintf(&cache, "%s/.cache/grabit/plugins/%s", home, name);
 	}
 	if (cache) {
-		paths_mkdir_p(cache);
+		paths_mkdir_p(cache, 0755);
 		setenv("GRABIT_CACHE_DIR", cache, 1);
 		free(cache);
 	}

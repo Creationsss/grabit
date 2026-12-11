@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "region/wlr_state.h"
 
+#include "region/input/state.h"
 #include "region/ui.h"
-#include "region/wlr_input_state.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

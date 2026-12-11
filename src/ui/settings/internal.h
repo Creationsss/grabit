@@ -16,7 +16,7 @@
 
 #include "config/config.h"
 #include "history/history.h"
-#include "region/keybinds.h"
+#include "region/keys/keybinds.h"
 #include "ui/icons/icons.h"
 #include "ui/scroll.h"
 #include "ui/settings/types.h"

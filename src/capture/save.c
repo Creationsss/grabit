@@ -8,7 +8,7 @@
 
 #include "capture/capture.h"
 #include "capture/preview.h"
-#include "region/annotate.h"
+#include "region/annotate/annotate.h"
 #include "region/region.h"
 #include "ui/cairo_util.h"
 #include "util/log.h"

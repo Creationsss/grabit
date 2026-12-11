@@ -4,7 +4,7 @@
 #define _GNU_SOURCE
 #include "ui/settings/internal.h"
 
-#include "region/keybinds.h"
+#include "region/keys/keybinds.h"
 #include "region/region.h"
 #include "ui/settings/hist.h"
 #include "ui/settings/jobs.h"

@@ -243,40 +243,40 @@ GRABIT_SRCS := \
 	src/capture/transform.c \
 	src/capture/freeze.c \
 	src/capture/region_plan.c \
-	src/region/annotate.c \
-	src/region/annotate_paint.c \
-	src/region/annotate_stroke.c \
-	src/region/annotate_blur.c \
-	src/region/toolbar.c \
-	src/region/toolbar_tooltip.c \
-	src/region/toolbar_layout.c \
-	src/region/toolbar_icons.c \
-	src/region/toolbar_icons_actions.c \
-	src/region/color_picker.c \
-	src/region/color_picker_render.c \
-	src/region/tool_picker.c \
-	src/region/textsel.c \
-	src/region/textsel_jobs.c \
-	src/region/textsel_scan.c \
-	src/region/textsel_crop.c \
-	src/region/textsel_merge.c \
-	src/region/textsel_sel.c \
-	src/region/textsel_input.c \
-	src/region/textsel_key.c \
-	src/region/textsel_layout.c \
-	src/region/textsel_wrap.c \
-	src/region/textsel_draw.c \
-	src/region/textsel_segs.c \
-	src/region/textsel_seg_join.c \
-	src/region/textsel_ink.c \
-	src/region/textsel_strip.c \
-	src/region/magnifier_render.c \
-	src/region/keybinds.c \
-	src/region/keybinds_match.c \
-	src/region/keybinds_parse.c \
-	src/region/keycapture.c \
-	src/region/keycapture_input.c \
-	src/region/keycapture_render.c \
+	src/region/annotate/annotate.c \
+	src/region/annotate/paint.c \
+	src/region/annotate/stroke.c \
+	src/region/annotate/blur.c \
+	src/region/toolbar/toolbar.c \
+	src/region/toolbar/tooltip.c \
+	src/region/toolbar/layout.c \
+	src/region/toolbar/icons.c \
+	src/region/toolbar/icons_actions.c \
+	src/region/toolbar/color_picker.c \
+	src/region/toolbar/color_picker_render.c \
+	src/region/toolbar/tool_picker.c \
+	src/region/textsel/textsel.c \
+	src/region/textsel/jobs.c \
+	src/region/textsel/scan.c \
+	src/region/textsel/crop.c \
+	src/region/textsel/merge.c \
+	src/region/textsel/sel.c \
+	src/region/textsel/input.c \
+	src/region/textsel/key.c \
+	src/region/textsel/layout.c \
+	src/region/textsel/wrap.c \
+	src/region/textsel/draw.c \
+	src/region/textsel/segs.c \
+	src/region/textsel/seg_join.c \
+	src/region/textsel/ink.c \
+	src/region/textsel/strip.c \
+	src/region/render/magnifier.c \
+	src/region/keys/keybinds.c \
+	src/region/keys/match.c \
+	src/region/keys/parse.c \
+	src/region/keys/capture.c \
+	src/region/keys/capture_input.c \
+	src/region/keys/capture_render.c \
 	src/region/edit_persist.c \
 	src/util/json_path.c \
 	src/clipboard/clipboard.c \
@@ -287,21 +287,21 @@ GRABIT_SRCS := \
 	src/region/wlr_layer.c \
 	src/region/select_state.c \
 	src/region/snap.c \
-	src/region/wlr_render.c \
-	src/region/wlr_input.c \
-	src/region/input_keyboard.c \
-	src/region/input_text.c \
-	src/region/input_pointer.c \
-	src/region/input_button.c \
-	src/region/input_press.c \
-	src/region/input_gesture.c \
-	src/region/input_anno_sel.c \
-	src/region/input_nudge.c \
-	src/region/input_undo.c \
-	src/region/render_frame.c \
-	src/region/render_paint.c \
-	src/region/render_buffer.c \
-	src/region/wlr_input_state.c \
+	src/region/render/render.c \
+	src/region/input/input.c \
+	src/region/input/keyboard.c \
+	src/region/input/text.c \
+	src/region/input/pointer.c \
+	src/region/input/button.c \
+	src/region/input/press.c \
+	src/region/input/gesture.c \
+	src/region/input/anno_sel.c \
+	src/region/input/nudge.c \
+	src/region/input/undo.c \
+	src/region/render/frame.c \
+	src/region/render/paint.c \
+	src/region/render/buffer.c \
+	src/region/input/state.c \
 	src/region/window.c \
 	src/region/window_view.c \
 	src/record/record.c \

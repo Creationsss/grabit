@@ -6,9 +6,9 @@
 
 #include "config/config.h"
 #include "region/edit_persist.h"
-#include "region/toolbar_internal.h"
+#include "region/input/state.h"
+#include "region/toolbar/internal.h"
 #include "region/window_internal.h"
-#include "region/wlr_input_state.h"
 #include "region/wlr_state.h"
 #include "util/log.h"
 #include "wl/cursor.h"

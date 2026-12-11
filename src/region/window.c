@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "region/window_internal.h"
 
-#include "region/input_internal.h"
+#include "region/input/internal.h"
 #include "region/region.h"
-#include "region/render_internal.h"
+#include "region/render/internal.h"
 #include "util/log.h"
 
 #include <stdlib.h>

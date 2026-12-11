@@ -15,9 +15,9 @@
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "region/keybinds.h"
+#include "region/keys/keybinds.h"
 #include "region/region.h"
-#include "region/textsel.h"
+#include "region/textsel/textsel.h"
 #include "region/undo_item.h"
 #include "region/wlr_output.h"
 #include "util/util.h"

@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 
 #include "config/internal.h"
-#include "region/keybinds.h"
+#include "region/keys/keybinds.h"
 
 #include <ctype.h>
 #include <stdbool.h>

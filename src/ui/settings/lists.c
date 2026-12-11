@@ -5,7 +5,7 @@
 #include "ui/settings/internal.h"
 
 #include "capture/backend/backend.h"
-#include "region/keybinds.h"
+#include "region/keys/keybinds.h"
 #include "ui/settings/jobs.h"
 #include "ui/settings/uploaders.h"
 #include "upload/sxcu.h"

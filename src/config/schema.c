@@ -7,7 +7,7 @@
 #include "app/args.h"
 #include "config/internal.h"
 #include "region/edit_persist.h"
-#include "region/keybinds.h"
+#include "region/keys/keybinds.h"
 #include "upload/upload.h"
 #include "util/log.h"
 #include "util/util.h"

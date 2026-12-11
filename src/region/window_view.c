@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "region/window_internal.h"
 
-#include "region/input_internal.h"
-#include "region/keybinds.h"
-#include "region/wlr_input_state.h"
+#include "region/input/internal.h"
+#include "region/input/state.h"
+#include "region/keys/keybinds.h"
 
 #include <math.h>
 

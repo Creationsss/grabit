@@ -7,7 +7,7 @@
 
 #include "util/log.h"
 
-#include "region/keybinds.h"
+#include "region/keys/keybinds.h"
 #include "util/util.h"
 
 #include <stdbool.h>

@@ -7,8 +7,8 @@
 #include "ui/widgets.h"
 
 #include "cairo_util.h"
-#include "log.h"
 #include "ui_theme.h"
+#include "util/log.h"
 #include "wl/wl.h"
 
 #include <math.h>

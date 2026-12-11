@@ -2,13 +2,13 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "capture/backend.h"
+#include "capture/backend/backend.h"
 
+#include "capture/backend/kwin_internal.h"
 #include "capture/capture.h"
-#include "capture/kwin_internal.h"
 #include "capture/pixels.h"
-#include "log.h"
 #include "util/dbus.h"
+#include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "plugin/state.h"
 
-#include "paths.h"
 #include "plugin/plugin.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <fcntl.h>

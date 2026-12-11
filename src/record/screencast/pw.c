@@ -2,11 +2,11 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "record/pw.h"
+#include "record/screencast/pw.h"
 
 #include "record/compose.h"
 
-#include "log.h"
+#include "util/log.h"
 
 #include <stddef.h>
 

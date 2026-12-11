@@ -7,8 +7,8 @@
 #include "capture/pixels.h"
 #include "capture/region_plan.h"
 #include "capture/save.h"
-#include "log.h"
 #include "region/region.h"
+#include "util/log.h"
 #include "wl/wl.h"
 
 #include <math.h>

@@ -5,12 +5,12 @@
 #include "region/wlr_state.h"
 
 #include "clipboard/clipboard.h"
-#include "cursor.h"
 #include "region/annotate.h"
 #include "region/keybinds.h"
 #include "region/toolbar_internal.h"
 #include "region/wlr_input_state.h"
 #include "util/util.h"
+#include "wl/cursor.h"
 #include "wl/wl.h"
 #include "wl/xkb.h"
 

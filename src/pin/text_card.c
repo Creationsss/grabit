@@ -6,10 +6,10 @@
 
 #include "cairo_util.h"
 #include "capture/save.h"
-#include "log.h"
 #include "ui/widgets.h"
 #include "ui_colors.h"
 #include "ui_theme.h"
+#include "util/log.h"
 
 #include <stdlib.h>
 #include <string.h>

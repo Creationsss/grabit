@@ -5,8 +5,8 @@
 #include "pin/pin.h"
 #include "pin/pin_state.h"
 
-#include "log.h"
 #include "notify/notify.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <dirent.h>

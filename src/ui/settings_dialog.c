@@ -5,13 +5,13 @@
 #include "ui/settings_internal.h"
 
 #include "cairo_util.h"
-#include "cursor.h"
 #include "ui/settings_events.h"
 #include "ui/settings_view.h"
 #include "ui/widgets.h"
 #include "ui/window.h"
 #include "ui_colors.h"
 #include "ui_theme.h"
+#include "wl/cursor.h"
 #include "wl/xkb.h"
 
 #include <linux/input-event-codes.h>

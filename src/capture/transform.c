@@ -5,7 +5,7 @@
 #include "capture/pixels.h"
 
 #include "cairo_util.h"
-#include "log.h"
+#include "util/log.h"
 #include "wl/wl.h"
 
 #include <stdint.h>

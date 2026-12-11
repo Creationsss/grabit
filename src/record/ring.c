@@ -6,7 +6,7 @@
 
 #include "util/util.h"
 
-#include "log.h"
+#include "util/log.h"
 
 #include <errno.h>
 #include <stdlib.h>

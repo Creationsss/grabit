@@ -4,7 +4,7 @@
 #include "notify/notify.h"
 
 #include "config/config.h"
-#include "log.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdbool.h>

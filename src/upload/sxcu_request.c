@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "upload/sxcu_request.h"
 
-#include "mime.h"
 #include "upload/sxcu.h"
 #include "upload/upload.h"
+#include "util/mime.h"
 #include "util/util.h"
 
 #include <stdlib.h>

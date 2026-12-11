@@ -7,11 +7,11 @@
 #include "capture/pixels.h"
 #include "config/config.h"
 
-#include "log.h"
-#include "paths.h"
 #include "tray/menu.h"
 #include "tray/sni.h"
 #include "ui/icons.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <errno.h>

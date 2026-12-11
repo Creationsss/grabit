@@ -5,12 +5,12 @@
 #define _XOPEN_SOURCE 700
 #include "record/loop.h"
 
-#include "log.h"
 #include "record/compose.h"
-#include "record/controls.h"
-#include "record/pw.h"
+#include "record/controls/controls.h"
 #include "record/ring.h"
+#include "record/screencast/pw.h"
 #include "record/segments.h"
+#include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

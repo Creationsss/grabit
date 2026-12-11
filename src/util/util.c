@@ -4,7 +4,7 @@
 #define _GNU_SOURCE
 #include "util/util.h"
 
-#include "log.h"
+#include "util/log.h"
 
 #include <ctype.h>
 #include <errno.h>

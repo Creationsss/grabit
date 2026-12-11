@@ -6,12 +6,12 @@
 
 #include "clipboard/clipboard.h"
 #include "history/history.h"
-#include "log.h"
 #include "notify/notify.h"
 #include "record/ffmpeg.h"
 #include "record/rec_cfg.h"
 #include "sound/sound.h"
 #include "upload/upload.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdio.h>

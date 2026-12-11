@@ -2,8 +2,8 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "log.h"
 #include "util/json_path.h"
+#include "util/log.h"
 #include "util/rect.h"
 #include "wm/ipc.h"
 #include "wm/niri_internal.h"

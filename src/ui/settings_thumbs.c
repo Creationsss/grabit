@@ -5,7 +5,7 @@
 #include "ui/settings_grid.h"
 
 #include "capture/save.h"
-#include "paths.h"
+#include "util/paths.h"
 
 #include <limits.h>
 #include <stdio.h>

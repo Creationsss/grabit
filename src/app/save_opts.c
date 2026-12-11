@@ -9,13 +9,13 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "args.h"
+#include "app/args.h"
 #include "capture/preview.h"
 #include "capture/save.h"
 #include "config/config.h"
-#include "log.h"
-#include "paths.h"
 #include "pin/pin.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include "app/app.h"

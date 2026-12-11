@@ -2,9 +2,9 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "template.h"
+#include "util/template.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <ctype.h>

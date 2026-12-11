@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "config/config.h"
 
-#include "args.h"
+#include "app/args.h"
 #include "config/internal.h"
-#include "log.h"
+#include "util/log.h"
 
 #include <stdbool.h>
 #include <stdio.h>

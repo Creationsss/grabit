@@ -6,8 +6,8 @@
 
 #include "ui/window.h"
 
-#include "cursor.h"
 #include "util/util.h"
+#include "wl/cursor.h"
 #include "wl/wl.h"
 
 #include <linux/input-event-codes.h>

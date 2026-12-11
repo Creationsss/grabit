@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "wl/color.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "wl/wl.h"
 
 #include <unistd.h>

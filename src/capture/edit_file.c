@@ -7,10 +7,10 @@
 #include "capture/capture.h"
 #include "capture/freeze.h"
 #include "capture/save.h"
-#include "log.h"
 #include "region/annotate.h"
 #include "region/region.h"
 #include "ui_colors.h"
+#include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

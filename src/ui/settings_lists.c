@@ -4,7 +4,7 @@
 #define _GNU_SOURCE
 #include "ui/settings_internal.h"
 
-#include "capture/backend.h"
+#include "capture/backend/backend.h"
 #include "region/keybinds.h"
 #include "ui/settings_jobs.h"
 #include "ui/settings_uploaders.h"

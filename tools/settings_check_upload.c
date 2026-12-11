@@ -5,9 +5,9 @@
 #include "settings_check.h"
 
 #include "config/config.h"
-#include "log.h"
 #include "ui/settings_events.h"
 #include "ui/settings_upload.h"
+#include "util/log.h"
 
 #include <stdio.h>
 #include <stdlib.h>

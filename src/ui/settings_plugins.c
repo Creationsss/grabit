@@ -4,10 +4,10 @@
 #define _GNU_SOURCE
 #include "ui/settings_internal.h"
 
-#include "log.h"
 #include "plugin/plugin.h"
 #include "ui/settings_events.h"
 #include "ui/settings_jobs.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <errno.h>

@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "plugin/fetch.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "vendor/sha256/sha256.h"
 
 #include <arpa/inet.h>

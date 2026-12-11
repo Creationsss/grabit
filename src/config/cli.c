@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "config/config.h"
 
-#include "args.h"
+#include "app/args.h"
 #include "config/internal.h"
-#include "log.h"
-#include "paths.h"
+#include "util/log.h"
+#include "util/paths.h"
 
 #include "region/edit_persist.h"
 #include "region/keybinds.h"

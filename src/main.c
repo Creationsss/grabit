@@ -7,16 +7,16 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include "args.h"
+#include "app/args.h"
+#include "app/exit.h"
 #include "config/config.h"
-#include "exit.h"
-#include "log.h"
 #include "notify/notify.h"
 #include "pin/pin.h"
 #include "plugin/dispatch.h"
 #include "record/pid.h"
 #include "record/record.h"
 #include "tray/apptray.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include "app/app.h"

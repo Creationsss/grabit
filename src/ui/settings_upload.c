@@ -5,10 +5,10 @@
 #include "ui/settings_upload.h"
 
 #include "clipboard/clipboard.h"
-#include "mime.h"
 #include "ui/settings_grid.h"
 #include "ui/window.h"
 #include "upload/upload.h"
+#include "util/mime.h"
 #include "util/util.h"
 
 #include <fcntl.h>

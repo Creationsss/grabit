@@ -5,10 +5,10 @@
 #include "region/wlr_state.h"
 
 #include "capture/capture.h"
-#include "cursor.h"
 #include "region/annotate.h"
 #include "region/toolbar_internal.h"
 #include "region/wlr_input_state.h"
+#include "wl/cursor.h"
 #include "wl/wl.h"
 
 #include <stdint.h>

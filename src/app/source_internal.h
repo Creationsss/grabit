@@ -6,7 +6,7 @@
 
 #include <stdbool.h>
 
-#include "args.h"
+#include "app/args.h"
 #include "capture/save.h"
 #include "config/config.h"
 #include "region/edit_persist.h"

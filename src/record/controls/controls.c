@@ -2,13 +2,13 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "record/controls.h"
-#include "record/controls_internal.h"
+#include "record/controls/controls.h"
+#include "record/controls/controls_internal.h"
 
-#include "cursor.h"
-#include "log.h"
 #include "ui_theme.h"
+#include "util/log.h"
 #include "util/util.h"
+#include "wl/cursor.h"
 #include "wl/wl.h"
 #include "wm/wm.h"
 

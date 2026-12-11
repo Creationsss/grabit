@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "ui/settings_internal.h"
 
-#include "log.h"
 #include "ui/settings_uploaders.h"
 #include "ui/window.h"
 #include "upload/sxcu.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdio.h>

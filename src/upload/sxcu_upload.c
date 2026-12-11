@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "upload/sxcu.h"
 
-#include "log.h"
-#include "mime.h"
 #include "upload/sxcu_request.h"
 #include "upload/upload.h"
+#include "util/log.h"
+#include "util/mime.h"
 #include "util/util.h"
 
 #include <errno.h>

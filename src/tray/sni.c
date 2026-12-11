@@ -5,9 +5,9 @@
 #include "tray/sni.h"
 #include "tray/internal.h"
 
-#include "log.h"
 #include "notify/notify.h"
 #include "tray/menu.h"
+#include "util/log.h"
 
 #include <errno.h>
 #include <poll.h>

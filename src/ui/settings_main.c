@@ -4,13 +4,13 @@
 #define _XOPEN_SOURCE 700
 #include "ui/ui.h"
 
-#include "log.h"
-#include "paths.h"
 #include "ui/settings_events.h"
 #include "ui/settings_hist.h"
 #include "ui/settings_internal.h"
 #include "ui/settings_view.h"
 #include "ui/window.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "wl/wl.h"
 
 #include <curl/curl.h>

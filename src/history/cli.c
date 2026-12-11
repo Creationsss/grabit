@@ -4,13 +4,13 @@
 #define _XOPEN_SOURCE 700
 #include "history/history.h"
 
-#include "args.h"
+#include "app/args.h"
+#include "app/subcmd.h"
 #include "clipboard/clipboard.h"
 #include "config/config.h"
-#include "log.h"
 #include "notify/notify.h"
-#include "subcmd.h"
 #include "upload/upload.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdbool.h>

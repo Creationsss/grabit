@@ -119,10 +119,10 @@ GRABIT_SRCS := \
 	src/app/ocr.c \
 	src/app/dispatch.c \
 	src/capture/edit_file.c \
-	src/args.c \
-	src/args_names.c \
-	src/log.c \
-	src/paths.c \
+	src/app/args.c \
+	src/app/args_names.c \
+	src/util/log.c \
+	src/util/paths.c \
 	src/util/util.c \
 	src/util/str.c \
 	src/util/buf.c \
@@ -130,7 +130,7 @@ GRABIT_SRCS := \
 	src/util/proc.c \
 	src/util/lock.c \
 	src/util/dbus.c \
-	src/cursor.c \
+	src/wl/cursor.c \
 	src/config/config.c \
 	src/config/parse.c \
 	src/config/state.c \
@@ -146,8 +146,8 @@ GRABIT_SRCS := \
 	src/config/cli_help.c \
 	src/config/help_examples.c \
 	src/config/help_groups.c \
-	src/subcmd.c \
-	src/template.c \
+	src/app/subcmd.c \
+	src/util/template.c \
 	src/cairo_util.c \
 	src/ui_theme.c \
 	src/ui/window.c \
@@ -218,7 +218,7 @@ GRABIT_SRCS := \
 	src/wm/sway.c \
 	src/wm/umbriel.c \
 	src/wm/aqueous.c \
-	src/mime.c \
+	src/util/mime.c \
 	src/wl/wl.c \
 	src/wl/xkb.c \
 	src/wl/toplevel.c \
@@ -229,17 +229,17 @@ GRABIT_SRCS := \
 	src/capture/capture.c \
 	src/capture/pixels.c \
 	src/capture/pixels_shm.c \
-	src/capture/wlr_screencopy.c \
-	src/capture/ext_image_copy.c \
-	src/capture/ext_session.c \
-	src/capture/kwin_screenshot.c \
-	src/capture/kwin_reply.c \
+	src/capture/backend/wlr_screencopy.c \
+	src/capture/backend/ext_image_copy.c \
+	src/capture/backend/ext_session.c \
+	src/capture/backend/kwin_screenshot.c \
+	src/capture/backend/kwin_reply.c \
 	src/capture/save.c \
-	src/capture/png.c \
-	src/capture/png_hdr.c \
+	src/capture/encode/png.c \
+	src/capture/encode/png_hdr.c \
 	src/capture/tonemap.c \
-	src/capture/jpeg.c \
-	src/capture/webp.c \
+	src/capture/encode/jpeg.c \
+	src/capture/encode/webp.c \
 	src/capture/transform.c \
 	src/capture/freeze.c \
 	src/capture/region_plan.c \
@@ -314,14 +314,14 @@ GRABIT_SRCS := \
 	src/record/pid.c \
 	src/record/compose.c \
 	src/record/overlay.c \
-	src/record/controls.c \
-	src/record/screencast.c \
-	src/record/pw.c \
-	src/record/pw_stub.c \
-	src/record/sc_kde.c \
-	src/record/sc_gnome.c \
-	src/record/controls_input.c \
-	src/record/controls_render.c \
+	src/record/controls/controls.c \
+	src/record/screencast/screencast.c \
+	src/record/screencast/pw.c \
+	src/record/screencast/pw_stub.c \
+	src/record/screencast/sc_kde.c \
+	src/record/screencast/sc_gnome.c \
+	src/record/controls/controls_input.c \
+	src/record/controls/controls_render.c \
 	src/tray/apptray.c \
 	src/tray/menu.c \
 	src/tray/menu_layout.c \

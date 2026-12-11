@@ -5,7 +5,7 @@
 
 #include "capture/capture.h"
 #include "capture/tonemap.h"
-#include "log.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdint.h>

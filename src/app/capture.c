@@ -11,18 +11,18 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "args.h"
+#include "app/args.h"
 #include "capture/capture.h"
 #include "capture/freeze.h"
 #include "capture/region_plan.h"
 #include "capture/save.h"
 #include "config/config.h"
-#include "log.h"
-#include "paths.h"
 #include "region/edit_persist.h"
 #include "region/region.h"
-#include "template.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/rect.h"
+#include "util/template.h"
 #include "util/util.h"
 #include "wl/wl.h"
 #include "wm/wm.h"
@@ -30,8 +30,8 @@
 #include "app/app.h"
 #include "app/source_internal.h"
 
+#include "app/exit.h"
 #include "cairo_util.h"
-#include "exit.h"
 
 static int capture_wm_window(struct config *cfg, bool cursor,
 							 const struct grabit_save_opts *opts, const char *path) {

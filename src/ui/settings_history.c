@@ -5,11 +5,11 @@
 #include "ui/settings_internal.h"
 
 #include "clipboard/clipboard.h"
-#include "log.h"
 #include "ui/settings_events.h"
 #include "ui/settings_hist.h"
 #include "ui/settings_jobs.h"
 #include "ui/window.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdio.h>

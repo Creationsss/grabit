@@ -5,7 +5,7 @@
 #include "config/config.h"
 #include "config/internal.h"
 
-#include "log.h"
+#include "util/log.h"
 
 #include "region/keybinds.h"
 #include "util/util.h"

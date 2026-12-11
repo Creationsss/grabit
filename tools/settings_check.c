@@ -6,9 +6,9 @@
 
 #include "app/app.h"
 #include "config/config.h"
-#include "log.h"
-#include "paths.h"
 #include "upload/upload.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

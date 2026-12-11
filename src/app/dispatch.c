@@ -10,15 +10,15 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "args.h"
+#include "app/args.h"
 #include "config/config.h"
 #include "history/history.h"
-#include "log.h"
 #include "notify/notify.h"
 #include "plugin/dispatch.h"
 #include "plugin/plugin.h"
 #include "ui/ui.h"
 #include "upload/upload.h"
+#include "util/log.h"
 
 #include "app/app.h"
 

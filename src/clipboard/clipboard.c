@@ -5,8 +5,8 @@
 #include "clipboard/clipboard.h"
 
 #include "clipboard/clipboard_internal.h"
-#include "log.h"
-#include "mime.h"
+#include "util/log.h"
+#include "util/mime.h"
 #include "util/util.h"
 
 #include <errno.h>

@@ -5,11 +5,11 @@
 #include "upload/upload.h"
 
 #include "config/config.h"
-#include "log.h"
 #include "upload/internal.h"
 #include "upload/sxcu.h"
 #include "upload/zipline.h"
 #include "util/json_path.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdbool.h>

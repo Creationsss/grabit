@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "plugin/plugin.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "vendor/tomlc99/toml.h"
 
 #include <errno.h>

@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "upload/upload.h"
 
-#include "log.h"
+#include "util/log.h"
 
 #include <stdio.h>
 #include <stdlib.h>

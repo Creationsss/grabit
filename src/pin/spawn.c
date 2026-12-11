@@ -5,9 +5,9 @@
 #include "pin/pin.h"
 
 #include "capture/save.h"
-#include "log.h"
 #include "notify/notify.h"
 #include "pin/pin_state.h"
+#include "util/log.h"
 #include "util/rect.h"
 #include "util/util.h"
 #include "wl/wl.h"

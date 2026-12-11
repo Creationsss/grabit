@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "wl/toplevel.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "wl/wl.h"
 
 #include <stdbool.h>

@@ -3,9 +3,9 @@
 
 #define _XOPEN_SOURCE 700
 
-#include "mime.h"
+#include "util/mime.h"
 
-#include "log.h"
+#include "util/log.h"
 
 #include <ctype.h>
 #include <stdbool.h>

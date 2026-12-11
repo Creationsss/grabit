@@ -4,9 +4,9 @@
 #define _GNU_SOURCE
 #include "ui/settings_grid.h"
 
-#include "cursor.h"
 #include "ui/window.h"
 #include "util/util.h"
+#include "wl/cursor.h"
 #include "wl/xkb.h"
 
 #include <linux/input-event-codes.h>

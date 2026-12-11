@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "plugin/plugin.h"
 
-#include "args.h"
-#include "log.h"
-#include "subcmd.h"
+#include "app/args.h"
+#include "app/subcmd.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdio.h>

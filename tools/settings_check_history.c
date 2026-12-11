@@ -6,10 +6,10 @@
 
 #include "config/config.h"
 #include "history/history.h"
-#include "paths.h"
 #include "ui/settings_grid.h"
 #include "ui/settings_upload.h"
 #include "upload/upload.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <stdio.h>

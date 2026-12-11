@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "region/keybinds.h"
 
-#include "cursor.h"
-#include "log.h"
+#include "util/log.h"
 #include "util/util.h"
+#include "wl/cursor.h"
 #include "wl/touch.h"
 #include "wl/wl.h"
 #include "wl/xkb.h"

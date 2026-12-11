@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "pin/pin_state.h"
 
-#include "cursor.h"
+#include "wl/cursor.h"
 #include "wl/wl.h"
 
 #include <wayland-client.h>

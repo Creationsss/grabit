@@ -3,8 +3,8 @@
 
 #include "capture/capture.h"
 
-#include "capture/backend.h"
-#include "log.h"
+#include "capture/backend/backend.h"
+#include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

@@ -4,11 +4,11 @@
 #define _XOPEN_SOURCE 700
 #include "plugin/plugin.h"
 
-#include "log.h"
 #include "plugin/fetch.h"
 #include "plugin/lock.h"
 #include "plugin/spawn.h"
 #include "plugin/state.h"
+#include "util/log.h"
 #include "util/util.h"
 #include "vendor/sha256/sha256.h"
 

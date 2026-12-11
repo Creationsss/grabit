@@ -5,12 +5,12 @@
 #include "plugin/plugin.h"
 
 #include "app/app.h"
-#include "log.h"
-#include "paths.h"
 #include "plugin/fetch.h"
 #include "plugin/lock.h"
 #include "plugin/spawn.h"
 #include "plugin/state.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <dirent.h>

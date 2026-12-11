@@ -4,14 +4,14 @@
 #define _XOPEN_SOURCE 700
 #include "ui/settings_internal.h"
 
-#include "log.h"
-#include "paths.h"
 #include "ui/settings_hist.h"
 #include "ui/settings_jobs.h"
 #include "ui/settings_uploaders.h"
 #include "ui/settings_view.h"
 #include "ui/window.h"
 #include "ui_theme.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

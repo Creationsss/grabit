@@ -8,17 +8,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "args.h"
+#include "app/args.h"
+#include "app/exit.h"
 #include "clipboard/clipboard.h"
 #include "config/config.h"
-#include "exit.h"
 #include "history/history.h"
-#include "log.h"
-#include "mime.h"
 #include "notify/notify.h"
 #include "pin/pin.h"
 #include "sound/sound.h"
 #include "upload/upload.h"
+#include "util/log.h"
+#include "util/mime.h"
 #include "util/rect.h"
 #include "util/util.h"
 

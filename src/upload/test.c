@@ -4,11 +4,11 @@
 #define _XOPEN_SOURCE 700
 #include "upload/upload.h"
 
-#include "args.h"
+#include "app/args.h"
+#include "app/subcmd.h"
 #include "config/config.h"
-#include "log.h"
-#include "paths.h"
-#include "subcmd.h"
+#include "util/log.h"
+#include "util/paths.h"
 
 #include <stdio.h>
 #include <stdlib.h>

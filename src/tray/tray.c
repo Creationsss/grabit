@@ -4,11 +4,11 @@
 #define _XOPEN_SOURCE 700
 #include "tray/tray.h"
 
-#include "log.h"
 #include "notify/notify.h"
 #include "record/rec_flags.h"
 #include "tray/menu.h"
 #include "tray/sni.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <errno.h>

@@ -7,8 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "exit.h"
-#include "log.h"
+#include "app/exit.h"
+#include "util/log.h"
 
 #include "app/app.h"
 #include "version.h"

@@ -5,7 +5,7 @@
 #include "ui/icons.h"
 #include "ui/icons_internal.h"
 
-#include "paths.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <ctype.h>

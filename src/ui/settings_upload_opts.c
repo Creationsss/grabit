@@ -4,9 +4,9 @@
 #define _GNU_SOURCE
 #include "ui/settings_upload.h"
 
-#include "log.h"
-#include "paths.h"
 #include "ui/window.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <stdio.h>

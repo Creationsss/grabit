@@ -5,7 +5,7 @@
 
 #include "config/internal.h"
 #include "config/patch_lines.h"
-#include "paths.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <stdbool.h>

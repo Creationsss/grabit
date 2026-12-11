@@ -4,13 +4,13 @@
 #define _XOPEN_SOURCE 700
 #include "record/setup.h"
 
-#include "args.h"
+#include "app/args.h"
 #include "capture/capture.h"
 #include "capture/region_plan.h"
-#include "log.h"
 #include "notify/notify.h"
-#include "paths.h"
 #include "region/region.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "wl/wl.h"
 
 #include <stdio.h>

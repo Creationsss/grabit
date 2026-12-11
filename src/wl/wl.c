@@ -9,7 +9,7 @@
 
 #include "color-management-v1-client-protocol.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "wl/internal.h"
 
 #include <errno.h>

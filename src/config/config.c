@@ -5,10 +5,10 @@
 #include "config/config.h"
 
 #include "config/internal.h"
-#include "log.h"
 #include "notify/notify.h"
-#include "paths.h"
 #include "ui_theme.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <dirent.h>

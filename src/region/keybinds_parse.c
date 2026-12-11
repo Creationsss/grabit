@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "region/keybinds.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "wl/xkb.h"
 
 #include <ctype.h>

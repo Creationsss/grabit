@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 creations
 
+#include "capture/encode/png_hdr.h"
 #include "capture/pixels.h"
-#include "capture/png_hdr.h"
 #include "capture/save.h"
 
-#include "log.h"
+#include "util/log.h"
 
 #include <stdbool.h>
 #include <stdint.h>

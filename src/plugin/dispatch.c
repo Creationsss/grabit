@@ -5,10 +5,10 @@
 #include "plugin/dispatch.h"
 
 #include "app/app.h"
-#include "log.h"
 #include "notify/notify.h"
-#include "paths.h"
 #include "plugin/plugin.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <errno.h>

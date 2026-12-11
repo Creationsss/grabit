@@ -6,8 +6,8 @@
 
 #include "cairo_util.h"
 #include "capture/save.h"
-#include "paths.h"
 #include "region/wlr_state.h"
+#include "util/paths.h"
 
 #include <errno.h>
 #include <limits.h>

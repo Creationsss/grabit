@@ -3,7 +3,7 @@
 
 #include "capture/pixels.h"
 #include "capture/save.h"
-#include "log.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #ifdef HAVE_WEBP

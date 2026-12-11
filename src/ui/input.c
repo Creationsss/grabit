@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "ui/window.h"
 
-#include "cursor.h"
 #include "ui/pointer.h"
 #include "util/util.h"
+#include "wl/cursor.h"
 #include "wl/wl.h"
 #include "wl/xkb.h"
 

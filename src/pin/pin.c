@@ -3,10 +3,10 @@
 
 #define _XOPEN_SOURCE 700
 
-#include "exit.h"
-#include "log.h"
+#include "app/exit.h"
 #include "notify/notify.h"
 #include "pin/pin_state.h"
+#include "util/log.h"
 #include "util/rect.h"
 #include "util/util.h"
 #include "wl/wl.h"

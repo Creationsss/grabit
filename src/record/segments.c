@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "record/segments.h"
 
-#include "log.h"
 #include "record/ffmpeg.h"
+#include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

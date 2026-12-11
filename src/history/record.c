@@ -6,8 +6,8 @@
 #include "history/internal.h"
 
 #include "config/config.h"
-#include "log.h"
 #include "upload/upload.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <errno.h>

@@ -3,7 +3,7 @@
 
 #define _XOPEN_SOURCE 700
 
-#include "args.h"
+#include "app/args.h"
 #include "config/internal.h"
 #include "region/edit_persist.h"
 #include "region/keybinds.h"

@@ -9,18 +9,18 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "args.h"
+#include "app/args.h"
+#include "app/exit.h"
 #include "clipboard/clipboard.h"
 #include "config/config.h"
-#include "exit.h"
 #include "history/history.h"
-#include "log.h"
 #include "notify/notify.h"
 #include "ocr/ocr.h"
-#include "paths.h"
 #include "pin/pin.h"
 #include "pin/text_card.h"
 #include "sound/sound.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include "app/app.h"

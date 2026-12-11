@@ -4,7 +4,7 @@
 #define _GNU_SOURCE
 #include "ui/settings_grid.h"
 
-#include "paths.h"
+#include "util/paths.h"
 #include "version.h"
 
 #include <curl/curl.h>

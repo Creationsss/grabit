@@ -2,11 +2,11 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "paths.h"
+#include "util/paths.h"
 
 #include "config/config.h"
-#include "log.h"
-#include "template.h"
+#include "util/log.h"
+#include "util/template.h"
 #include "util/util.h"
 #include "wm/wm.h"
 

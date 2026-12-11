@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "ocr/ocr.h"
 
-#include "log.h"
 #include "upload/upload.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <ctype.h>

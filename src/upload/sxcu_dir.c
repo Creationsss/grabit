@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "upload/sxcu.h"
 
-#include "args.h"
-#include "log.h"
-#include "paths.h"
+#include "app/args.h"
 #include "upload/internal.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <dirent.h>

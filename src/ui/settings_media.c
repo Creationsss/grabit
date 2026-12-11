@@ -6,8 +6,8 @@
 
 #include "capture/save.h"
 #include "config/config.h"
-#include "paths.h"
 #include "record/rec_cfg.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <limits.h>

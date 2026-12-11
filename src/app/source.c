@@ -9,24 +9,24 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "args.h"
+#include "app/args.h"
 #include "capture/capture.h"
 #include "capture/freeze.h"
 #include "capture/save.h"
 #include "config/config.h"
-#include "log.h"
 #include "notify/notify.h"
-#include "paths.h"
 #include "region/edit_persist.h"
-#include "template.h"
+#include "util/log.h"
+#include "util/paths.h"
+#include "util/template.h"
 #include "util/util.h"
 #include "wl/wl.h"
 
 #include "app/app.h"
 #include "app/source_internal.h"
 
+#include "app/exit.h"
 #include "capture/edit_file.h"
-#include "exit.h"
 
 static char g_tmpfile_path[4096] = {0};
 

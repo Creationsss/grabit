@@ -5,8 +5,8 @@
 #include "history/history.h"
 #include "history/internal.h"
 
-#include "log.h"
-#include "paths.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <stdio.h>

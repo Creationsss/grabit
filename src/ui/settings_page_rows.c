@@ -4,12 +4,12 @@
 #define _GNU_SOURCE
 #include "ui/settings_internal.h"
 
-#include "paths.h"
 #include "region/keybinds.h"
 #include "region/region.h"
 #include "ui/settings_hist.h"
 #include "ui/settings_jobs.h"
 #include "ui/settings_uploaders.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <fcntl.h>

@@ -10,8 +10,8 @@
 #include <cairo/cairo.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "cursor.h"
 #include "util/util.h"
+#include "wl/cursor.h"
 
 struct grabit_wl_state;
 struct wl_surface;

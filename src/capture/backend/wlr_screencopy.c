@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 creations
 
-#include "capture/backend.h"
+#include "capture/backend/backend.h"
 #include "capture/capture.h"
 #include "capture/pixels.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

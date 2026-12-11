@@ -5,10 +5,10 @@
 #include "ui/settings_grid.h"
 
 #include "cairo_util.h"
-#include "paths.h"
 #include "ui/widgets.h"
 #include "ui/window.h"
 #include "ui_theme.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <limits.h>

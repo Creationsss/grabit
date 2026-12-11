@@ -2,10 +2,10 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "subcmd.h"
+#include "app/subcmd.h"
 
-#include "exit.h"
-#include "log.h"
+#include "app/exit.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdio.h>

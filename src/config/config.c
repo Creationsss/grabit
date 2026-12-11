@@ -6,7 +6,7 @@
 
 #include "config/internal.h"
 #include "notify/notify.h"
-#include "ui_theme.h"
+#include "ui/theme.h"
 #include "util/log.h"
 #include "util/paths.h"
 #include "util/util.h"

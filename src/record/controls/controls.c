@@ -5,7 +5,7 @@
 #include "record/controls/controls.h"
 #include "record/controls/controls_internal.h"
 
-#include "ui_theme.h"
+#include "ui/theme.h"
 #include "util/log.h"
 #include "util/util.h"
 #include "wl/cursor.h"

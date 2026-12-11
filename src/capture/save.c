@@ -6,11 +6,11 @@
 #include "capture/encode/png_hdr.h"
 #include "capture/pixels.h"
 
-#include "cairo_util.h"
 #include "capture/capture.h"
 #include "capture/preview.h"
 #include "region/annotate.h"
 #include "region/region.h"
+#include "ui/cairo_util.h"
 #include "util/log.h"
 #include "util/util.h"
 

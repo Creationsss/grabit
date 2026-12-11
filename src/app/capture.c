@@ -31,7 +31,7 @@
 #include "app/source_internal.h"
 
 #include "app/exit.h"
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
 
 static int capture_wm_window(struct config *cfg, bool cursor,
 							 const struct grabit_save_opts *opts, const char *path) {

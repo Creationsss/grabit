@@ -10,7 +10,7 @@
 #include <cairo/cairo.h>
 
 #include "region/wlr_state.h"
-#include "ui_theme.h"
+#include "ui/theme.h"
 
 #define TB_BTN_H_OPT 30
 #define TB_ROW_GAP 4

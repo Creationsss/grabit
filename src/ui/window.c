@@ -6,8 +6,8 @@
 
 #include "ui/widgets.h"
 
-#include "cairo_util.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/theme.h"
 #include "util/log.h"
 #include "wl/wl.h"
 

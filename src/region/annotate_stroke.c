@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "region/annotate.h"
 
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
 
 #include "region/annotate_internal.h"
 #include "region/region.h"

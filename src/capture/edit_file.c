@@ -3,13 +3,13 @@
 
 #include "capture/edit_file.h"
 
-#include "cairo_util.h"
 #include "capture/capture.h"
 #include "capture/freeze.h"
 #include "capture/save.h"
 #include "region/annotate.h"
 #include "region/region.h"
-#include "ui_colors.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
 #include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"

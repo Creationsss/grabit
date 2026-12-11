@@ -6,8 +6,8 @@
 
 #include "ocr/words_internal.h"
 
-#include "cairo_util.h"
 #include "capture/save.h"
+#include "ui/cairo_util.h"
 
 #include <stdlib.h>
 #include <string.h>

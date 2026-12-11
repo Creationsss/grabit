@@ -4,14 +4,14 @@
 #define _XOPEN_SOURCE 700
 #include "region/wlr_state.h"
 
-#include "cairo_util.h"
 #include "capture/capture.h"
 #include "region/input_internal.h"
 #include "region/render_internal.h"
 #include "region/ui.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
 #include "wl/wl.h"
 
 #include <math.h>

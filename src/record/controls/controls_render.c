@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "record/controls/controls_internal.h"
 
-#include "cairo_util.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

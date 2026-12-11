@@ -4,12 +4,12 @@
 #define _XOPEN_SOURCE 700
 #include "region/textsel_internal.h"
 
-#include "cairo_util.h"
 #include "region/toolbar_internal.h"
 #include "region/wlr_state.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
 #include "wl/wl.h"
 
 #include <math.h>

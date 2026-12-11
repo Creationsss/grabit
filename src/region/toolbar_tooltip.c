@@ -5,7 +5,7 @@
 #include "region/toolbar_internal.h"
 
 #include "region/keybinds.h"
-#include "ui_theme.h"
+#include "ui/theme.h"
 #include "wl/wl.h"
 
 #include <stdio.h>

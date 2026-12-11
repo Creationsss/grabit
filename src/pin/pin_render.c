@@ -7,9 +7,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "cairo_util.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "util/util.h"
 #include "wl/wl.h"
 

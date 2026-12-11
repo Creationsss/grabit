@@ -3,7 +3,7 @@
 
 #include "record/compose.h"
 
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
 
 #include "capture/capture.h"
 #include "capture/pixels.h"

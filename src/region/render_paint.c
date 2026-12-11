@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "region/wlr_state.h"
 
-#include "cairo_util.h"
 #include "region/annotate.h"
 #include "region/wlr_input_state.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/theme.h"
 #include "util/util.h"
 #include "wl/wl.h"
 
@@ -18,8 +18,8 @@
 #include <cairo/cairo.h>
 
 #include "region/render_internal.h"
+#include "ui/colors.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
 
 const struct grabit_output *gren_hint_output(const struct ro_state *st) {
 	if (st->win) return st->outs[0].go;

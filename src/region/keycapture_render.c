@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "region/keycapture_internal.h"
 
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
+#include "ui/theme.h"
 #include "ui/widgets.h"
-#include "ui_theme.h"
 #include "wl/wl.h"
 
 #include <stdio.h>

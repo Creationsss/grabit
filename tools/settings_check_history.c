@@ -6,8 +6,8 @@
 
 #include "config/config.h"
 #include "history/history.h"
-#include "ui/settings_grid.h"
-#include "ui/settings_upload.h"
+#include "ui/settings/grid/grid.h"
+#include "ui/settings/upload/queue.h"
 #include "upload/upload.h"
 #include "util/paths.h"
 #include "util/util.h"

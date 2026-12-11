@@ -4,11 +4,11 @@
 #define _XOPEN_SOURCE 700
 #include "pin/text_card.h"
 
-#include "cairo_util.h"
 #include "capture/save.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
 #include "util/log.h"
 
 #include <stdlib.h>

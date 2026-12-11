@@ -6,8 +6,8 @@
 
 #include "region/annotate_internal.h"
 
-#include "cairo_util.h"
 #include "region/region.h"
+#include "ui/cairo_util.h"
 
 #include <math.h>
 #include <stdlib.h>

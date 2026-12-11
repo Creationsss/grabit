@@ -5,8 +5,8 @@
 #include "settings_check.h"
 
 #include "config/config.h"
-#include "ui/settings_events.h"
-#include "ui/settings_upload.h"
+#include "ui/settings/events.h"
+#include "ui/settings/upload/queue.h"
 #include "util/log.h"
 
 #include <stdio.h>

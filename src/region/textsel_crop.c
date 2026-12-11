@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "region/textsel_internal.h"
 
-#include "cairo_util.h"
 #include "region/wlr_state.h"
+#include "ui/cairo_util.h"
 
 #include <math.h>
 #include <stdio.h>

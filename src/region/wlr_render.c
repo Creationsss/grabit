@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "region/wlr_state.h"
 
-#include "cairo_util.h"
 #include "region/annotate.h"
 #include "region/wlr_input_state.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/theme.h"
 #include "util/util.h"
 #include "wl/wl.h"
 
@@ -21,8 +21,8 @@
 
 #include "region/render_internal.h"
 #include "region/window_internal.h"
+#include "ui/colors.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
 
 bool gren_fit_surface(cairo_surface_t **surf, int32_t pw, int32_t ph) {
 	if (*surf && (cairo_image_surface_get_width(*surf) != pw ||

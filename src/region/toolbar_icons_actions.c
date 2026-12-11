@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "region/toolbar_internal.h"
 
-#include "cairo_util.h"
-#include "ui_colors.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
 
 #include <math.h>
 

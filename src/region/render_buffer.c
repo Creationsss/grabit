@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "region/wlr_state.h"
 
-#include "cairo_util.h"
 #include "capture/capture.h"
+#include "ui/cairo_util.h"
 #include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"

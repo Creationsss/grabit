@@ -5,9 +5,9 @@
 #include "ui/text.h"
 
 #include "clipboard/clipboard.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
 #include "util/util.h"
 #include "wl/xkb.h"
 

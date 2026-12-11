@@ -148,8 +148,8 @@ GRABIT_SRCS := \
 	src/config/help_groups.c \
 	src/app/subcmd.c \
 	src/util/template.c \
-	src/cairo_util.c \
-	src/ui_theme.c \
+	src/ui/cairo_util.c \
+	src/ui/theme.c \
 	src/ui/window.c \
 	src/ui/frame.c \
 	src/ui/scroll.c \
@@ -159,55 +159,55 @@ GRABIT_SRCS := \
 	src/ui/glyphs.c \
 	src/ui/text.c \
 	src/ui/widgets.c \
-	src/ui/icons.c \
-	src/ui/icon_themes.c \
-	src/ui/icon_render.c \
-	src/ui/settings.c \
-	src/ui/settings_apply.c \
-	src/ui/settings_main.c \
-	src/ui/settings_keys.c \
-	src/ui/settings_values.c \
-	src/ui/settings_lists.c \
-	src/ui/settings_pages.c \
-	src/ui/settings_page_rows.c \
-	src/ui/settings_icons.c \
-	src/ui/settings_render.c \
-	src/ui/settings_layout.c \
-	src/ui/settings_controls.c \
-	src/ui/settings_chrome.c \
-	src/ui/settings_popup.c \
-	src/ui/settings_input.c \
-	src/ui/settings_motion.c \
-	src/ui/settings_actions.c \
-	src/ui/settings_keyboard.c \
-	src/ui/settings_drop.c \
-	src/ui/settings_plugins.c \
-	src/ui/settings_history.c \
-	src/ui/settings_hist_jobs.c \
-	src/ui/settings_hist_actions.c \
-	src/ui/settings_upload.c \
-	src/ui/settings_upload_run.c \
-	src/ui/settings_upload_opts.c \
-	src/ui/settings_upload_draw.c \
-	src/ui/settings_upload_panels.c \
-	src/ui/settings_upload_icons.c \
-	src/ui/settings_upload_input.c \
-	src/ui/settings_grid.c \
-	src/ui/settings_grid_layout.c \
-	src/ui/settings_grid_draw.c \
-	src/ui/settings_grid_input.c \
-	src/ui/settings_grid_keys.c \
-	src/ui/settings_thumbs.c \
-	src/ui/settings_grid_io.c \
-	src/ui/settings_media.c \
-	src/ui/settings_media_ff.c \
-	src/ui/settings_player.c \
-	src/ui/settings_viewer.c \
-	src/ui/settings_viewer_draw.c \
-	src/ui/settings_viewer_input.c \
-	src/ui/settings_dialog.c \
-	src/ui/settings_tests.c \
-	src/ui/settings_capture.c \
+	src/ui/icons/icons.c \
+	src/ui/icons/themes.c \
+	src/ui/icons/render.c \
+	src/ui/settings/settings.c \
+	src/ui/settings/apply.c \
+	src/ui/settings/main.c \
+	src/ui/settings/keys.c \
+	src/ui/settings/values.c \
+	src/ui/settings/lists.c \
+	src/ui/settings/pages.c \
+	src/ui/settings/page_rows.c \
+	src/ui/settings/icon_scan.c \
+	src/ui/settings/render.c \
+	src/ui/settings/layout.c \
+	src/ui/settings/controls.c \
+	src/ui/settings/chrome.c \
+	src/ui/settings/popup.c \
+	src/ui/settings/input.c \
+	src/ui/settings/motion.c \
+	src/ui/settings/actions.c \
+	src/ui/settings/keyboard.c \
+	src/ui/settings/drop.c \
+	src/ui/settings/plugins.c \
+	src/ui/settings/history.c \
+	src/ui/settings/hist_jobs.c \
+	src/ui/settings/hist_actions.c \
+	src/ui/settings/upload/queue.c \
+	src/ui/settings/upload/run.c \
+	src/ui/settings/upload/opts.c \
+	src/ui/settings/upload/draw.c \
+	src/ui/settings/upload/panels.c \
+	src/ui/settings/upload/icons.c \
+	src/ui/settings/upload/input.c \
+	src/ui/settings/grid/grid.c \
+	src/ui/settings/grid/layout.c \
+	src/ui/settings/grid/draw.c \
+	src/ui/settings/grid/input.c \
+	src/ui/settings/grid/keys.c \
+	src/ui/settings/grid/thumbs.c \
+	src/ui/settings/grid/io.c \
+	src/ui/settings/grid/media.c \
+	src/ui/settings/grid/media_ff.c \
+	src/ui/settings/grid/player.c \
+	src/ui/settings/grid/viewer.c \
+	src/ui/settings/grid/viewer_draw.c \
+	src/ui/settings/grid/viewer_input.c \
+	src/ui/settings/dialog.c \
+	src/ui/settings/tests.c \
+	src/ui/settings/capture.c \
 	src/wm/wm.c \
 	src/wm/ipc.c \
 	src/wm/hyprland.c \

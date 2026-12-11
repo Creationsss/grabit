@@ -4,7 +4,7 @@
 #define _XOPEN_SOURCE 700
 #include "pin/pin_state.h"
 
-#include "ui_theme.h"
+#include "ui/theme.h"
 #include "util/log.h"
 #include "util/util.h"
 #include "wl/wl.h"

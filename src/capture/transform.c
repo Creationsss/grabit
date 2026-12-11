@@ -4,7 +4,7 @@
 #include "capture/capture.h"
 #include "capture/pixels.h"
 
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
 #include "util/log.h"
 #include "wl/wl.h"
 

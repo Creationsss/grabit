@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "capture/preview.h"
 
-#include "cairo_util.h"
 #include "capture/save.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/theme.h"
 
 #include <cairo/cairo.h>
 

@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "ui/scroll.h"
 
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
 #include "ui/window.h"
-#include "ui_colors.h"
 
 #define UI_THUMB_MIN 28
 #define UI_WHEEL_DETENT 10.0

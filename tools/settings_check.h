@@ -4,7 +4,7 @@
 #ifndef GRABIT_TOOLS_SETTINGS_CHECK_H
 #define GRABIT_TOOLS_SETTINGS_CHECK_H
 
-#include "ui/settings_internal.h"
+#include "ui/settings/internal.h"
 #include "ui/window.h"
 
 #include <stdbool.h>

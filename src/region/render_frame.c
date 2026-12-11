@@ -4,11 +4,11 @@
 #define _XOPEN_SOURCE 700
 #include "region/wlr_state.h"
 
-#include "cairo_util.h"
 #include "capture/capture.h"
 #include "region/annotate.h"
 #include "region/wlr_input_state.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/theme.h"
 #include "util/util.h"
 #include "wl/wl.h"
 
@@ -22,8 +22,8 @@
 
 #include "region/render_internal.h"
 #include "region/window_internal.h"
+#include "ui/colors.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
 
 static void window_frozen_matrix(struct ro_output *o) {
 	if (!o->cairo_frozen_pat || !o->st->frozen || o->area.w <= 0 || o->area.h <= 0) return;

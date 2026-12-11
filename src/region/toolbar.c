@@ -5,10 +5,10 @@
 #include "region/edit_persist.h"
 #include "region/toolbar_internal.h"
 
-#include "cairo_util.h"
 #include "region/wlr_input_state.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "wl/wl.h"
 
 #include <math.h>

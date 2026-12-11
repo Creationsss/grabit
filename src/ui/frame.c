@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "ui/window.h"
 
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
 
 #define UI_CLOSE_SIZE 26
 

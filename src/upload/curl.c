@@ -99,7 +99,7 @@ static int upload_xfer_cb(void *clientp, curl_off_t dltotal, curl_off_t dlnow,
 	return 0;
 }
 
-void upload_progress_finish(void) {
+static void upload_progress_finish(void) {
 	g_progress_bytes = -1;
 	g_progress_ms = 0;
 	if (!g_progress_shown) return;

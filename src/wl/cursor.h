@@ -49,14 +49,10 @@ void grabit_cursor_set_rescale(struct grabit_cursor_set *c, struct grabit_wl_sta
 							   int32_t scale);
 void grabit_cursor_set_finish(struct grabit_cursor_set *c);
 
-struct wl_cursor_theme *grabit_cursor_theme_load(struct wl_shm *shm, int32_t scale);
 struct wl_cursor *grabit_cursor_load_first(struct wl_cursor_theme *theme,
 										   const char *const *names);
 struct wl_cursor *grabit_cursor_load_default(struct wl_cursor_theme *theme);
 struct wl_cursor *grabit_cursor_load_hand(struct wl_cursor_theme *theme);
-void grabit_cursor_apply(struct wl_pointer *p, uint32_t serial,
-						 struct wl_surface *surface, struct wl_cursor *c,
-						 int32_t scale);
 
 struct wl_cursor_theme *grabit_cursor_begin(struct grabit_wl_state *s, struct wl_pointer *p,
 											int32_t scale,

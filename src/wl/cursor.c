@@ -17,7 +17,7 @@
 #define MIN_CURSOR_SIZE 8
 #define MAX_CURSOR_SIZE 256
 
-struct wl_cursor_theme *grabit_cursor_theme_load(struct wl_shm *shm, int32_t scale) {
+static struct wl_cursor_theme *grabit_cursor_theme_load(struct wl_shm *shm, int32_t scale) {
 	if (!shm) return NULL;
 	const char *theme_name = getenv("XCURSOR_THEME");
 	int32_t theme_size = DEFAULT_CURSOR_SIZE;
@@ -67,9 +67,9 @@ struct wl_cursor *grabit_cursor_load_hand(struct wl_cursor_theme *theme) {
 	return grabit_cursor_load_first(theme, hand_names);
 }
 
-void grabit_cursor_apply(struct wl_pointer *p, uint32_t serial,
-						 struct wl_surface *surface, struct wl_cursor *c,
-						 int32_t scale) {
+static void grabit_cursor_apply(struct wl_pointer *p, uint32_t serial,
+								struct wl_surface *surface, struct wl_cursor *c,
+								int32_t scale) {
 	if (!p || !surface || !c || c->image_count == 0) return;
 	struct wl_cursor_image *img = c->images[0];
 	struct wl_buffer *buf = wl_cursor_image_get_buffer(img);

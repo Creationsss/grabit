@@ -50,7 +50,6 @@ void upload_curl_setup(CURL *c, const char *url, struct curl_slist *hdrs, struct
 CURLcode upload_curl_perform(CURL *c, long *http);
 CURLcode upload_post(CURL *c, const char *url, struct curl_slist *hdrs, const char *body, long timeout_s,
 					 struct grabit_buf *resp, long *http);
-void upload_progress_finish(void);
 void upload_progress_span(long long base, long long total);
 void upload_log_http_failure(long code, const char *body);
 void upload_log_curl_failure(int code);

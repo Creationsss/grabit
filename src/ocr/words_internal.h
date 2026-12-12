@@ -12,6 +12,7 @@
 #include "util/rect.h"
 
 size_t grabit_ocr_alnum_count(const char *s);
+int grabit_ocr_words_push(struct grabit_ocr_words *out, size_t *cap, const struct grabit_ocr_word *w);
 bool grabit_ocr_same_line(const struct grabit_ocr_word *a, const struct grabit_ocr_word *b);
 bool grabit_ocr_beside(const struct grabit_ocr_word *a, const struct grabit_ocr_word *b);
 

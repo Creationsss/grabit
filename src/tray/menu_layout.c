@@ -28,7 +28,7 @@ static void append_prop_s(DBusMessageIter *dict, const char *key, const char *va
 	DBusMessageIter entry;
 	dbus_message_iter_open_container(dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
 	dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
-	gsni_append_variant_s(&entry, val);
+	gsni_append_variant(&entry, DBUS_TYPE_STRING, &val);
 	dbus_message_iter_close_container(dict, &entry);
 }
 

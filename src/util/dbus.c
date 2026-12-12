@@ -3,7 +3,7 @@
 
 #include "util/dbus.h"
 
-#include "log.h"
+#include "util/log.h"
 
 DBusConnection *grabit_dbus_session_open(const char *tag, bool quiet) {
 	DBusError err;

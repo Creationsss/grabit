@@ -7,129 +7,49 @@
 #include "util/util.h"
 #include "wl/toplevel.h"
 #include "wl/wl.h"
-#include "wm/aqueous.h"
-#include "wm/hyprland.h"
 #include "wm/ipc.h"
-#include "wm/niri.h"
-#include "wm/sway.h"
-#include "wm/umbriel.h"
 
 #include <stdlib.h>
 
-enum wm_kind {
-	WM_NONE = 0,
-	WM_HYPRLAND,
-	WM_NIRI,
-	WM_SWAY,
-	WM_UMBRIEL,
-	WM_AQUEOUS,
-};
+static const struct wm_ops NONE = {.name = "this compositor"};
 
-static enum wm_kind wm_from_desktop(void) {
-	if (grabit_desktop_is("niri") && grabit_niri_present()) return WM_NIRI;
-	if (grabit_desktop_is("sway") && grabit_sway_present()) return WM_SWAY;
-	if (grabit_desktop_is("Hyprland") && grabit_hyprland_present()) return WM_HYPRLAND;
-	return WM_NONE;
+static const struct wm_ops *wm_probe(void) {
+	static const struct wm_ops *const BY_DESKTOP[] = {&gwm_niri, &gwm_sway, &gwm_hyprland};
+	static const struct wm_ops *const BY_SOCKET[] = {&gwm_hyprland, &gwm_niri, &gwm_sway,
+													 &gwm_umbriel, &gwm_aqueous};
+	for (size_t i = 0; i < sizeof BY_DESKTOP / sizeof *BY_DESKTOP; i++)
+		if (grabit_desktop_is(BY_DESKTOP[i]->desktop) && BY_DESKTOP[i]->present())
+			return BY_DESKTOP[i];
+	for (size_t i = 0; i < sizeof BY_SOCKET / sizeof *BY_SOCKET; i++)
+		if (BY_SOCKET[i]->present()) return BY_SOCKET[i];
+	return &NONE;
 }
 
-static enum wm_kind wm_probe(void) {
-	enum wm_kind k = wm_from_desktop();
-	if (k != WM_NONE) return k;
-	if (grabit_hyprland_present()) return WM_HYPRLAND;
-	if (grabit_niri_present()) return WM_NIRI;
-	if (grabit_sway_present()) return WM_SWAY;
-	if (grabit_umbriel_present()) return WM_UMBRIEL;
-	if (grabit_aqueous_present()) return WM_AQUEOUS;
-	return WM_NONE;
-}
-
-static enum wm_kind grabit_wm_detect(void) {
-	static enum wm_kind cached = WM_NONE;
-	static bool probed;
-	if (!probed) {
-		probed = true;
-		cached = wm_probe();
-	}
+static const struct wm_ops *wm(void) {
+	static const struct wm_ops *cached;
+	if (!cached) cached = wm_probe();
 	return cached;
 }
 
 const char *grabit_wm_current_name(void) {
-	static const char *const NAMES[] = {[WM_NONE] = "this compositor",
-										[WM_HYPRLAND] = "hyprland",
-										[WM_NIRI] = "niri",
-										[WM_SWAY] = "sway",
-										[WM_UMBRIEL] = "umbriel",
-										[WM_AQUEOUS] = "aqueous"};
-	const char *name = NAMES[grabit_wm_detect()];
-	return name ? name : NAMES[WM_NONE];
+	return wm()->name;
 }
 
 int grabit_wm_active_window(char **class_out, char **title_out) {
-	switch (grabit_wm_detect()) {
-	case WM_HYPRLAND:
-		if (grabit_hyprland_active_window(class_out, title_out) == 0) return 0;
-		break;
-	case WM_NIRI:
-		if (grabit_niri_active_window(class_out, title_out) == 0) return 0;
-		break;
-	case WM_UMBRIEL:
-		if (grabit_umbriel_active_window(class_out, title_out) == 0) return 0;
-		break;
-	case WM_AQUEOUS:
-		if (grabit_aqueous_active_window(class_out, title_out) == 0) return 0;
-		break;
-	case WM_SWAY:
-	case WM_NONE:
-		break;
-	}
+	if (wm()->active_window && wm()->active_window(class_out, title_out) == 0) return 0;
 	return grabit_wl_active_toplevel(class_out, title_out);
 }
 
 int grabit_wm_active_window_rect(struct rect *out) {
-	switch (grabit_wm_detect()) {
-	case WM_HYPRLAND:
-		return grabit_hyprland_active_window_rect(out);
-	case WM_NIRI:
-		return grabit_niri_active_window_rect(out);
-	case WM_SWAY:
-		return grabit_sway_active_window_rect(out);
-	case WM_UMBRIEL:
-		return grabit_umbriel_active_window_rect(out);
-	case WM_AQUEOUS:
-		return grabit_aqueous_active_window_rect(out);
-	case WM_NONE:
-		break;
-	}
-	return -1;
+	return wm()->active_window_rect ? wm()->active_window_rect(out) : -1;
 }
 
 int grabit_wm_window_radius(const struct rect *win) {
-	switch (grabit_wm_detect()) {
-	case WM_HYPRLAND:
-		return grabit_hyprland_window_radius(win);
-	case WM_NIRI:
-	case WM_SWAY:
-	case WM_UMBRIEL:
-	case WM_AQUEOUS:
-	case WM_NONE:
-		break;
-	}
-	return 0;
+	return wm()->window_radius ? wm()->window_radius(win) : 0;
 }
 
 int grabit_wm_window_border(const struct rect *win) {
-	switch (grabit_wm_detect()) {
-	case WM_HYPRLAND:
-		return grabit_hyprland_window_border(win);
-	case WM_AQUEOUS:
-		return grabit_aqueous_window_border(win);
-	case WM_NIRI:
-	case WM_SWAY:
-	case WM_UMBRIEL:
-	case WM_NONE:
-		break;
-	}
-	return 0;
+	return wm()->window_border ? wm()->window_border(win) : 0;
 }
 
 void grabit_wm_window_clear(struct wm_window *w) {
@@ -146,66 +66,21 @@ void grabit_wm_windows_free(struct wm_window *w, size_t n) {
 
 int grabit_wm_windows(const char *ignore, struct wm_window **out, size_t *n_out) {
 	gwm_set_snap_ignore(ignore);
-	switch (grabit_wm_detect()) {
-	case WM_HYPRLAND:
-		return grabit_hyprland_windows(out, n_out);
-	case WM_NIRI:
-		return grabit_niri_windows(out, n_out);
-	case WM_SWAY:
-		return grabit_sway_windows(out, n_out);
-	case WM_UMBRIEL:
-		return grabit_umbriel_windows(out, n_out);
-	case WM_AQUEOUS:
-		return grabit_aqueous_windows(out, n_out);
-	case WM_NONE:
-		break;
-	}
 	*out = NULL;
 	*n_out = 0;
-	return -1;
+	return wm()->windows ? wm()->windows(out, n_out) : -1;
 }
 
 struct grabit_output *grabit_wm_active_output(struct grabit_wl_state *s) {
-	int32_t x = 0, y = 0;
-	char *name = NULL;
-	switch (grabit_wm_detect()) {
-	case WM_HYPRLAND:
-		if (grabit_hyprland_cursorpos(&x, &y) == 0)
-			return grabit_wl_output_at(s, x, y);
-		break;
-	case WM_NIRI:
-		name = grabit_niri_focused_output();
-		break;
-	case WM_SWAY:
-		name = grabit_sway_focused_output();
-		break;
-	case WM_UMBRIEL:
-		name = grabit_umbriel_focused_output();
-		break;
-	case WM_AQUEOUS:
-		name = grabit_aqueous_focused_output();
-		break;
-	case WM_NONE:
-		break;
-	}
-	if (name) {
-		struct grabit_output *go = grabit_wl_output_by_name(s, name);
-		free(name);
-		return go;
-	}
-	return NULL;
+	int32_t x, y;
+	if (wm()->cursorpos) return wm()->cursorpos(&x, &y) == 0 ? grabit_wl_output_at(s, x, y) : NULL;
+	char *name = wm()->focused_output ? wm()->focused_output() : NULL;
+	if (!name) return NULL;
+	struct grabit_output *go = grabit_wl_output_by_name(s, name);
+	free(name);
+	return go;
 }
 
 int grabit_wm_capture_active_window(bool cursor, const char *png_path) {
-	switch (grabit_wm_detect()) {
-	case WM_NIRI:
-		return grabit_niri_capture_active_window(cursor, png_path);
-	case WM_HYPRLAND:
-	case WM_SWAY:
-	case WM_UMBRIEL:
-	case WM_AQUEOUS:
-	case WM_NONE:
-		break;
-	}
-	return -1;
+	return wm()->capture_active_window ? wm()->capture_active_window(cursor, png_path) : -1;
 }

@@ -39,12 +39,10 @@ struct grabit_output {
 	bool dead;
 	char *name;
 	int32_t x, y;
-	int32_t width;		   // native panel pixels (wl_output.mode)
-	int32_t height;		   // native panel pixels (wl_output.mode)
-	int32_t logical_width; // post-transform logical (xdg_output preferred)
-	int32_t logical_height;
+	int32_t width, height;
+	int32_t logical_width, logical_height;
 	int32_t scale;
-	int32_t transform; // wl_output.transform; bit 0 set ⇒ 90° rotated
+	int32_t transform;
 	struct grabit_colorimetry color;
 	bool have_color;
 };
@@ -96,6 +94,11 @@ int grabit_wl_pump_fd(struct grabit_wl_state *s, int timeout_ms, int fd, bool *f
 void grabit_wl_finish(struct grabit_wl_state *s);
 
 struct zwlr_layer_surface_v1_listener;
+struct zwlr_layer_surface_v1;
+static inline void grabit_wl_layer_closed_noop(void *data, struct zwlr_layer_surface_v1 *ls) {
+	(void)data;
+	(void)ls;
+}
 struct zwlr_layer_surface_v1 *grabit_wl_layer(
 	struct grabit_wl_state *s, struct wl_surface *surface, struct wl_output *output,
 	const char *ns, uint32_t anchor, uint32_t w, uint32_t h, uint32_t kb_interactivity,
@@ -106,6 +109,7 @@ struct zwlr_layer_surface_v1 *grabit_wl_layer_fullscreen(
 	const struct zwlr_layer_surface_v1_listener *listener, void *data);
 
 struct grabit_output *grabit_wl_primary_output(struct grabit_wl_state *s);
+int32_t grabit_wl_max_scale(const struct grabit_wl_state *s);
 struct grabit_output *grabit_wl_output_at(struct grabit_wl_state *s, int32_t x, int32_t y);
 struct grabit_output *grabit_wl_output_by_name(struct grabit_wl_state *s, const char *name);
 

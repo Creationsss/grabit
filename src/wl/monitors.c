@@ -6,7 +6,7 @@
 #include "util/util.h"
 #include "wl/wl.h"
 
-#include "log.h"
+#include "util/log.h"
 #include "util/rect.h"
 
 #include <stdlib.h>

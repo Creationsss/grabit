@@ -35,6 +35,7 @@ struct plugin_manifest {
 
 void plugin_manifest_free(struct plugin_manifest *m);
 int plugin_manifest_parse_file(const char *path, struct plugin_manifest *out);
+int plugin_manifest_load(const char *name, struct plugin_manifest *out);
 
 const char *plugin_dir_path(void);
 const char *plugin_bin_dir_path(void);
@@ -44,6 +45,7 @@ int plugin_list(char ***names_out, size_t *n_out);
 int plugin_check_installed(const char *name);
 
 bool plugin_name_is_valid(const char *name);
+bool plugin_name_check(const char *name);
 int plugin_resolve(const char *name, char *path_out, size_t cap);
 bool plugin_is_disabled(const char *name);
 void plugin_log_disabled(const char *name);

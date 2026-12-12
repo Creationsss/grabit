@@ -5,8 +5,8 @@
 #include "config/config.h"
 
 #include "config/internal.h"
-#include "log.h"
-#include "paths.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <ctype.h>
@@ -58,11 +58,10 @@ static bool key_needs_quoting(const char *k) {
 }
 
 void gcfg_emit_key(struct grabit_buf *out, const char *k) {
-	if (key_needs_quoting(k)) {
+	if (key_needs_quoting(k))
 		gcfg_emit_string(out, k);
-	} else {
+	else
 		grabit_buf_puts(out, k);
-	}
 }
 
 void gcfg_emit_value(struct grabit_buf *out, const char *key, const char *val) {
@@ -76,18 +75,13 @@ int gcfg_emit_section(struct grabit_buf *out, const char *prefix, size_t len) {
 	char *p = strndup(prefix, len);
 	if (!p) return -1;
 	grabit_buf_putc(out, '[');
-	const char *seg = p;
-	bool first = true;
-	char *dot;
-	while ((dot = strchr(seg, '.')) != NULL) {
-		if (!first) grabit_buf_putc(out, '.');
-		*dot = '\0';
+	for (char *seg = p, *dot;; seg = dot + 1) {
+		dot = strchr(seg, '.');
+		if (dot) *dot = '\0';
 		gcfg_emit_key(out, seg);
-		seg = dot + 1;
-		first = false;
+		if (!dot) break;
+		grabit_buf_putc(out, '.');
 	}
-	if (!first) grabit_buf_putc(out, '.');
-	gcfg_emit_key(out, seg);
 	free(p);
 	return grabit_buf_puts(out, "]\n");
 }
@@ -114,7 +108,7 @@ int config_save(struct config *c) {
 
 int config_state_save(struct config *c) {
 	const char *dir = paths_state_dir();
-	if (paths_mkdir_p(dir) != 0) {
+	if (paths_mkdir_p(dir, 0755) != 0) {
 		log_error("mkdir -p %s: %s", dir, strerror(errno));
 		return -1;
 	}

@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 creations
+
+#ifndef GRABIT_REGION_TOOLBAR_INTERNAL_H
+#define GRABIT_REGION_TOOLBAR_INTERNAL_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include <cairo/cairo.h>
+
+#include "region/wlr_state.h"
+#include "ui/theme.h"
+
+#define TB_BTN_H_OPT 30
+#define TB_ROW_GAP 4
+#define TB_SLIDER_W 110
+
+struct rect toolbar_btn_rect_local(enum tb_action act, int32_t tw);
+
+struct tool_group {
+	enum tb_action btn;
+	const enum tool_kind *tools;
+	int n;
+	bool has_style;
+	const char *const *labels;
+	const char *label;
+};
+
+const struct tool_group *toolbar_tool_group(enum tb_action btn);
+const struct tool_group *toolbar_group_of_tool(enum tool_kind t);
+int toolbar_group_index(const struct tool_group *g);
+enum tool_kind toolbar_group_default(int idx);
+int32_t toolbar_standalone_tool(enum tb_action btn);
+
+bool region_toolbar_popup_pos(const struct ro_state *st, enum tb_action anchor,
+							  int32_t pw, int32_t place_h, int32_t gap,
+							  int32_t *out_x, int32_t *out_y);
+
+typedef void toolbar_icon_fn(cairo_t *cr, double cx, double cy, double s);
+
+static inline void toolbar_icon_stroke(cairo_t *cr, double s, double w24) {
+	cairo_set_line_width(cr, w24 * (s / 24.0));
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+}
+
+void toolbar_icon_region(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_select(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_text_select(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_line_style(cairo_t *cr, double cx, double cy, double s,
+							 enum stroke_style style);
+void toolbar_icon_for_tool(cairo_t *cr, enum tool_kind t,
+						   double cx, double cy, double s);
+void toolbar_icon_undo(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_redo(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_save(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_cancel(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_color_picker(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_popout(cairo_t *cr, double cx, double cy, double s);
+void toolbar_icon_fit(cairo_t *cr, double cx, double cy, double s);
+void toolbar_color_swatch(cairo_t *cr, double cx, double cy, double s,
+						  uint32_t color, bool active);
+void toolbar_color_current(cairo_t *cr, double cx, double cy, double s,
+						   uint32_t color, bool active);
+
+#endif

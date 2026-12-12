@@ -52,27 +52,6 @@ const char gsni_introspect_xml[] =
 	" </interface>"
 	"</node>";
 
-static void append_variant_uint32(DBusMessageIter *parent, dbus_uint32_t u) {
-	DBusMessageIter v;
-	dbus_message_iter_open_container(parent, DBUS_TYPE_VARIANT, "u", &v);
-	dbus_message_iter_append_basic(&v, DBUS_TYPE_UINT32, &u);
-	dbus_message_iter_close_container(parent, &v);
-}
-
-static void append_variant_bool(DBusMessageIter *parent, dbus_bool_t b) {
-	DBusMessageIter v;
-	dbus_message_iter_open_container(parent, DBUS_TYPE_VARIANT, "b", &v);
-	dbus_message_iter_append_basic(&v, DBUS_TYPE_BOOLEAN, &b);
-	dbus_message_iter_close_container(parent, &v);
-}
-
-static void append_variant_path(DBusMessageIter *parent, const char *path) {
-	DBusMessageIter v;
-	dbus_message_iter_open_container(parent, DBUS_TYPE_VARIANT, "o", &v);
-	dbus_message_iter_append_basic(&v, DBUS_TYPE_OBJECT_PATH, &path);
-	dbus_message_iter_close_container(parent, &v);
-}
-
 static void append_variant_pixmaps(DBusMessageIter *parent, const struct sni_pixmap *pm,
 								   size_t n) {
 	DBusMessageIter v, a;
@@ -94,13 +73,13 @@ static void append_variant_pixmaps(DBusMessageIter *parent, const struct sni_pix
 	dbus_message_iter_close_container(parent, &v);
 }
 
-static void append_variant_tooltip(DBusMessageIter *parent, const struct sni_props *p) {
+static void append_variant_tooltip(DBusMessageIter *parent, const struct sni_cfg *cfg) {
 	DBusMessageIter v, st, pixmap;
 	dbus_message_iter_open_container(parent, DBUS_TYPE_VARIANT, "(sa(iiay)ss)", &v);
 	dbus_message_iter_open_container(&v, DBUS_TYPE_STRUCT, NULL, &st);
 	const char *empty = "";
 	const char *name = "grabit";
-	const char *body = p->tooltip_body ? p->tooltip_body : "";
+	const char *body = cfg->tooltip_body ? cfg->tooltip_body : "";
 	dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &empty);
 	dbus_message_iter_open_container(&st, DBUS_TYPE_ARRAY, "(iiay)", &pixmap);
 	dbus_message_iter_close_container(&st, &pixmap);
@@ -110,46 +89,35 @@ static void append_variant_tooltip(DBusMessageIter *parent, const struct sni_pro
 	dbus_message_iter_close_container(parent, &v);
 }
 
-bool gsni_append_property_value(DBusMessageIter *parent, const char *name,
-								const struct sni_props *p) {
-	if (strcmp(name, "Category") == 0) {
-		gsni_append_variant_s(parent, p->category);
-		return true;
-	}
-	if (strcmp(name, "Id") == 0) {
-		gsni_append_variant_s(parent, p->id);
-		return true;
-	}
-	if (strcmp(name, "Title") == 0) {
-		gsni_append_variant_s(parent, p->title);
-		return true;
-	}
-	if (strcmp(name, "Status") == 0) {
-		gsni_append_variant_s(parent, p->status);
+bool gsni_append_property_value(DBusMessageIter *parent, const char *name, const void *ud) {
+	const struct sni_cfg *cfg = ud;
+	static const char *const STRINGS[][2] = {
+		{"Category", "ApplicationStatus"},
+		{"Id", "grabit"},
+		{"Title", "grabit"},
+		{"Status", "Active"},
+		{"OverlayIconName", ""},
+		{"AttentionIconName", ""},
+	};
+	for (size_t i = 0; i < sizeof STRINGS / sizeof STRINGS[0]; i++) {
+		if (strcmp(name, STRINGS[i][0]) != 0) continue;
+		gsni_append_variant(parent, DBUS_TYPE_STRING, &STRINGS[i][1]);
 		return true;
 	}
 	if (strcmp(name, "IconName") == 0) {
-		gsni_append_variant_s(parent, p->cfg->icon_name);
-		return true;
-	}
-	if (strcmp(name, "OverlayIconName") == 0) {
-		gsni_append_variant_s(parent, p->overlay_icon_name);
-		return true;
-	}
-	if (strcmp(name, "AttentionIconName") == 0) {
-		gsni_append_variant_s(parent, p->attention_icon_name);
+		gsni_append_variant(parent, DBUS_TYPE_STRING, &cfg->icon_name);
 		return true;
 	}
 	if (strcmp(name, "WindowId") == 0) {
-		append_variant_uint32(parent, p->window_id);
+		gsni_append_variant(parent, DBUS_TYPE_UINT32, &(dbus_uint32_t){0});
 		return true;
 	}
 	if (strcmp(name, "ItemIsMenu") == 0) {
-		append_variant_bool(parent, p->item_is_menu);
+		gsni_append_variant(parent, DBUS_TYPE_BOOLEAN, &(dbus_bool_t){FALSE});
 		return true;
 	}
 	if (strcmp(name, "IconPixmap") == 0) {
-		append_variant_pixmaps(parent, p->cfg->pixmaps, p->cfg->n_pixmaps);
+		append_variant_pixmaps(parent, cfg->pixmaps, cfg->n_pixmaps);
 		return true;
 	}
 	if (strcmp(name, "OverlayIconPixmap") == 0 || strcmp(name, "AttentionIconPixmap") == 0) {
@@ -157,11 +125,11 @@ bool gsni_append_property_value(DBusMessageIter *parent, const char *name,
 		return true;
 	}
 	if (strcmp(name, "ToolTip") == 0) {
-		append_variant_tooltip(parent, p);
+		append_variant_tooltip(parent, cfg);
 		return true;
 	}
 	if (strcmp(name, "Menu") == 0) {
-		append_variant_path(parent, MENU_PATH);
+		gsni_append_variant(parent, DBUS_TYPE_OBJECT_PATH, &(const char *){MENU_PATH});
 		return true;
 	}
 	return false;
@@ -184,3 +152,38 @@ const char *const gsni_all_prop_names[] = {
 	"WindowId",
 	NULL,
 };
+
+DBusHandlerResult gsni_handle_props(DBusConnection *bus, DBusMessage *msg, const char *member,
+									const struct gsni_props *p) {
+	bool all = strcmp(member, "GetAll") == 0;
+	if (!all && strcmp(member, "Get") != 0) return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+	const char *iface = NULL, *prop = NULL;
+	if (all ? !dbus_message_get_args(msg, NULL, DBUS_TYPE_STRING, &iface, DBUS_TYPE_INVALID)
+			: !dbus_message_get_args(msg, NULL, DBUS_TYPE_STRING, &iface, DBUS_TYPE_STRING,
+									 &prop, DBUS_TYPE_INVALID))
+		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+	if (strcmp(iface, p->iface) != 0 && !(all && p->get_all_any_iface && !iface[0]))
+		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+
+	DBusMessage *reply = dbus_message_new_method_return(msg);
+	if (!reply) return DBUS_HANDLER_RESULT_NEED_MEMORY;
+	DBusMessageIter args, dict;
+	dbus_message_iter_init_append(reply, &args);
+	if (!all) {
+		if (!p->append(&args, prop, p->ud)) {
+			dbus_message_unref(reply);
+			return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+		}
+		return gsni_send_reply(bus, reply);
+	}
+	dbus_message_iter_open_container(&args, DBUS_TYPE_ARRAY, "{sv}", &dict);
+	for (size_t i = 0; p->names[i]; i++) {
+		DBusMessageIter entry;
+		dbus_message_iter_open_container(&dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
+		dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &p->names[i]);
+		p->append(&entry, p->names[i], p->ud);
+		dbus_message_iter_close_container(&dict, &entry);
+	}
+	dbus_message_iter_close_container(&args, &dict);
+	return gsni_send_reply(bus, reply);
+}

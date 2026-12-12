@@ -55,6 +55,12 @@ int pixels_image_from_buf(struct image *out, const void *map, size_t map_size,
 						  int32_t w, int32_t h, int32_t stride, uint32_t fmt,
 						  enum pixels_conv conv, bool y_invert);
 
+struct capture_dst;
+
+int pixels_copy_out(struct capture_dst *dst, const char *tag, const void *src,
+					int32_t src_stride, int32_t w, int32_t h, uint32_t fmt,
+					enum pixels_conv conv, bool y_invert);
+
 void pixels_log_advertised(const char *backend,
 						   const uint32_t *advertised, size_t n);
 

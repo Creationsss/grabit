@@ -34,7 +34,6 @@ typedef int (*clip_serve_fn)(struct grabit_wl_state *s, const struct clip_payloa
 #define CLIP_TEXT_MAX (1u << 20)
 
 int clip_read_fd(int fd, char **out);
-int clip_rank_mime(const char *mime);
 
 struct clip_offer_pick {
 	const void *pending;

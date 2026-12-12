@@ -6,7 +6,8 @@
 #ifndef GRABIT_PLUGIN_DISPATCH_H
 #define GRABIT_PLUGIN_DISPATCH_H
 
-void plugin_dispatch_set_env(const char *name);
+char **plugin_dispatch_argv(const char *name, char *path, int argc, char **argv,
+							bool strip_pin, char **captured);
 
 int plugin_dispatch_pin(const char *name, int argc, char **argv, bool quiet);
 

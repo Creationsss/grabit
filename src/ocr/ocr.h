@@ -11,7 +11,6 @@
 struct config;
 struct grabit_buf;
 
-int grabit_ocr_check(const char *bin);
 int grabit_ocr_has_lang(const char *bin, const char *lang);
 char *grabit_ocr_run(const char *bin, const char *path, const char *lang);
 char *grabit_ocr_run_tsv(const char *bin, const char *path, const char *lang, int psm,

@@ -55,12 +55,17 @@ int capture_outputs_full(struct grabit_wl_state *s, struct grabit_output *const 
 
 struct pixels_pool;
 
+struct capture_dst {
+	void *data;
+	size_t size;
+	int32_t stride;
+	int32_t w, h;
+	uint32_t format;
+};
+
 int capture_output_region_into(struct grabit_wl_state *s, struct grabit_output *o,
 							   int32_t x, int32_t y, int32_t w, int32_t h,
-							   bool overlay_cursor,
-							   void *dst, size_t dst_size, int32_t dst_stride,
-							   int32_t *out_w, int32_t *out_h,
-							   uint32_t *out_format,
+							   bool overlay_cursor, struct capture_dst *dst,
 							   struct pixels_pool *cache);
 
 #endif

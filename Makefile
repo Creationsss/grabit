@@ -113,74 +113,112 @@ GRABIT_SRCS := \
 	src/main.c \
 	src/app/help.c \
 	src/app/source.c \
+	src/app/capture.c \
+	src/app/save_opts.c \
 	src/app/actions.c \
 	src/app/ocr.c \
 	src/app/dispatch.c \
 	src/capture/edit_file.c \
-	src/args.c \
-	src/log.c \
-	src/paths.c \
+	src/app/args.c \
+	src/app/args_names.c \
+	src/util/log.c \
+	src/util/paths.c \
 	src/util/util.c \
+	src/util/str.c \
 	src/util/buf.c \
 	src/util/shm.c \
 	src/util/proc.c \
+	src/util/lock.c \
 	src/util/dbus.c \
-	src/cursor.c \
+	src/wl/cursor.c \
 	src/config/config.c \
+	src/config/parse.c \
+	src/config/state.c \
 	src/config/kv.c \
 	src/config/save.c \
 	src/config/patch.c \
+	src/config/patch_lines.c \
 	src/config/schema.c \
 	src/config/keys.c \
 	src/config/zipline.c \
 	src/config/cli.c \
+	src/config/cli_get.c \
 	src/config/cli_help.c \
 	src/config/help_examples.c \
 	src/config/help_groups.c \
-	src/subcmd.c \
-	src/template.c \
-	src/cairo_util.c \
-	src/ui_theme.c \
+	src/app/subcmd.c \
+	src/util/template.c \
+	src/ui/cairo_util.c \
+	src/ui/theme.c \
 	src/ui/window.c \
 	src/ui/frame.c \
 	src/ui/scroll.c \
 	src/ui/input.c \
+	src/ui/pointer.c \
 	src/ui/dnd.c \
 	src/ui/glyphs.c \
 	src/ui/text.c \
 	src/ui/widgets.c \
-	src/ui/icons.c \
-	src/ui/settings.c \
-	src/ui/settings_keys.c \
-	src/ui/settings_pages.c \
-	src/ui/settings_icons.c \
-	src/ui/settings_render.c \
-	src/ui/settings_chrome.c \
-	src/ui/settings_input.c \
-	src/ui/settings_keyboard.c \
-	src/ui/settings_drop.c \
-	src/ui/settings_plugins.c \
-	src/ui/settings_history.c \
-	src/ui/settings_upload.c \
-	src/ui/settings_upload_draw.c \
-	src/ui/settings_upload_input.c \
-	src/ui/settings_grid.c \
-	src/ui/settings_grid_draw.c \
-	src/ui/settings_grid_input.c \
-	src/ui/settings_thumbs.c \
-	src/ui/settings_media.c \
-	src/ui/settings_viewer.c \
-	src/ui/settings_dialog.c \
-	src/ui/settings_tests.c \
-	src/ui/settings_capture.c \
+	src/ui/icons/icons.c \
+	src/ui/icons/themes.c \
+	src/ui/icons/render.c \
+	src/ui/settings/settings.c \
+	src/ui/settings/apply.c \
+	src/ui/settings/main.c \
+	src/ui/settings/keys.c \
+	src/ui/settings/values.c \
+	src/ui/settings/lists.c \
+	src/ui/settings/pages.c \
+	src/ui/settings/page_rows.c \
+	src/ui/settings/icon_scan.c \
+	src/ui/settings/render.c \
+	src/ui/settings/layout.c \
+	src/ui/settings/controls.c \
+	src/ui/settings/chrome.c \
+	src/ui/settings/popup.c \
+	src/ui/settings/input.c \
+	src/ui/settings/motion.c \
+	src/ui/settings/actions.c \
+	src/ui/settings/keyboard.c \
+	src/ui/settings/drop.c \
+	src/ui/settings/plugins.c \
+	src/ui/settings/history.c \
+	src/ui/settings/hist_jobs.c \
+	src/ui/settings/hist_actions.c \
+	src/ui/settings/upload/queue.c \
+	src/ui/settings/upload/run.c \
+	src/ui/settings/upload/opts.c \
+	src/ui/settings/upload/draw.c \
+	src/ui/settings/upload/panels.c \
+	src/ui/settings/upload/icons.c \
+	src/ui/settings/upload/input.c \
+	src/ui/settings/grid/grid.c \
+	src/ui/settings/grid/layout.c \
+	src/ui/settings/grid/draw.c \
+	src/ui/settings/grid/input.c \
+	src/ui/settings/grid/keys.c \
+	src/ui/settings/grid/thumbs.c \
+	src/ui/settings/grid/io.c \
+	src/ui/settings/grid/media.c \
+	src/ui/settings/grid/media_ff.c \
+	src/ui/settings/grid/player.c \
+	src/ui/settings/grid/viewer.c \
+	src/ui/settings/grid/viewer_draw.c \
+	src/ui/settings/grid/viewer_input.c \
+	src/ui/settings/dialog.c \
+	src/ui/settings/tests.c \
+	src/ui/settings/capture.c \
 	src/wm/wm.c \
 	src/wm/ipc.c \
 	src/wm/hyprland.c \
+	src/wm/hyprland_windows.c \
+	src/wm/hyprland_layers.c \
 	src/wm/niri.c \
+	src/wm/niri_windows.c \
 	src/wm/sway.c \
 	src/wm/umbriel.c \
 	src/wm/aqueous.c \
-	src/mime.c \
+	src/util/mime.c \
 	src/wl/wl.c \
 	src/wl/xkb.c \
 	src/wl/toplevel.c \
@@ -190,40 +228,55 @@ GRABIT_SRCS := \
 	src/wl/registry.c \
 	src/capture/capture.c \
 	src/capture/pixels.c \
-	src/capture/wlr_screencopy.c \
-	src/capture/ext_image_copy.c \
-	src/capture/ext_session.c \
-	src/capture/kwin_screenshot.c \
-	src/capture/kwin_reply.c \
+	src/capture/pixels_shm.c \
+	src/capture/backend/wlr_screencopy.c \
+	src/capture/backend/ext_image_copy.c \
+	src/capture/backend/ext_session.c \
+	src/capture/backend/kwin_screenshot.c \
+	src/capture/backend/kwin_reply.c \
 	src/capture/save.c \
-	src/capture/png.c \
-	src/capture/png_hdr.c \
+	src/capture/encode/png.c \
+	src/capture/encode/png_hdr.c \
 	src/capture/tonemap.c \
-	src/capture/jpeg.c \
-	src/capture/webp.c \
+	src/capture/encode/jpeg.c \
+	src/capture/encode/webp.c \
 	src/capture/transform.c \
 	src/capture/freeze.c \
 	src/capture/region_plan.c \
-	src/region/annotate.c \
-	src/region/annotate_paint.c \
-	src/region/annotate_blur.c \
-	src/region/toolbar.c \
-	src/region/toolbar_tooltip.c \
-	src/region/toolbar_layout.c \
-	src/region/toolbar_icons.c \
-	src/region/color_picker.c \
-	src/region/color_picker_render.c \
-	src/region/tool_picker.c \
-	src/region/textsel.c \
-	src/region/textsel_draw.c \
-	src/region/textsel_segs.c \
-	src/region/textsel_strip.c \
-	src/region/magnifier_render.c \
-	src/region/keybinds.c \
-	src/region/keybinds_parse.c \
-	src/region/keycapture.c \
-	src/region/keycapture_input.c \
-	src/region/keycapture_render.c \
+	src/region/annotate/annotate.c \
+	src/region/annotate/paint.c \
+	src/region/annotate/stroke.c \
+	src/region/annotate/blur.c \
+	src/region/toolbar/toolbar.c \
+	src/region/toolbar/tooltip.c \
+	src/region/toolbar/layout.c \
+	src/region/toolbar/icons.c \
+	src/region/toolbar/icons_actions.c \
+	src/region/toolbar/color_picker.c \
+	src/region/toolbar/color_picker_render.c \
+	src/region/toolbar/tool_picker.c \
+	src/region/textsel/textsel.c \
+	src/region/textsel/jobs.c \
+	src/region/textsel/scan.c \
+	src/region/textsel/crop.c \
+	src/region/textsel/merge.c \
+	src/region/textsel/sel.c \
+	src/region/textsel/input.c \
+	src/region/textsel/key.c \
+	src/region/textsel/layout.c \
+	src/region/textsel/wrap.c \
+	src/region/textsel/draw.c \
+	src/region/textsel/segs.c \
+	src/region/textsel/seg_join.c \
+	src/region/textsel/ink.c \
+	src/region/textsel/strip.c \
+	src/region/render/magnifier.c \
+	src/region/keys/keybinds.c \
+	src/region/keys/match.c \
+	src/region/keys/parse.c \
+	src/region/keys/capture.c \
+	src/region/keys/capture_input.c \
+	src/region/keys/capture_render.c \
 	src/region/edit_persist.c \
 	src/util/json_path.c \
 	src/clipboard/clipboard.c \
@@ -234,19 +287,23 @@ GRABIT_SRCS := \
 	src/region/wlr_layer.c \
 	src/region/select_state.c \
 	src/region/snap.c \
-	src/region/wlr_render.c \
-	src/region/wlr_input.c \
-	src/region/input_keyboard.c \
-	src/region/input_pointer.c \
-	src/region/input_button.c \
-	src/region/input_press.c \
-	src/region/input_gesture.c \
-	src/region/input_nudge.c \
-	src/region/input_undo.c \
-	src/region/render_frame.c \
-	src/region/render_buffer.c \
-	src/region/wlr_input_state.c \
+	src/region/render/render.c \
+	src/region/input/input.c \
+	src/region/input/keyboard.c \
+	src/region/input/text.c \
+	src/region/input/pointer.c \
+	src/region/input/button.c \
+	src/region/input/press.c \
+	src/region/input/gesture.c \
+	src/region/input/anno_sel.c \
+	src/region/input/nudge.c \
+	src/region/input/undo.c \
+	src/region/render/frame.c \
+	src/region/render/paint.c \
+	src/region/render/buffer.c \
+	src/region/input/state.c \
 	src/region/window.c \
+	src/region/window_view.c \
 	src/record/record.c \
 	src/record/setup.c \
 	src/record/loop.c \
@@ -257,13 +314,14 @@ GRABIT_SRCS := \
 	src/record/pid.c \
 	src/record/compose.c \
 	src/record/overlay.c \
-	src/record/controls.c \
-	src/record/screencast.c \
-	src/record/pw.c \
-	src/record/sc_kde.c \
-	src/record/sc_gnome.c \
-	src/record/controls_input.c \
-	src/record/controls_render.c \
+	src/record/controls/controls.c \
+	src/record/screencast/screencast.c \
+	src/record/screencast/pw.c \
+	src/record/screencast/pw_stub.c \
+	src/record/screencast/sc_kde.c \
+	src/record/screencast/sc_gnome.c \
+	src/record/controls/input.c \
+	src/record/controls/render.c \
 	src/tray/apptray.c \
 	src/tray/menu.c \
 	src/tray/menu_layout.c \
@@ -271,6 +329,7 @@ GRABIT_SRCS := \
 	src/tray/sni_props.c \
 	src/tray/tray.c \
 	src/upload/upload.c \
+	src/upload/curl.c \
 	src/upload/services.c \
 	src/upload/errors.c \
 	src/upload/zipline.c \
@@ -283,6 +342,8 @@ GRABIT_SRCS := \
 	src/upload/sxcu_cli.c \
 	src/upload/test.c \
 	src/history/history.c \
+	src/history/record.c \
+	src/history/rewrite.c \
 	src/history/cli.c \
 	src/plugin/manifest.c \
 	src/plugin/paths.c \
@@ -299,16 +360,17 @@ GRABIT_SRCS := \
 	src/ocr/translate_libre.c \
 	src/ocr/translate_deepl.c \
 	src/ocr/words.c \
+	src/ocr/merge.c \
 	src/ocr/flatten.c \
 	src/ocr/prune.c \
 	src/sound/sound.c \
 	src/pin/pin.c \
-	src/pin/pin_cursor.c \
-	src/pin/pin_outputs.c \
+	src/pin/cursor.c \
+	src/pin/outputs.c \
 	src/pin/spawn.c \
-	src/pin/pin_render.c \
-	src/pin/pin_input.c \
-	src/pin/pin_ipc.c \
+	src/pin/render.c \
+	src/pin/input.c \
+	src/pin/ipc.c \
 	src/pin/text_card.c \
 	src/capture/preview.c
 
@@ -328,7 +390,7 @@ CHECK_OBJS  := $(CHECK_SRCS:%.c=$(BUILDDIR)/%.o)
 CHECK_BIN   := $(BUILDDIR)/check_headers
 DOCS_OBJS   := $(DOCS_SRCS:%.c=$(BUILDDIR)/%.o)
 DOCS_BIN    := $(BUILDDIR)/check_docs
-SETCHK_SRCS := tools/settings_check.c
+SETCHK_SRCS := tools/settings_check.c tools/settings_check_upload.c tools/settings_check_history.c tools/settings_check_media.c
 SETCHK_OBJS := $(SETCHK_SRCS:%.c=$(BUILDDIR)/%.o)
 SETCHK_BIN  := $(BUILDDIR)/settings_check
 

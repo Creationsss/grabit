@@ -16,6 +16,10 @@ void ui_font_options(cairo_t *cr);
 cairo_t *ui_measure_cr(void);
 double ui_snap_y(cairo_t *cr, double y);
 void ui_set_font(cairo_t *cr, double size, cairo_font_weight_t weight);
+void ui_set_mono_font(cairo_t *cr, double size, cairo_font_weight_t weight);
+void ui_round_stroke(cairo_t *cr, double width);
+void ui_fill_rect(cairo_t *cr, double x, double y, double w, double h, double r);
+void ui_stroke_rect(cairo_t *cr, double x, double y, double w, double h, double r, double width);
 void ui_field_bg(cairo_t *cr, double x, double y, double w, double h, bool focused);
 void ui_button_draw(cairo_t *cr, double x, double y, double w, double h,
 					const char *label, bool hover, bool pressed);

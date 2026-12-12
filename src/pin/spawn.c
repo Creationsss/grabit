@@ -5,9 +5,9 @@
 #include "pin/pin.h"
 
 #include "capture/save.h"
-#include "log.h"
 #include "notify/notify.h"
-#include "pin/pin_state.h"
+#include "pin/state.h"
+#include "util/log.h"
 #include "util/rect.h"
 #include "util/util.h"
 #include "wl/wl.h"
@@ -20,8 +20,6 @@
 
 #include <cairo/cairo.h>
 #include <wayland-client.h>
-
-#include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 static int show_pid_path(char *out, size_t cap) {
 	if (grabit_runtime_file("grabit-show.pid", out, cap) != 0) {
@@ -148,13 +146,11 @@ static int pin_spawn_common(const char *path, const struct rect *r,
 	return 0;
 }
 
-int pin_spawn(struct config *cfg, const char *path, const struct rect *r) {
-	(void)cfg;
+int pin_spawn(const char *path, const struct rect *r) {
 	return pin_spawn_common(path, r, false, 0, NULL);
 }
 
-int pin_spawn_show(struct config *cfg, const char *path, const struct pin_show_opts *opts) {
-	(void)cfg;
+int pin_spawn_show(const char *path, const struct pin_show_opts *opts) {
 	kill_previous_show();
 	struct transient_extras te = {0};
 	int dismiss_secs = 0;

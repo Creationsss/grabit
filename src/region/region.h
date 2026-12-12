@@ -76,11 +76,6 @@ static inline bool tool_types_text(enum tool_kind t) {
 	return t == TOOL_TEXT || t == TOOL_CALLOUT;
 }
 
-static inline bool tool_uses_line_style(enum tool_kind t) {
-	return t == TOOL_PEN || t == TOOL_MARKER || t == TOOL_LINE ||
-		   t == TOOL_RECT || t == TOOL_RRECT || t == TOOL_ELLIPSE;
-}
-
 extern const char *const grabit_tool_names[];
 
 struct annotation {

@@ -4,13 +4,13 @@
 #define _XOPEN_SOURCE 700
 #include "history/history.h"
 
-#include "args.h"
+#include "app/args.h"
+#include "app/subcmd.h"
 #include "clipboard/clipboard.h"
 #include "config/config.h"
-#include "log.h"
 #include "notify/notify.h"
-#include "subcmd.h"
 #include "upload/upload.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdbool.h>
@@ -196,18 +196,12 @@ static bool confirm_delete(struct config *cfg, bool yes) {
 static int do_delete(const struct opts *o) {
 	struct history_list l = {0};
 	const struct history_entry *e = resolve(o, &l);
-	if (!e) {
-		history_list_free(&l);
-		return 1;
-	}
-	struct config cfg;
-	if (config_load(&cfg) != 0) {
-		history_list_free(&l);
-		return 1;
-	}
+	struct config cfg = {0};
+	int rc = 1;
+	if (!e || config_load(&cfg) != 0) goto out;
 	char what[1024];
 	history_delete_summary(e, o->what, what, sizeof what);
-	int rc = 0;
+	rc = 0;
 	if ((o->what & HISTORY_DELETE_HOST) && history_host_keeps(e))
 		log_info("%s has no delete, so the link stays up", e->service ? e->service : "the host");
 	bool can_host = (o->what & HISTORY_DELETE_HOST) && history_can_delete_host(e);
@@ -224,7 +218,7 @@ static int do_delete(const struct opts *o) {
 	}
 	struct history_entry left = *e;
 	bool host_gone = false, file_gone = false;
-	if ((o->what & HISTORY_DELETE_HOST) && history_can_delete_host(e)) {
+	if (can_host) {
 		host_gone = upload_delete_url(e->service, &cfg, e->delete_url, e->delete_auth) == 0;
 		if (host_gone)
 			log_info("deleted from %s", e->service);
@@ -232,7 +226,7 @@ static int do_delete(const struct opts *o) {
 			log_error("could not delete it from %s", e->service);
 		rc |= !host_gone;
 	}
-	if ((o->what & HISTORY_DELETE_FILE) && history_can_delete_file(e)) {
+	if (can_file) {
 		file_gone = unlink(e->path) == 0;
 		if (file_gone)
 			log_info("deleted %s", e->path);

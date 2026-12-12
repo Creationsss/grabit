@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 creations
+
+#define _XOPEN_SOURCE 700
+#include "pin/pin.h"
+#include "pin/state.h"
+
+#include "notify/notify.h"
+#include "util/log.h"
+#include "util/util.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#define PIN_SOCK_PREFIX "grabit_pin-"
+#define PIN_SOCK_SUFFIX ".sock"
+#define PIN_LOCK_SUFFIX ".lock"
+
+static int pin_path(char *out, size_t cap, const char *dir, pid_t pid,
+					const char *suffix) {
+	int n = snprintf(out, cap, "%s/" PIN_SOCK_PREFIX "%d%s", dir, (int)pid, suffix);
+	return (n <= 0 || (size_t)n >= cap) ? -1 : 0;
+}
+
+static void set_cloexec(int fd) {
+	int fl = fcntl(fd, F_GETFD);
+	if (fl >= 0) fcntl(fd, F_SETFD, fl | FD_CLOEXEC);
+}
+
+static void set_cloexec_nonblock(int fd) {
+	set_cloexec(fd);
+	int sl = fcntl(fd, F_GETFL);
+	if (sl >= 0) fcntl(fd, F_SETFL, sl | O_NONBLOCK);
+}
+
+int pin_ipc_open(struct pin_state *st) {
+	char dir[200];
+	if (grabit_runtime_dir(dir, sizeof dir) != 0) return -1;
+
+	struct sockaddr_un addr = {0};
+	addr.sun_family = AF_UNIX;
+	if (pin_path(st->ipc_path, sizeof st->ipc_path, dir, getpid(),
+				 PIN_SOCK_SUFFIX) != 0 ||
+		strlen(st->ipc_path) >= sizeof addr.sun_path) {
+		st->ipc_path[0] = '\0';
+		return -1;
+	}
+	memcpy(addr.sun_path, st->ipc_path, strlen(st->ipc_path) + 1);
+	unlink(st->ipc_path);
+
+	if (pin_path(st->ipc_lock_path, sizeof st->ipc_lock_path, dir, getpid(),
+				 PIN_LOCK_SUFFIX) != 0 ||
+		(st->ipc_lock_fd = grabit_lock_acquire(st->ipc_lock_path)) < 0) {
+		st->ipc_path[0] = '\0';
+		st->ipc_lock_path[0] = '\0';
+		return -1;
+	}
+
+	int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+	if (fd < 0) {
+		log_debug("pin: socket: %s", strerror(errno));
+		goto fail;
+	}
+	set_cloexec_nonblock(fd);
+
+	if (bind(fd, (struct sockaddr *)&addr, sizeof addr) < 0) {
+		log_error("pin: bind %s: %s", st->ipc_path, strerror(errno));
+		close(fd);
+		goto fail;
+	}
+	chmod(st->ipc_path, 0600);
+	st->ipc_fd = fd;
+	return 0;
+
+fail:
+	st->ipc_path[0] = '\0';
+	pin_ipc_close(st);
+	return -1;
+}
+
+void pin_ipc_close(struct pin_state *st) {
+	if (st->ipc_fd >= 0) {
+		close(st->ipc_fd);
+		st->ipc_fd = -1;
+	}
+	grabit_lock_release(&st->ipc_lock_fd, st->ipc_lock_path);
+	st->ipc_lock_path[0] = '\0';
+	if (st->ipc_path[0]) {
+		unlink(st->ipc_path);
+		st->ipc_path[0] = '\0';
+	}
+}
+
+void pin_ipc_handle(struct pin_state *st) {
+	for (;;) {
+		char buf[64];
+		ssize_t n = recv(st->ipc_fd, buf, sizeof buf - 1, 0);
+		if (n < 0) {
+			if (errno == EINTR) continue;
+			return;
+		}
+		if (n == 0) continue;
+		buf[n] = '\0';
+		char *nl = strchr(buf, '\n');
+		if (nl) *nl = '\0';
+		bool grab = strcmp(buf, "grab") == 0;
+		if (grab || strcmp(buf, "release") == 0) {
+			if (st->input_grabbed != grab) {
+				st->input_grabbed = grab;
+				if (!grab) st->dragging = false;
+				pin_render_redraw_all(st);
+				pin_cursor_refresh(st);
+			}
+		} else if (strcmp(buf, "close") == 0) {
+			st->finished = true;
+		}
+	}
+}
+
+static int parse_pid_from_socket_name(const char *name, pid_t *out) {
+	const size_t prefix_len = sizeof PIN_SOCK_PREFIX - 1;
+	const size_t suffix_len = sizeof PIN_SOCK_SUFFIX - 1;
+	if (strncmp(name, PIN_SOCK_PREFIX, prefix_len) != 0) return -1;
+	const char *p = name + prefix_len;
+	char *end = NULL;
+	long v = strtol(p, &end, 10);
+	if (!end || strlen(end) != suffix_len) return -1;
+	if (strcmp(end, PIN_SOCK_SUFFIX) != 0) return -1;
+	if (v <= 0) return -1;
+	*out = (pid_t)v;
+	return 0;
+}
+
+static int pin_ipc_broadcast(const char *msg) {
+	char dir[200];
+	if (grabit_runtime_dir(dir, sizeof dir) != 0) return -1;
+
+	DIR *d = opendir(dir);
+	if (!d) return 0;
+
+	int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+	if (fd < 0) {
+		closedir(d);
+		log_error("pin: broadcast socket: %s", strerror(errno));
+		return -1;
+	}
+	set_cloexec(fd);
+
+	int sent = 0;
+	struct dirent *ent;
+	while ((ent = readdir(d))) {
+		pid_t pid;
+		if (parse_pid_from_socket_name(ent->d_name, &pid) != 0) continue;
+
+		char path[320];
+		int pn = snprintf(path, sizeof path, "%s/%s", dir, ent->d_name);
+		if (pn <= 0 || (size_t)pn >= sizeof path) continue;
+
+		char lock[320];
+		if (pin_path(lock, sizeof lock, dir, pid, PIN_LOCK_SUFFIX) != 0) continue;
+		if (grabit_lock_owner(lock) <= 0) {
+			unlink(path);
+			unlink(lock);
+			continue;
+		}
+
+		struct sockaddr_un addr = {0};
+		addr.sun_family = AF_UNIX;
+		if (strlen(path) >= sizeof addr.sun_path) continue;
+		memcpy(addr.sun_path, path, strlen(path) + 1);
+
+		size_t mlen = strlen(msg);
+		if (sendto(fd, msg, mlen, MSG_DONTWAIT,
+				   (struct sockaddr *)&addr, sizeof addr) == (ssize_t)mlen) {
+			sent++;
+		}
+	}
+	close(fd);
+	closedir(d);
+	return sent;
+}
+
+static void notify_pins(const char *summary, const char *body, bool low) {
+	notify_send(&(struct notify_opts){
+		.summary = summary,
+		.body = body,
+		.urgency = low ? NOTIFY_LOW : NOTIFY_URGENCY_AUTO,
+		.transient = low,
+	});
+}
+
+int pin_grab(void) {
+	int n = pin_ipc_broadcast("grab\n");
+	if (n < 0) return 1;
+	log_debug("pin: grab → %d pin(s)", n);
+	if (n > 0) {
+		char body[96];
+		snprintf(body, sizeof body, "%d pin%s clicks now; drag to move, X to close", n,
+				 n == 1 ? " takes" : "s take");
+		notify_pins("Pins grabbed", body, true);
+	}
+	return 0;
+}
+
+int pin_release(void) {
+	int n = pin_ipc_broadcast("release\n");
+	if (n < 0) return 1;
+	log_debug("pin: release → %d pin(s)", n);
+	if (n > 0) {
+		char body[96];
+		snprintf(body, sizeof body,
+				 "%d pin%s click-through again; `grabit --grab` to take %s back", n,
+				 n == 1 ? " is" : "s are", n == 1 ? "it" : "them");
+		notify_pins("Pins released", body, true);
+	}
+	return 0;
+}
+
+int pin_close_all(void) {
+	int n = pin_ipc_broadcast("close\n");
+	if (n < 0) return 1;
+	log_debug("pin: closed %d pins", n);
+	if (n > 0) {
+		char body[64];
+		snprintf(body, sizeof body, "%d pin%s closed", n, n == 1 ? "" : "s");
+		notify_pins("Pins closed", body, false);
+	}
+	return 0;
+}

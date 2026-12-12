@@ -2,8 +2,8 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "log.h"
 #include "upload/sxcu.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <stdbool.h>

@@ -90,64 +90,18 @@ static DBusHandlerResult handle_about_to_show_group(DBusConnection *bus,
 	return gsni_send_reply(bus, reply);
 }
 
-static bool append_menu_property(DBusMessageIter *parent, const char *prop) {
-	DBusMessageIter var;
+static bool append_menu_property(DBusMessageIter *parent, const char *prop, const void *ud) {
+	(void)ud;
 	if (strcmp(prop, "Version") == 0) {
-		dbus_uint32_t v = 3;
-		dbus_message_iter_open_container(parent, DBUS_TYPE_VARIANT, "u", &var);
-		dbus_message_iter_append_basic(&var, DBUS_TYPE_UINT32, &v);
-		dbus_message_iter_close_container(parent, &var);
+		gsni_append_variant(parent, DBUS_TYPE_UINT32, &(dbus_uint32_t){3});
 		return true;
 	}
 	const char *s = NULL;
 	if (strcmp(prop, "Status") == 0) s = "normal";
 	if (strcmp(prop, "TextDirection") == 0) s = "ltr";
 	if (!s) return false;
-	gsni_append_variant_s(parent, s);
+	gsni_append_variant(parent, DBUS_TYPE_STRING, &s);
 	return true;
-}
-
-static DBusHandlerResult handle_prop_get(DBusConnection *bus, DBusMessage *msg) {
-	const char *iface = NULL, *prop = NULL;
-	if (!dbus_message_get_args(msg, NULL, DBUS_TYPE_STRING, &iface,
-							   DBUS_TYPE_STRING, &prop, DBUS_TYPE_INVALID))
-		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-	if (strcmp(iface, MENU_IFACE) != 0) return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-
-	DBusMessage *reply = dbus_message_new_method_return(msg);
-	if (!reply) return DBUS_HANDLER_RESULT_NEED_MEMORY;
-	DBusMessageIter out;
-	dbus_message_iter_init_append(reply, &out);
-	if (!append_menu_property(&out, prop)) {
-		dbus_message_unref(reply);
-		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-	}
-	return gsni_send_reply(bus, reply);
-}
-
-static DBusHandlerResult handle_prop_get_all(DBusConnection *bus, DBusMessage *msg) {
-	const char *iface = NULL;
-	if (!dbus_message_get_args(msg, NULL, DBUS_TYPE_STRING, &iface,
-							   DBUS_TYPE_INVALID))
-		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-	if (iface[0] && strcmp(iface, MENU_IFACE) != 0)
-		return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-
-	static const char *const props[] = {"Version", "Status", "TextDirection", NULL};
-	DBusMessage *reply = dbus_message_new_method_return(msg);
-	if (!reply) return DBUS_HANDLER_RESULT_NEED_MEMORY;
-	DBusMessageIter out, dict;
-	dbus_message_iter_init_append(reply, &out);
-	dbus_message_iter_open_container(&out, DBUS_TYPE_ARRAY, "{sv}", &dict);
-	for (size_t i = 0; props[i]; i++) {
-		DBusMessageIter entry;
-		dbus_message_iter_open_container(&dict, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
-		dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &props[i]);
-		append_menu_property(&entry, props[i]);
-		dbus_message_iter_close_container(&dict, &entry);
-	}
-	dbus_message_iter_close_container(&out, &dict);
-	return gsni_send_reply(bus, reply);
 }
 
 static DBusHandlerResult handle_introspect(DBusConnection *bus, DBusMessage *msg) {
@@ -217,8 +171,10 @@ DBusHandlerResult gmenu_handle(DBusConnection *bus, DBusMessage *msg,
 			return handle_about_to_show_group(bus, msg);
 	}
 	if (strcmp(iface, IFACE_PROPS) == 0) {
-		if (strcmp(member, "Get") == 0) return handle_prop_get(bus, msg);
-		if (strcmp(member, "GetAll") == 0) return handle_prop_get_all(bus, msg);
+		static const char *const props[] = {"Version", "Status", "TextDirection", NULL};
+		return gsni_handle_props(bus, msg, member,
+								 &(struct gsni_props){MENU_IFACE, true, props,
+													  append_menu_property, NULL});
 	}
 	if (strcmp(iface, IFACE_INTROSPECT) == 0 && strcmp(member, "Introspect") == 0)
 		return handle_introspect(bus, msg);

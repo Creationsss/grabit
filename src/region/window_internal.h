@@ -30,10 +30,6 @@ struct ro_window {
 	struct xdg_surface *xdg_surface;
 	struct xdg_toplevel *toplevel;
 	struct ui_window frame;
-	int32_t pending_w;
-	int32_t pending_h;
-	int32_t float_w;
-	int32_t float_h;
 	int32_t min_w;
 	int32_t min_h;
 	double zoom;
@@ -50,10 +46,13 @@ struct ro_window {
 	size_t n_entered;
 };
 
+static inline struct ro_output *region_window_out(const struct ro_state *st) {
+	return st->n_outs > 0 ? &st->outs[0] : NULL;
+}
+
 int region_window_create(struct ro_state *st, struct grabit_wl_state *s,
 						 const struct region_window_req *req);
 void region_window_destroy(struct ro_state *st);
-void region_window_canvas(const struct ro_state *st, struct rect *out);
 void region_window_view(struct ro_output *o);
 void region_window_cursor_from_ui(struct ro_state *st);
 double region_view_zoom(const struct ro_state *st);

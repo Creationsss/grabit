@@ -142,7 +142,11 @@ const char *config_get(struct config *c, const char *key) {
 	return e && e->val[0] ? e->val : NULL;
 }
 
+bool config_get_bool(struct config *c, const char *key, bool def) {
+	const char *v = config_get(c, key);
+	return v ? strcmp(v, "true") == 0 : def;
+}
+
 bool config_also_save(struct config *c) {
-	const char *v = config_get(c, "also_save");
-	return v && strcmp(v, "true") == 0;
+	return config_get_bool(c, "also_save", false);
 }

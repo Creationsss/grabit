@@ -4,10 +4,10 @@
 #define _XOPEN_SOURCE 700
 #include "ui/window.h"
 
-#include "cairo_util.h"
+#include "ui/cairo_util.h"
+#include "ui/colors.h"
+#include "ui/theme.h"
 #include "ui/widgets.h"
-#include "ui_colors.h"
-#include "ui_theme.h"
 
 #define UI_CLOSE_SIZE 26
 
@@ -48,8 +48,7 @@ static void draw_close(struct ui_window *w, cairo_t *cr) {
 	bool hot = w->hover == UI_HIT_CLOSE;
 	if (hot) {
 		cairo_set_source_rgba(cr, GUI_C_DESTRUCTIVE, w->close_armed ? 0.95 : 0.75);
-		grabit_cairo_rect_r(cr, x, y, s, s, grabit_ui_radius(GUI_R_BTN));
-		cairo_fill(cr);
+		ui_fill_rect(cr, x, y, s, s, grabit_ui_radius(GUI_R_BTN));
 	}
 	double pad = s / 3.2;
 	cairo_set_source_rgba(cr, GUI_C_INK, hot ? 1.0 : 0.70);

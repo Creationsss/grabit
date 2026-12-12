@@ -2,8 +2,6 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "wm/sway.h"
-
 #include "util/json_path.h"
 #include "util/rect.h"
 #include "wm/ipc.h"
@@ -16,16 +14,12 @@
 #define SWAY_GET_OUTPUTS 3
 #define SWAY_GET_TREE 4
 
-bool grabit_sway_present(void) {
+static bool present(void) {
 	return gwm_sock_exists(getenv("SWAYSOCK"));
 }
 
 static int query(uint32_t type, enum json_type want, struct json_object **root_out) {
-	if (gwm_ipc_query_i3(getenv("SWAYSOCK"), type, root_out) != 0) return -1;
-	if (json_object_get_type(*root_out) == want) return 0;
-	json_object_put(*root_out);
-	*root_out = NULL;
-	return -1;
+	return gwm_ipc_typed(gwm_ipc_query_i3(getenv("SWAYSOCK"), type, root_out), root_out, want);
 }
 
 static bool node_rect(struct json_object *node, struct rect *out) {
@@ -66,7 +60,7 @@ static bool take_focused(struct json_object *node, void *ctx) {
 	return node_rect(node, ctx);
 }
 
-int grabit_sway_active_window_rect(struct rect *out) {
+static int active_window_rect(struct rect *out) {
 	struct json_object *root = NULL;
 	if (query(SWAY_GET_TREE, json_type_object, &root) != 0) return -1;
 	bool got = walk(root, take_focused, out);
@@ -99,10 +93,7 @@ static bool take_view(struct json_object *node, void *ctx) {
 	return false;
 }
 
-int grabit_sway_windows(struct wm_window **out, size_t *n_out) {
-	*out = NULL;
-	*n_out = 0;
-
+static int windows(struct wm_window **out, size_t *n_out) {
 	struct json_object *root = NULL;
 	if (query(SWAY_GET_TREE, json_type_object, &root) != 0) return -1;
 
@@ -122,7 +113,7 @@ int grabit_sway_windows(struct wm_window **out, size_t *n_out) {
 	return 0;
 }
 
-char *grabit_sway_focused_output(void) {
+static char *focused_output(void) {
 	struct json_object *root = NULL;
 	if (query(SWAY_GET_OUTPUTS, json_type_array, &root) != 0) return NULL;
 
@@ -136,3 +127,12 @@ char *grabit_sway_focused_output(void) {
 	json_object_put(root);
 	return name;
 }
+
+const struct wm_ops gwm_sway = {
+	.name = "sway",
+	.desktop = "sway",
+	.present = present,
+	.active_window_rect = active_window_rect,
+	.windows = windows,
+	.focused_output = focused_output,
+};

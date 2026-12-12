@@ -5,8 +5,8 @@
 #include "region/edit_persist.h"
 
 #include "config/config.h"
-#include "log.h"
 #include "region/region.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <assert.h>

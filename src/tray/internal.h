@@ -18,18 +18,7 @@
 #define IFACE_PROPS "org.freedesktop.DBus.Properties"
 #define IFACE_INTROSPECT "org.freedesktop.DBus.Introspectable"
 
-struct sni_props {
-	const char *category;
-	const char *id;
-	const char *title;
-	const char *status;
-	const struct sni_cfg *cfg;
-	const char *overlay_icon_name;
-	const char *attention_icon_name;
-	const char *tooltip_body;
-	dbus_uint32_t window_id;
-	dbus_bool_t item_is_menu;
-};
+struct sni_cfg;
 
 static inline DBusHandlerResult gsni_send_reply(DBusConnection *bus, DBusMessage *reply) {
 	dbus_connection_send(bus, reply, NULL);
@@ -50,18 +39,29 @@ static inline DBusHandlerResult gsni_reply_string(DBusConnection *bus, DBusMessa
 	return gsni_send_reply(bus, reply);
 }
 
-static inline void gsni_append_variant_s(DBusMessageIter *parent, const char *val) {
+static inline void gsni_append_variant(DBusMessageIter *parent, int type, const void *val) {
+	const char sig[2] = {(char)type, '\0'};
 	DBusMessageIter var;
-	dbus_message_iter_open_container(parent, DBUS_TYPE_VARIANT, "s", &var);
-	dbus_message_iter_append_basic(&var, DBUS_TYPE_STRING, &val);
+	dbus_message_iter_open_container(parent, DBUS_TYPE_VARIANT, sig, &var);
+	dbus_message_iter_append_basic(&var, type, val);
 	dbus_message_iter_close_container(parent, &var);
 }
+
+struct gsni_props {
+	const char *iface;
+	bool get_all_any_iface;
+	const char *const *names;
+	bool (*append)(DBusMessageIter *parent, const char *name, const void *ud);
+	const void *ud;
+};
+
+DBusHandlerResult gsni_handle_props(DBusConnection *bus, DBusMessage *msg, const char *member,
+									const struct gsni_props *p);
 
 extern const char gsni_introspect_xml[];
 extern const char *const gsni_all_prop_names[];
 
-bool gsni_append_property_value(DBusMessageIter *parent, const char *name,
-								const struct sni_props *p);
+bool gsni_append_property_value(DBusMessageIter *parent, const char *name, const void *ud);
 
 struct tray_menu;
 struct tray_menu_item;

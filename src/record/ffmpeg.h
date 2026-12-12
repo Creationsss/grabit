@@ -5,6 +5,7 @@
 #define GRABIT_RECORD_FFMPEG_H
 
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <sys/types.h>
 
 #define GIF_PALETTE_VF                                \
@@ -21,6 +22,8 @@ int wait_ffmpeg(pid_t pid);
 int ffmpeg_exit_rc(int status, const char *step);
 int ffmpeg_run(const char *ffmpeg_bin, char *const argv[], atomic_int *stop,
 			   const char *step);
+
+bool ffmpeg_explain_missing_encoder(const char *bin, const char *format);
 
 int compress_to_target_size(const char *ffmpeg_bin, const char *path,
 							int max_mb, double duration_secs,

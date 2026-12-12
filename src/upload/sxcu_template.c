@@ -4,8 +4,8 @@
 #define _XOPEN_SOURCE 700
 #include "upload/sxcu.h"
 
-#include "log.h"
 #include "util/json_path.h"
+#include "util/log.h"
 #include "util/util.h"
 
 #include <regex.h>
@@ -241,7 +241,7 @@ char *sxcu_expand_response(const char *tmpl, const char *body,
 		.n_regex_list = n_regex_list,
 	};
 	char *out = do_expand(tmpl, &c);
-	if (c.json_root) json_object_put(c.json_root);
+	json_object_put(c.json_root);
 	if (c.unresolved) {
 		free(out);
 		return NULL;

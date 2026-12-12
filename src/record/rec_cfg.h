@@ -4,25 +4,9 @@
 #ifndef GRABIT_RECORD_REC_CFG_H
 #define GRABIT_RECORD_REC_CFG_H
 
-#include <stdbool.h>
 #include <string.h>
 
 #include "config/config.h"
-
-static inline bool rec_cfg_cursor(struct config *cfg) {
-	const char *v = config_get(cfg, "recording.cursor");
-	return !v || strcmp(v, "true") == 0;
-}
-
-static inline bool rec_cfg_tray(struct config *cfg) {
-	const char *v = config_get(cfg, "recording.tray");
-	return !v || strcmp(v, "true") == 0;
-}
-
-static inline bool rec_cfg_show_dimensions(struct config *cfg) {
-	const char *v = config_get(cfg, "recording.show_dimensions");
-	return !v || strcmp(v, "true") == 0;
-}
 
 static inline const char *rec_cfg_format(struct config *cfg) {
 	const char *v = config_get(cfg, "recording.format");
@@ -38,10 +22,6 @@ static inline const char *rec_cfg_ffmpeg(struct config *cfg) {
 static inline const char *rec_cfg_preset(struct config *cfg) {
 	const char *v = config_get(cfg, "recording.preset");
 	return v ? v : "fast";
-}
-
-static inline const char *rec_cfg_tune(struct config *cfg) {
-	return config_get(cfg, "recording.tune");
 }
 
 static inline const char *rec_cfg_pix_fmt(struct config *cfg) {

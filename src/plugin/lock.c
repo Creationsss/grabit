@@ -4,9 +4,9 @@
 #define _XOPEN_SOURCE 700
 #include "plugin/lock.h"
 
-#include "log.h"
-#include "paths.h"
 #include "plugin/plugin.h"
+#include "util/log.h"
+#include "util/paths.h"
 #include "util/util.h"
 
 #include <errno.h>
@@ -18,8 +18,7 @@
 
 static int lock_open(bool log_failures) {
 	const char *root = plugin_dir_path();
-	if (!root[0]) return -1;
-	if (paths_mkdir_p(root) != 0) return -1;
+	if (paths_mkdir_p(root, 0755) != 0) return -1;
 
 	char *path = NULL;
 	if (grabit_xasprintf(&path, "%s/.lock", root) != 0) return -1;

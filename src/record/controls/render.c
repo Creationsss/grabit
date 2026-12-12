@@ -2,7 +2,7 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "record/controls/controls_internal.h"
+#include "record/controls/internal.h"
 
 #include "ui/cairo_util.h"
 #include "ui/colors.h"

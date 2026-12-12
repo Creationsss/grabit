@@ -3,7 +3,7 @@
 
 #define _XOPEN_SOURCE 700
 #include "pin/pin.h"
-#include "pin/pin_state.h"
+#include "pin/state.h"
 
 #include "notify/notify.h"
 #include "util/log.h"

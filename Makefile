@@ -320,8 +320,8 @@ GRABIT_SRCS := \
 	src/record/screencast/pw_stub.c \
 	src/record/screencast/sc_kde.c \
 	src/record/screencast/sc_gnome.c \
-	src/record/controls/controls_input.c \
-	src/record/controls/controls_render.c \
+	src/record/controls/input.c \
+	src/record/controls/render.c \
 	src/tray/apptray.c \
 	src/tray/menu.c \
 	src/tray/menu_layout.c \
@@ -365,12 +365,12 @@ GRABIT_SRCS := \
 	src/ocr/prune.c \
 	src/sound/sound.c \
 	src/pin/pin.c \
-	src/pin/pin_cursor.c \
-	src/pin/pin_outputs.c \
+	src/pin/cursor.c \
+	src/pin/outputs.c \
 	src/pin/spawn.c \
-	src/pin/pin_render.c \
-	src/pin/pin_input.c \
-	src/pin/pin_ipc.c \
+	src/pin/render.c \
+	src/pin/input.c \
+	src/pin/ipc.c \
 	src/pin/text_card.c \
 	src/capture/preview.c
 

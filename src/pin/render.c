@@ -2,7 +2,7 @@
 // Copyright (C) 2026 creations
 
 #define _XOPEN_SOURCE 700
-#include "pin/pin_state.h"
+#include "pin/state.h"
 
 #include <stdio.h>
 #include <string.h>

@@ -5,7 +5,7 @@
 
 #include "app/exit.h"
 #include "notify/notify.h"
-#include "pin/pin_state.h"
+#include "pin/state.h"
 #include "util/log.h"
 #include "util/rect.h"
 #include "util/util.h"

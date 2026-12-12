@@ -3,7 +3,7 @@
 
 #define _XOPEN_SOURCE 700
 #include "record/controls/controls.h"
-#include "record/controls/controls_internal.h"
+#include "record/controls/internal.h"
 
 #include "ui/theme.h"
 #include "util/log.h"

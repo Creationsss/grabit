@@ -167,6 +167,7 @@ struct set_hist_grid {
 	size_t view_focus;
 	size_t view_ran;
 	int64_t view_tip_at;
+	int64_t view_shown_at;
 	bool tip_drawn;
 };
 

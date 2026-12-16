@@ -134,6 +134,7 @@ void viewer_show(struct settings_state *st, size_t entry) {
 	g->sel = entry;
 	g->view_hover = g->view_press = g->view_focus = SET_NONE;
 	g->view_tip_at = 0;
+	g->view_shown_at = grabit_now_ms();
 	if (st->win) ui_window_damage(st->win);
 }
 

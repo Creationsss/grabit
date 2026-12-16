@@ -14,6 +14,8 @@
 #include <string.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
+#define VIEW_OPEN_GRACE_MS 500
+
 static size_t view_hit(const struct set_hist_grid *g, double x, double y) {
 	for (size_t i = 0; i < g->n_acts; i++)
 		if (set_rect_contains(&g->btn[i], x, y)) return i;
@@ -83,6 +85,7 @@ bool set_hist_view_press(struct settings_state *st, double x, double y, uint32_t
 	size_t was = g->view_press;
 	g->view_press = SET_NONE;
 	if (st->win) ui_window_damage(st->win);
+	if (hit == VIEW_MEDIA && grabit_now_ms() - g->view_shown_at < VIEW_OPEN_GRACE_MS) return true;
 	if (hit == was && hit != SET_NONE) run(st, hit);
 	return true;
 }

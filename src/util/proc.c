@@ -15,6 +15,7 @@
 #ifdef __linux__
 #include <sys/prctl.h>
 #endif
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -110,7 +111,7 @@ int grabit_waitpid_intr_stop(pid_t pid, int *status, atomic_int *stop) {
 	return 0;
 }
 
-int grabit_spawn_capture(char *const argv[], bool merge_stderr, size_t max_bytes,
+static int spawn_capture(char *const argv[], bool merge_stderr, int err_fd, size_t max_bytes,
 						 struct grabit_buf *out, bool *capped, int *status) {
 	if (capped) *capped = false;
 	int p[2];
@@ -128,6 +129,7 @@ int grabit_spawn_capture(char *const argv[], bool merge_stderr, size_t max_bytes
 	if (pid == 0) {
 		if (dup2(p[1], STDOUT_FILENO) < 0) _exit(126);
 		if (merge_stderr && dup2(p[1], STDERR_FILENO) < 0) _exit(126);
+		if (!merge_stderr && err_fd >= 0 && dup2(err_fd, STDERR_FILENO) < 0) _exit(126);
 		close(p[0]);
 		close(p[1]);
 		execvp(argv[0], argv);
@@ -160,6 +162,29 @@ int grabit_spawn_capture(char *const argv[], bool merge_stderr, size_t max_bytes
 	if (grabit_waitpid_intr(pid, status) != 0) return -1;
 	if (out->data && grabit_buf_putc(out, '\0') == 0) out->len--;
 	return 0;
+}
+
+int grabit_spawn_capture(char *const argv[], bool merge_stderr, size_t max_bytes,
+						 struct grabit_buf *out, bool *capped, int *status) {
+	return spawn_capture(argv, merge_stderr, -1, max_bytes, out, capped, status);
+}
+
+int grabit_spawn_capture_err(char *const argv[], struct grabit_buf *out, struct grabit_buf *err,
+							 int *status) {
+	int efd = memfd_create("grabit-stderr", MFD_CLOEXEC);
+	int rc = spawn_capture(argv, false, efd, 0, out, NULL, status);
+	if (efd < 0) return rc;
+	if (rc == 0 && lseek(efd, 0, SEEK_SET) == 0) {
+		char chunk[4096];
+		ssize_t n = read(efd, chunk, sizeof chunk - 1);
+		if (n > 0) {
+			n = (ssize_t)grabit_rstrip(chunk, (size_t)n);
+			if (n > 0) grabit_buf_putn(err, chunk, (size_t)n);
+		}
+		if (err->data && grabit_buf_putc(err, '\0') == 0) err->len--;
+	}
+	close(efd);
+	return rc;
 }
 
 void grabit_install_signal_handler(int sig, void (*handler)(int)) {
@@ -200,6 +225,9 @@ int grabit_fork_detached(void) {
 		if (gp < 0) _exit(2);
 		if (gp != 0) _exit(0);
 		setsid();
+		sigset_t none;
+		sigemptyset(&none);
+		sigprocmask(SIG_SETMASK, &none, NULL);
 		return 0;
 	}
 	int status = 0;

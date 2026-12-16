@@ -123,13 +123,22 @@ static char *run(const char *bin, const char *path, const char *lang, bool tsv, 
 	if (tsv) argv[n++] = (char *)"tsv";
 	argv[n] = NULL;
 	struct grabit_buf buf = {0};
+	struct grabit_buf err = {0};
 	int status = 0;
-	int sp = grabit_spawn_capture(argv, false, 0, &buf, NULL, &status);
+	int sp = grabit_spawn_capture_err(argv, &buf, &err, &status);
+	bool failed = sp != 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+	if (err.data) {
+		if (failed)
+			log_error("ocr: tesseract: %s", err.data);
+		else
+			log_debug("ocr: tesseract: %s", err.data);
+	}
+	grabit_buf_free(&err);
 	if (sp == 0 && !WIFEXITED(status))
 		log_error("ocr: tesseract killed by signal %d", WTERMSIG(status));
 	else if (sp == 0 && WEXITSTATUS(status) != 0)
 		log_error("ocr: tesseract exited %d", WEXITSTATUS(status));
-	if (sp != 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+	if (failed) {
 		grabit_buf_free(&buf);
 		return NULL;
 	}

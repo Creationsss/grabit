@@ -133,6 +133,8 @@ int grabit_read_file(const char *path, size_t max_bytes, char **out, size_t *out
 
 int grabit_spawn_capture(char *const argv[], bool merge_stderr, size_t max_bytes,
 						 struct grabit_buf *out, bool *capped, int *status);
+int grabit_spawn_capture_err(char *const argv[], struct grabit_buf *out, struct grabit_buf *err,
+							 int *status);
 
 void grabit_install_signal_handler(int sig, void (*handler)(int));
 void grabit_ignore_signal(int sig);

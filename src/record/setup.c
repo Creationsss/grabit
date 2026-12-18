@@ -48,13 +48,14 @@ int rec_pick_region(struct grabit_wl_state *s, struct config *cfg,
 	}
 	if (plan == REGION_PLAN_FIXED) return 0;
 
-	struct image *frozen = calloc(s->n_outputs, sizeof *frozen);
+	size_t n_frozen = s->n_outputs;
+	struct image *frozen = calloc(n_frozen, sizeof *frozen);
 	if (!frozen) {
 		log_error("oom");
 		rec_fail_notify("out of memory");
 		return -1;
 	}
-	for (size_t i = 0; i < s->n_outputs; i++) {
+	for (size_t i = 0; i < n_frozen; i++) {
 		if (capture_output_full(s, s->outputs[i], false, &frozen[i]) != 0) {
 			log_warn("freeze capture of %s failed; selector will be dimmed",
 					 s->outputs[i]->name ? s->outputs[i]->name : "?");
@@ -82,7 +83,7 @@ int rec_pick_region(struct grabit_wl_state *s, struct config *cfg,
 	if (rc != 0 && rc != REGION_SELECT_CANCELLED)
 		rec_fail_notify("could not open the region selector");
 
-	for (size_t i = 0; i < s->n_outputs; i++)
+	for (size_t i = 0; i < n_frozen; i++)
 		image_free(&frozen[i]);
 	free(frozen);
 	return rc;

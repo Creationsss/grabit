@@ -144,9 +144,9 @@ static void info_icc_file(void *data, struct wp_image_description_info_v1 *i,
 }
 
 static void info_done(void *data, struct wp_image_description_info_v1 *i) {
-	(void)i;
 	struct probe *p = data;
 	p->done = true;
+	wp_image_description_info_v1_destroy(i);
 }
 
 static const struct wp_image_description_info_v1_listener info_listener = {

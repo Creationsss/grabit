@@ -153,7 +153,7 @@ int grabit_freeze_capture(struct grabit_wl_state *s, struct config *cfg,
 	}
 
 	double max_ratio = 1.0;
-	for (size_t i = 0; i < s->n_outputs; i++) {
+	for (size_t i = 0; i < captured; i++) {
 		struct grabit_output *o = s->outputs[i];
 		if (!grabit_output_overlaps(o, r)) continue;
 		max_ratio = fmax(max_ratio, px_ratio(frozen[i].width, o->logical_width));
@@ -163,14 +163,14 @@ int grabit_freeze_capture(struct grabit_wl_state *s, struct config *cfg,
 	int32_t dst_w = (int32_t)lround(r.w * max_ratio);
 	int32_t dst_h = (int32_t)lround(r.h * max_ratio);
 
-	slices = calloc(s->n_outputs, sizeof *slices);
+	slices = calloc(captured, sizeof *slices);
 	if (!slices) {
 		log_error("out of memory");
 		goto cleanup;
 	}
 	size_t n_slices = 0;
 
-	for (size_t i = 0; i < s->n_outputs; i++) {
+	for (size_t i = 0; i < captured; i++) {
 		struct grabit_output *o = s->outputs[i];
 		int32_t ix0, iy0, iw, ih;
 		if (!grabit_output_rect_intersect(o, &r, &ix0, &iy0, &iw, &ih)) continue;
